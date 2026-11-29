@@ -203,7 +203,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
   <div class="logo">ME</div>
   <div>
     <div class="app-title">Mudanzas Express LA</div>
-    <div class="app-subtitle">Sistema de Gestión Profesional · v13.51</div>
+    <div class="app-subtitle">Sistema de Gestión Profesional · v13.52</div>
   </div>
   <div style="display:flex;align-items:center;gap:12px;margin-left:auto">
     <button onclick="toggleDarkMode()" id="btn-dark" title="Modo oscuro" style="background:none;border:none;font-size:20px;cursor:pointer;padding:4px">🌙</button>
@@ -7610,6 +7610,12 @@ async function jorSubir() {
     return true;
   } catch(e) { return false; }
 }
+function jorBorrar() {
+  if(typeof esModoDueno === 'function' && !esModoDueno()) { alert('Solo el administrador puede borrar la jornada.'); return; }
+  const j = jorLeer(); if(!j) return;
+  if(!confirm('¿Borrar la jornada de hoy?' + ((j.trabajos || []).length ? '\n\nYa tiene ' + j.trabajos.length + ' trabajo(s) cobrado(s); si la borras, la próxima empezará con el siguiente Inicio.' : '\n\nEmpezará otra vez con el siguiente Inicio.'))) return;
+  localStorage.removeItem(JOR_KEY); jorPintar();
+}
 function jorAjustar() {
   if(typeof esModoDueno === 'function' && !esModoDueno()) { alert('Solo el administrador puede ajustar la jornada.'); return; }
   const j = jorLeer() || { fecha: hoyLocal(), inicio: 0, fin: 0, trabajos: [] };
@@ -7640,7 +7646,7 @@ function jorPintarMini() {
     + '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap">'
     + '<div style="font-size:22px;font-weight:900;color:#7ab8d8;letter-spacing:1px">' + jorDuracion(jorHoras(j)) + '</div>'
     + '<div style="font-size:12px;color:#b0c4d8">desde ' + jorHora(j.inicio) + (abierta ? ' · corriendo' : ' · hasta el último cobro (' + jorHora(j.fin) + '). Si hay otro trabajo, se extiende al cobrarlo.') + '</div></div>'
-    + '<div style="font-size:11px;color:#7a8ea6;margin-top:2px">No se detiene entre trabajos. Se actualiza cada vez que cobras.</div>';
+    + '<div style="font-size:11px;color:#7a8ea6;margin-top:2px">No se detiene entre trabajos. Se actualiza cada vez que cobras.' + (!(j.trabajos || []).length ? ' Si fue prueba, presiona Reset.' : '') + '</div>';
 }
 function jorPintar() {
   try { jorPintarMini(); } catch(e) {}
@@ -7656,7 +7662,7 @@ function jorPintar() {
     + '<div style="flex:1;min-width:110px"><div style="font-size:11px;color:#b0c4d8">Tiempo a pagar</div><b style="font-size:16px;color:#7ab8d8">' + jorDuracion(h) + '</b></div></div>'
     + '<div style="font-size:12px;color:#b0c4d8;margin-top:6px">Trabajos cobrados hoy: ' + (j.trabajos || []).length + (j.sinInicio ? ' · ⚠ No se inició el cronómetro al llegar; se tomó la hora del cobro. Ajústala.' : '') + (j.ajustado ? ' · Ajustada a mano' : '') + '</div>'
     + '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">'
-    + (typeof esModoDueno !== 'function' || esModoDueno() ? '<button class="btn btn-sm" onclick="jorAjustar()">Ajustar horas</button>' : '')
+    + (typeof esModoDueno !== 'function' || esModoDueno() ? '<button class="btn btn-sm" onclick="jorAjustar()">Ajustar horas</button><button class="btn btn-sm" onclick="jorBorrar()">Borrar jornada</button>' : '')
     + (!abierta && !j.enviado ? '<button class="btn btn-sm" onclick="jorSubir().then(ok=>{toastV(ok?\'✓ Enviado\':\'Sin conexión\')})">Enviar a la computadora</button>' : '')
     + '</div></div>';
 }
@@ -10807,7 +10813,8 @@ function campoHorario() {
     return ini ? { horaInicio: hh(ini), horaFin: hh(fin) } : {};
   } catch(e) { return {}; }
 }
-function campoCronoReset() {
+function campoCronoReset(desdeTerminar) {
+  if(!desdeTerminar) { try { const j = jorLeer(); if(j && !(j.trabajos || []).length) { localStorage.removeItem(JOR_KEY); jorPintar(); } } catch(e) {} }
   try { localStorage.removeItem('crono_primerInicio'); localStorage.removeItem('crono_fin'); } catch(e) {}
   clearInterval(campoCronoInterval);
   campoCronoRunning = false;
@@ -11793,7 +11800,7 @@ async function enviarTerminado() {
     const mp1 = document.getElementById('t-monto-pago1'); if(mp1) mp1.value='';
     const mp2 = document.getElementById('t-monto-pago2'); if(mp2) mp2.value='';
     const r2 = document.getElementById('t-ref2'); if(r2) r2.value='';
-    campoCronoReset();
+    campoCronoReset(true);
     limpiarFirma();
     // Volver a la pestaña de trabajo asignado y revisar si ya hay uno nuevo
     setTimeout(() => { switchTab('asignado'); }, 1200);
