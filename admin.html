@@ -203,7 +203,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
   <div class="logo">ME</div>
   <div>
     <div class="app-title">Mudanzas Express LA</div>
-    <div class="app-subtitle">Sistema de Gestión Profesional · v13.47</div>
+    <div class="app-subtitle">Sistema de Gestión Profesional · v13.50</div>
   </div>
   <div style="display:flex;align-items:center;gap:12px;margin-left:auto">
     <button onclick="toggleDarkMode()" id="btn-dark" title="Modo oscuro" style="background:none;border:none;font-size:20px;cursor:pointer;padding:4px">🌙</button>
@@ -226,7 +226,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
   <button class="nav-btn" data-tab="gastos" onclick="showTab('gastos')">💰 Gastos</button>
   <button class="nav-btn" data-tab="vehiculos" onclick="showTab('vehiculos')">🚛 Vehículos</button>
   <button class="nav-btn" data-tab="gigs" onclick="showTab('gigs')">📦 Gigs/Brokers <span id="badge-gigs" style="background:#2F74C0;color:#fff;border-radius:10px;padding:1px 6px;font-size:10px;margin-left:4px"></span></button>
-  <button class="nav-btn" data-tab="equipo" onclick="showTab('equipo')">👥 Equipo <span id="badge-equipo" style="background:#E24B4A;color:#fff;border-radius:10px;padding:1px 6px;font-size:10px;margin-left:4px"></span></button>
+  <button class="nav-btn" data-tab="equipo" onclick="showTab('equipo')">Equipo <span id="badge-equipo" style="background:#E24B4A;color:#fff;border-radius:10px;padding:1px 6px;font-size:10px;margin-left:4px"></span></button>
   <button class="nav-btn" data-tab="galeria" onclick="showTab('galeria')">📸 Galería</button>
   <button class="nav-btn" data-tab="config" onclick="showTab('config')">⚙️ Configuración</button>
 </nav>
@@ -258,7 +258,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
     <div class="card-title">🧾 Resumen por trabajo (Total Cobrado · Pago Ayudante · Ganancia Neta)</div>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;text-align:center">
       <div><div style="font-size:11px;color:#b0c4d8">💵 Total Cobrado</div><div id="dash-total-cobrado" style="font-size:22px;font-weight:800;color:#1D9E75">$0.00</div></div>
-      <div><div style="font-size:11px;color:#b0c4d8">👷 Pago Ayudante</div><div id="dash-pago-ayudante" style="font-size:22px;font-weight:800;color:#E24B4A">$0.00</div></div>
+      <div><div style="font-size:11px;color:#b0c4d8">Pago Ayudante</div><div id="dash-pago-ayudante" style="font-size:22px;font-weight:800;color:#E24B4A">$0.00</div></div>
       <div><div style="font-size:11px;color:#b0c4d8">🏠 Ganancia Neta</div><div id="dash-ganancia-neta" style="font-size:22px;font-weight:800;color:#EF9F27">$0.00</div></div>
     </div>
   </div>
@@ -290,7 +290,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
   </div>
 
   <div class="card">
-    <div class="card-title">👤 Datos del cliente</div>
+    <div class="card-title">Datos del cliente</div>
     <div class="form-row">
       <div>
         <label>Nombre completo *</label>
@@ -326,10 +326,10 @@ table.data-table tr:hover td{background:#1A2A42!important}
     </div>
     <div class="form-row three">
       <div><label>Millas origen → destino</label><input id="c-millas" type="number" placeholder="15" min="0" step="0.5" oninput="calcTotal()"></div>
-      <div><label>Millas mi casa → origen</label><input id="c-millas-extra" type="number" placeholder="8" min="0" step="0.5" oninput="calcTotal()"></div>
+      <div><label>Millas de la base al origen</label><input id="c-millas-extra" type="number" placeholder="8" min="0" step="0.5" oninput="calcTotal()"></div>
       <div><label>Tarifa por milla ($)</label><input id="c-tarifa-milla" type="number" value="2.50" step="0.25" min="0" oninput="calcTotal()"></div>
     </div>
-    <div class="notice notice-blue" id="millas-display">Ingresa las millas o usa el botón para calcular automáticamente con Google Maps</div>
+    <div class="notice notice-blue" id="millas-display">Ingrese las millas o use el botón para calcularlas automáticamente con Google Maps.</div>
   </div>
 
   <div class="card">
@@ -346,7 +346,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
       <div style="display:flex;align-items:center;gap:6px"><span style="color:#1D9E75;font-weight:700">+$</span><input type="number" id="p-escaleras" value="20" min="0" step="5" style="width:80px;padding:5px 8px;font-size:13px;font-weight:700;color:#1D9E75;border:1px solid #ccc;border-radius:6px" oninput="calcTotal()"></div>
     </div>
     <div class="checkbox-row">
-      <div style="display:flex;align-items:center;gap:10px"><input type="checkbox" id="s-ayudante" onchange="calcTotal()"><label for="s-ayudante">👷 Ayudante adicional</label></div>
+      <div style="display:flex;align-items:center;gap:10px"><input type="checkbox" id="s-ayudante" onchange="calcTotal()"><label for="s-ayudante">Ayudante adicional</label></div>
       <div style="display:flex;align-items:center;gap:6px"><span style="color:#1D9E75;font-weight:700">+$</span><input type="number" id="p-ayudante" value="40" min="0" step="5" style="width:80px;padding:5px 8px;font-size:13px;font-weight:700;color:#1D9E75;border:1px solid #ccc;border-radius:6px" oninput="calcTotal()"></div>
     </div>
     <div class="checkbox-row">
@@ -450,7 +450,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
 
   <!-- v13.13: CALCULADORA DE COSTO (solo para el admin, no sale en el PDF) -->
   <div class="card" id="cc-card" style="border-left:4px solid #EF9F27">
-    <div class="card-title">🧮 Calculadora de costo <span style="font-size:11px;font-weight:400;color:#b0c4d8">(solo para ti: no sale en el PDF ni la ve el ayudante)</span></div>
+    <div class="card-title">🧮 Calculadora de costo <span style="font-size:11px;font-weight:400;color:#b0c4d8">(uso interno: no aparece en el PDF ni la ve el ayudante)</span></div>
     <div class="form-row three">
       <div><label>Tamaño de la mudanza</label>
         <select id="cc-tamano" onchange="ccAplicarTamano()">
@@ -476,7 +476,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
       <div><label>Ayudantes</label><input id="cc-ayud" type="number" value="1" min="0" step="1" oninput="calcTotal()"></div>
     </div>
     <div class="form-row three">
-      <div><label>Millas destino → mi casa (regreso)</label><input id="cc-millas-regreso" type="number" min="0" step="0.5" placeholder="Se calcula con Maps" oninput="calcTotal()"></div>
+      <div><label>Millas del destino a la base (regreso)</label><input id="cc-millas-regreso" type="number" min="0" step="0.5" placeholder="Se calcula con Maps" oninput="calcTotal()"></div>
       <div><label>Número de viajes</label><input id="cc-viajes" type="number" value="1" min="1" step="1" oninput="calcTotal()"></div>
       <div><label>Segundo vehículo</label>
         <select id="cc-veh2" onchange="calcTotal()">
@@ -512,7 +512,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
           <div><label>Bono escaleras/pesado ($)</label><input id="cc-k-bonoDificil" type="number" step="1" min="0"></div>
         </div>
         <div class="form-row three">
-          <div><label>Mi pago por hora ($)</label><input id="cc-k-miPagoHr" type="number" step="1" min="0"></div>
+          <div><label>Pago del propietario por hora ($)</label><input id="cc-k-miPagoHr" type="number" step="1" min="0"></div>
           <div><label>Para el negocio (% del precio)</label><input id="cc-k-margen" type="number" step="1" min="0" max="80"></div>
           <div><label>Fondo de reparaciones ($/mes)</label><input id="cc-k-fondoRep" type="number" step="10" min="0"></div>
         </div>
@@ -550,7 +550,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
 
   <div class="card">
     <div class="card-title">📸 Fotos ANTES del trabajo (evidencia de estado previo)</div>
-    <div class="notice notice-amber">⚠️ IMPORTANTE: Estas fotos son su protección legal. Documenten el estado de muebles ANTES de moverlos. Si un cliente reclama daños, estas fotos son su evidencia.</div>
+    <div class="notice notice-amber">⚠️ IMPORTANTE: estas fotos son el respaldo legal de la empresa. Documente el estado de los muebles ANTES de moverlos; en caso de reclamación, servirán como evidencia.</div>
     <div class="photo-grid" id="foto-grid-cot"></div>
     <input type="file" id="file-cot" accept="image/*" multiple style="display:none" onchange="handlePhotos(event,'cot')">
   </div>
@@ -683,16 +683,43 @@ table.data-table tr:hover td{background:#1A2A42!important}
   <div class="tabs-inner">
     <button class="tab-inner-btn active" onclick="showGTab('gasolina',this)">⛽ Gasolina</button>
     <button class="tab-inner-btn" onclick="showGTab('general',this)">💸 Gastos generales</button>
-    <button class="tab-inner-btn" onclick="showGTab('ayudantes',this)">👷 Ayudantes</button>
-    <button class="tab-inner-btn" onclick="showGTab('sueldos',this)">🧑‍💼 Sueldos / Retiros</button>
+    <button class="tab-inner-btn" onclick="showGTab('ayudantes',this)">Ayudantes</button>
+    <button class="tab-inner-btn" onclick="showGTab('sueldos',this)">Sueldos / Retiros</button>
     <button class="tab-inner-btn" onclick="showGTab('capital',this)">🏦 Capital aportado</button>
     <button class="tab-inner-btn" onclick="showGTab('tarjetas',this)">💳 Tarjetas personales</button>
+    <button class="tab-inner-btn" onclick="showGTab('danos',this)">⚠️ Daños</button>
     <button class="tab-inner-btn" onclick="showGTab('resumen',this)">📊 Resumen anual</button>
+  </div>
+
+  <div id="gt-danos" style="display:none">
+    <div class="card" style="border-left:4px solid #EF9F27">
+      <div class="card-title">⚠️ Daños y reclamaciones</div>
+      <div style="font-size:12px;color:var(--ink-soft);line-height:1.6;margin-bottom:10px">Cada daño queda aparte, con su <b>costo pendiente</b>. Cuando sepas cuánto costó, regístralo con la foto del recibo: en ese momento <b>se suma a Gastos generales</b> como "Daños y reclamaciones a clientes". Al entregar, el cliente firma y se genera la constancia de resolución.</div>
+      <div id="danos-resumen"></div>
+      <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;color:var(--brand)">➕ Registrar un daño desde la computadora</summary>
+        <div class="form-row" style="margin-top:8px">
+          <div><label>Trabajo</label><select id="dnc-cot"></select></div>
+          <div><label>Fecha</label><input type="date" id="dnc-fecha"></div>
+        </div>
+        <div class="form-row">
+          <div><label>Artículo dañado</label><input id="dnc-art" placeholder="Ej: Estufa (vidrio del horno)"></div>
+          <div><label>Solución</label><select id="dnc-sol"></select></div>
+        </div>
+        <label>¿Qué pasó?</label><textarea id="dnc-desc" rows="2"></textarea>
+        <div class="form-row">
+          <div><label>Costo estimado desde $</label><input type="number" id="dnc-min" step="0.01"></div>
+          <div><label>hasta $</label><input type="number" id="dnc-max" step="0.01"></div>
+          <div><label>Fotos del daño</label><input type="file" id="dnc-foto" accept="image/*" multiple></div>
+        </div>
+        <button class="btn btn-primary" onclick="danoGuardarCompu()">💾 Guardar daño</button>
+      </details>
+    </div>
+    <div id="lista-danos"></div>
   </div>
 
   <div id="gt-tarjetas" style="display:none">
     <div class="card" style="border-left:4px solid #EF9F27">
-      <div class="card-title">💳 Pagos a tus tarjetas personales</div>
+      <div class="card-title">💳 Pagos a tarjetas personales</div>
       <div style="font-size:12px;color:var(--ink-soft);line-height:1.6;margin-bottom:10px">
         Lo que pagas del negocio con tu tarjeta personal, el negocio te lo debe. Aquí ves <b>cuánto pagar y para cuándo</b>, desde la cuenta del negocio, igual que en tu estado de cuenta: lo que compras hasta el <b>día de cierre</b> se paga en el <b>día de pago</b> siguiente.
         Ese pago <b>NO es gasto ni retiro</b>. Solo si pagas de más (compras tuyas) esa diferencia es retiro.
@@ -711,7 +738,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
       <div class="form-row four">
         <div><label>Tarjeta</label><select id="tp-tarjeta" onchange="tpLlenarCiclos();tpLlenarPendiente(true)"></select></div>
         <div><label>¿Qué pago es?</label><select id="tp-ciclo" onchange="tpLlenarPendiente(true)"></select></div>
-        <div><label>Fecha en que pagaste</label><input type="date" id="tp-fecha"></div>
+        <div><label>Fecha de pago</label><input type="date" id="tp-fecha"></div>
         <div><label>Monto ($)</label><input type="number" step="0.01" id="tp-monto"></div>
       </div>
       <div><label>Nota (opcional)</label><input type="text" id="tp-nota" placeholder="Ej: pagado desde Chase negocio"></div>
@@ -747,7 +774,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
         <div><label>🕒 Hora (opcional)</label><input type="time" id="g-hora"></div>
         <div><label>📷 Foto del recibo (opcional)</label><input type="file" id="g-foto" accept="image/*"></div>
       </div>
-      <div class="notice notice-blue" id="g-calc">Ingresa el monto para calcular costo por trabajo</div>
+      <div class="notice notice-blue" id="g-calc">Ingrese el monto para calcular el costo por trabajo.</div>
       <button class="btn btn-primary" onclick="guardarGas()">💾 Guardar registro</button>
     </div>
     <div id="lista-gas"></div>
@@ -762,6 +789,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
           <select id="gg-cat">
             <option>Materiales y suministros</option>
             <option>Seguro del vehículo</option>
+            <option>Daños y reclamaciones a clientes</option>
             <option>Licencia comercial / DOT</option>
             <option>Mantenimiento del camión</option>
             <option>Herramientas y equipo</option>
@@ -794,14 +822,15 @@ table.data-table tr:hover td{background:#1A2A42!important}
 
   <div id="gt-ayudantes" style="display:none">
     <div id="ay-pendientes"></div>
+    <div id="ay-jornadas"></div>
     <!-- Formulario de registro -->
     <div class="card" style="border-left:4px solid #4A7FA5;background:var(--card)">
-      <div class="card-title" style="color:#7ab8d8">👷 Registrar pago a ayudante</div>
+      <div class="card-title" style="color:#7ab8d8">Registrar pago a ayudante</div>
       <div style="background:#0d1e2d;border:1px solid #B8D4E8;border-radius:9px;padding:11px 14px;font-size:12px;color:#7ab8d8;margin-bottom:12px;line-height:1.6">
         💡 La tarifa por hora se configura en ⚙️ Configuración. El historial acumulado por ayudante aparece abajo para facilitar el pago dominical.
       </div>
       <div class="form-row">
-        <div><label>Nombre del ayudante</label><input type="text" id="ay-nombre" placeholder="Gelacio Huerta López"></div>
+        <div><label>Nombre del ayudante</label><input type="text" id="ay-nombre" placeholder="Nombre completo del ayudante"></div>
         <div><label>Tipo de contratación</label>
           <select id="ay-tipo"><option>Temporal (por trabajo)</option><option>Permanente (empleado)</option></select>
         </div>
@@ -861,8 +890,8 @@ table.data-table tr:hover td{background:#1A2A42!important}
       <div id="ay-merge-wrap" style="display:none;margin-bottom:12px;background:var(--bg);border-radius:9px;padding:12px;border:1px solid var(--line)">
         <div style="font-size:12px;font-weight:700;margin-bottom:8px;color:var(--ink-soft)">🔀 Fusionar nombre duplicado</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
-          <div style="flex:1;min-width:140px"><label>Nombre a reemplazar</label><input type="text" id="ay-merge-from" placeholder="GELACIO H8UERTA" list="ay-nombres-list"></div>
-          <div style="flex:1;min-width:140px"><label>Nombre correcto</label><input type="text" id="ay-merge-to" placeholder="GELACIO HUERTA LOPEZ" list="ay-nombres-list"></div>
+          <div style="flex:1;min-width:140px"><label>Nombre a reemplazar</label><input type="text" id="ay-merge-from" placeholder="Nombre mal escrito" list="ay-nombres-list"></div>
+          <div style="flex:1;min-width:140px"><label>Nombre correcto</label><input type="text" id="ay-merge-to" placeholder="Nombre correcto" list="ay-nombres-list"></div>
           <datalist id="ay-nombres-list"></datalist>
           <button onclick="ayFusionarNombre()" class="btn btn-primary btn-sm">✓ Fusionar</button>
           <button onclick="document.getElementById(&#39;ay-merge-wrap&#39;).style.display=&#39;none&#39;" class="btn btn-sm">✕</button>
@@ -881,7 +910,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
       <div style="font-size:13.5px;font-weight:700;color:#EF9F27">💸 Adelantos a ayudantes</div>
       <div style="font-size:11px;color:var(--ink-faint);margin:2px 0 12px">Un adelanto NO es gasto ni cuenta para el 1099: es dinero que te deben. Cada domingo registra el descuento (abono) hasta llegar a $0.</div>
       <div class="form-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px">
-        <div><label>Ayudante</label><input type="text" id="adl-nombre" list="ay-nombres-list" placeholder="GELACIO HUERTA LOPEZ"></div>
+        <div><label>Ayudante</label><input type="text" id="adl-nombre" list="ay-nombres-list" placeholder="Nombre del ayudante"></div>
         <div><label>Tipo</label><select id="adl-tipo"><option value="adelanto">💸 Adelanto / préstamo (le doy dinero)</option><option value="abono">✅ Descuento / abono (me lo regresa)</option></select></div>
         <div><label>Fecha</label><input type="date" id="adl-fecha"></div>
         <div><label>Monto ($)</label><input type="number" id="adl-monto" step="0.01" min="0" placeholder="0.00"></div>
@@ -898,7 +927,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
 
   <div id="gt-sueldos" style="display:none">
     <div class="card">
-      <div class="card-title">🧑‍💼 Registrar sueldo / retiro de utilidades</div>
+      <div class="card-title">Registrar sueldo / retiro de utilidades</div>
       <div class="notice notice-blue">Esto es dinero que TÚ (el administrador) u otro empleado fijo se lleva de las ganancias del negocio. Se muestra separado de los gastos operativos (gasolina, ayudantes por trabajo, materiales), porque no es un costo de operar — es una distribución de la utilidad.</div>
       <div class="form-row">
         <div><label>¿Quién retira?</label>
@@ -962,7 +991,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
   <!-- Odómetro diario -->
   <div class="card" style="border-left:4px solid #1F5EA8">
     <div class="card-title">📊 Registro de odómetro diario</div>
-    <div class="notice notice-blue">Registra las millas al inicio y al final del día para llevar el control real de tu flota.</div>
+    <div class="notice notice-blue">Registre las millas al inicio y al final del día para llevar el control de la flota.</div>
     <div class="form-row" style="grid-template-columns:1fr 1fr 1fr 1fr">
       <div>
         <label>Vehículo</label>
@@ -1107,7 +1136,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
       <div><label>Cada hora extra ($)</label><input type="number" id="cfg-tarifa-labor" step="5" min="0" placeholder="90"></div>
     </div>
     <div class="form-row full"><div>
-      <label>🏠 Dirección de TU CASA (punto de partida para calcular millas)</label>
+      <label>🏠 Dirección de la base (punto de partida para calcular millas)</label>
       <input type="text" id="cfg-casa" placeholder="Ej: 1234 W 30th St, Los Angeles, CA 90007" autocomplete="off">
       <div style="font-size:11px;color:#b0c4d8;margin-top:4px">Se usa para calcular automáticamente las millas desde tu casa al origen del cliente.</div>
     </div></div>
@@ -1119,8 +1148,8 @@ table.data-table tr:hover td{background:#1A2A42!important}
     <button class="btn btn-primary" onclick="guardarConfig()">💾 Guardar configuración</button>
   </div>
   <div class="card">
-    <div class="card-title">📲 Sincronizar con la app de la troca (Google Drive)</div>
-    <div class="notice notice-blue">Importa automáticamente los registros, fotos del trabajo y fotos de muebles dañados que tu ayudante capturó desde el celular en la troca.</div>
+    <div class="card-title">📲 Sincronizar con la app de campo (Google Drive)</div>
+    <div class="notice notice-blue">Importa automáticamente los registros, fotos del trabajo y fotos de muebles dañados que el equipo capturó desde la app de campo.</div>
     <div id="drive-sync-status" style="margin-bottom:12px"></div>
     <div class="btn-row">
       <button class="btn btn-primary" id="btn-sync-drive" onclick="sincronizarDrive()">☁️ Sincronizar desde Drive</button>
@@ -1148,7 +1177,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
     <div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="cfg-tarjetas" style="flex:1;min-width:240px" placeholder="Débito Chase negocio, Visa personal, Efectivo..."><button class="btn btn-primary btn-sm" onclick="guardarTarjetasCfg()">💾 Guardar</button></div>
   </div>
   <div class="card">
-    <div class="card-title">👷 Permisos del ayudante (app de campo)</div>
+    <div class="card-title">Permisos del ayudante (app de campo)</div>
     <div class="notice notice-blue">En su celular, el ayudante entra con "Soy Ayudante" y ve los trabajos con direcciones, horario, notas y fotos, pero <strong>no ve precios ni puede cobrar</strong>. En tu celular, entra también como "Soy Ayudante" y presiona <strong>🔓 Modo administrador</strong> (con tu PIN) para ver todo.</div>
     <label style="display:flex;align-items:center;gap:10px;font-size:13px;cursor:pointer;color:var(--ink)">
       <input type="checkbox" id="cfg-ay-cobra" onchange="getCfg(); CFG.ayudantePuedeCobrar=this.checked; saveCfg(); alert(this.checked ? '✅ El ayudante podrá ver el precio y cobrar en los trabajos que envíes a campo desde ahora.' : '🔒 El ayudante ya no verá precios ni podrá cobrar en los trabajos que envíes desde ahora.');">
@@ -1204,7 +1233,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
 <div class="modal-overlay" id="m-agendar">
   <div class="modal">
     <div class="modal-title">📅 Agendar este trabajo</div>
-    <div class="notice notice-green">El cliente aceptó. Selecciona fecha y hora para confirmar el servicio.</div>
+    <div class="notice notice-green">Cotización aceptada. Seleccione fecha y hora para confirmar el servicio.</div>
     <div class="form-row"><div><label>Fecha del trabajo *</label><input type="date" id="ag-fecha"></div><div><label>Hora de inicio *</label><input type="time" id="ag-hora" value="08:00"></div></div>
     <div class="form-row full"><div><label>Notas adicionales para este trabajo</label><textarea id="ag-notas" placeholder="Instrucciones especiales, acceso al edificio, estacionamiento..."></textarea></div></div>
     <div class="btn-row">
@@ -1323,11 +1352,11 @@ table.data-table tr:hover td{background:#1A2A42!important}
     <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--ink-faint);margin-bottom:10px">🚛 Vehículo</div>
     <div class="form-row">
       <div>
-        <label>¿Cuál usaste?</label>
+        <label>Vehículo utilizado</label>
         <select id="tm-vehiculo"><option value="">— Sin asignar —</option></select>
       </div>
       <div>
-        <label>¿Rentaste camión? (Uhaul, etc.)</label>
+        <label>¿Se rentó camión? (U-Haul, etc.)</label>
         <select id="tm-rento-vehiculo" onchange="toggleRentaVehiculo()">
           <option value="no">No, usé mi vehículo</option>
           <option value="si">Sí, renté camión</option>
@@ -1345,10 +1374,10 @@ table.data-table tr:hover td{background:#1A2A42!important}
     <hr class="divider">
 
     <!-- BLOQUE 4: Ayudante -->
-    <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--ink-faint);margin-bottom:10px">👷 Ayudante</div>
+    <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--ink-faint);margin-bottom:10px">Ayudante</div>
     <div class="form-row">
       <div>
-        <label>¿Trabajaste solo o con ayudante?</label>
+        <label>¿El servicio se realizó con ayudante?</label>
         <select id="tm-ayudante" onchange="toggleAyudanteFields()">
           <option value="no">Solo</option>
           <option value="si">Con ayudante</option>
@@ -1358,10 +1387,10 @@ table.data-table tr:hover td{background:#1A2A42!important}
     <div id="tm-ayudante-extra" style="display:none">
       <div style="background:var(--money-tint);border:1px solid var(--money);border-radius:10px;padding:14px;margin-bottom:12px">
         <div class="form-row" style="margin-bottom:8px">
-          <div><label>👤 Nombre del ayudante</label><input type="text" id="tm-ayudante-nombre" placeholder="Gelacio Huerta Lopez"></div>
+          <div><label>Nombre del ayudante</label><input type="text" id="tm-ayudante-nombre" placeholder="Nombre del ayudante"></div>
         </div>
         <div style="font-size:12.5px;color:var(--ink);line-height:1.6;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px">
-          ⏳ El pago <strong>no</strong> se registra aquí. Al terminar, este trabajo quedará como <strong>pendiente de pago</strong> en 💸 Gastos → 👷 Ayudantes, con las horas del cronómetro y el folio del recibo ya llenos.
+          ⏳ El pago <strong>no</strong> se registra aquí. Al terminar, este trabajo quedará como <strong>pendiente de pago</strong> en 💸 Gastos → Ayudantes, con las horas del cronómetro y el folio del recibo ya llenos.
         </div>
         <!-- v10: cálculo oculto (se conserva para compatibilidad) -->
         <div style="display:none">
@@ -1384,7 +1413,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
             </div>
           </div>
           <div style="margin-top:10px">
-            <label style="font-size:12px">Ajustar pago (si quieres dar más o menos)</label>
+            <label style="font-size:12px">Ajuste del pago (opcional)</label>
             <div id="tm-ayudante-monto-wrap">
               <input type="number" id="tm-ayudante-monto" placeholder="0.00" step="0.01" oninput="calcResumenTerminar()" style="font-size:16px;font-weight:700;color:var(--money-dark)">
               <div style="font-size:11px;color:var(--ink-faint);margin-top:3px">Tarifa configurada: $<span id="lbl-tarifa-ay">22.50</span>/hr · modifica aquí si quieres ajustar</div>
@@ -1754,7 +1783,7 @@ function buscarClienteFrecuente() {
   } else {
     descuentoFrecuente = 0;
     badge.style.display = 'block';
-    badge.innerHTML = `<div class="notice notice-blue" style="margin:0;padding:8px 12px">👤 Cliente conocido — ${numTrabajos} trabajo${numTrabajos>1?'s':''} anterior${numTrabajos>1?'es':''}. Con 3+ trabajos aplica descuento automático.</div>`;
+    badge.innerHTML = `<div class="notice notice-blue" style="margin:0;padding:8px 12px">Cliente conocido — ${numTrabajos} trabajo${numTrabajos>1?'s':''} anterior${numTrabajos>1?'es':''}. Con 3+ trabajos aplica descuento automático.</div>`;
   }
 
   calcTotal();
@@ -2334,7 +2363,7 @@ function abrirCompletarGasto(id) {
       : '<div class="form-row"><div><label>Categoría</label><select id="mgp-cat">' + cats.map(c => '<option' + (c === g.cat ? ' selected' : '') + '>' + escH(c) + '</option>').join('') + '</select></div><div><label>Descripción</label><input id="mgp-desc" value="' + escH(g.nota || '') + '"></div></div>')
     + '<div class="form-row"><div><label>Monto ($) *</label><input id="mgp-monto" type="number" step="0.01" value="' + (g.monto || '') + '"></div>'
     + (esGas ? '<div><label>Galones</label><input id="mgp-gal" type="number" step="0.001" placeholder="Del recibo"></div>' : '<div><label>No. de recibo (opcional)</label><input id="mgp-recibo"></div>') + '</div>'
-    + '<div class="form-row"><div><label>💳 ¿Con qué lo pagaste? *</label><select id="mgp-tarjeta">' + opcionesTarjeta('') + '</select></div><div><label>Notas</label><input id="mgp-notas" value="' + (esGas ? escH(g.nota || '') : '') + '"></div></div>'
+    + '<div class="form-row"><div><label>💳 Forma de pago *</label><select id="mgp-tarjeta">' + opcionesTarjeta('') + '</select></div><div><label>Notas</label><input id="mgp-notas" value="' + (esGas ? escH(g.nota || '') : '') + '"></div></div>'
     + '<div class="btn-row" style="margin-top:6px"><button class="btn btn-primary" onclick="guardarGastoPend(\'' + g.id + '\')">💾 Guardar gasto</button><button class="btn" onclick="cerrarModalGasto()">Cancelar</button></div></div>';
   document.body.appendChild(m);
   mostrarFotosEn(document.getElementById('mgp-fotos'), g, 150);
@@ -2612,6 +2641,36 @@ async function importarRegistroEspecial(reg, id) {
     return;
   }
   if(id.indexOf('VIAJE-') === 0) { importarViajeDia(meta, id); return; }
+  if(id.indexOf('JORNADA-') === 0) { importarJornada(meta, id); return; }
+  // v13.49: daños reportados desde el celular
+  if(id.indexOf('DANO-') === 0) {
+    const fotos = reg.fotosTrabajo || []; const fotoIds = [], fotoUrls = [];
+    for(let i = 0; i < fotos.length; i++) { const f = fotos[i]; if(String(f).indexOf('data:') === 0) { const fid = 'FOTO-' + id + '-' + i; try { await fotoPut(fid, f); fotoIds.push(fid); } catch(e) { fotoUrls.push(f); } } else if(f) fotoUrls.push(f); }
+    const d = getData(); if(!d.danos) d.danos = [];
+    let dn = d.danos.find(x => x.id === id);
+    if(!dn) {
+      dn = { id, regId: id, cotId: meta.cotId || reg.cotId || '', cliente: meta.cliente || '', tel: meta.tel || '', fecha: meta.fecha || fechaLocal(new Date(reg.fecha || Date.now())), articulo: meta.articulo || '', descripcion: meta.descripcion || '', solucion: meta.solucion || 'Por definir', costoMin: +meta.costoMin || 0, costoMax: +meta.costoMax || 0, informado: !!meta.informado, reportadoPor: meta.reportadoPor || '', fotosDano: fotoIds, fotosDanoUrls: fotoUrls, estado: 'pendiente', origen: 'celular', costos: [] };
+      const c = (d.cots || []).find(x => x.id === dn.cotId); if(c && !dn.cliente) dn.cliente = (c.cliente && c.cliente.nombre) || '';
+      d.danos.push(dn);
+    } else if(!(dn.fotosDano || []).length && !(dn.fotosDanoUrls || []).length) { dn.fotosDano = fotoIds; dn.fotosDanoUrls = fotoUrls; }
+    if(!d.campoImportados.includes(id)) d.campoImportados.push(id);
+    saveData(d);
+    try { renderDanos(); } catch(e) {}
+    try { toastV('⚠️ Daño reportado desde el celular: ' + dn.articulo + ' (' + dn.cotId + ') — revisa Gastos → Daños', '#EF9F27'); } catch(e) {}
+    return;
+  }
+  if(id.indexOf('DANOENT-') === 0) {
+    const d = getData(); if(!d.danos) d.danos = [];
+    const dn = d.danos.find(x => x.id === meta.danoId);
+    if(!dn) return; // todavía no llega el reporte del daño: se vuelve a intentar en la siguiente revisión
+    if(!dn.entrega) dn.entrega = { fecha: meta.fecha, fechaHora: meta.fechaHora, firma: meta.firma, nombreRecibe: meta.nombreRecibe, origen: 'celular' };
+    dn.estado = +dn.costoReal > 0 ? 'cerrado' : 'entregado';
+    if(!d.campoImportados.includes(id)) d.campoImportados.push(id);
+    saveData(d);
+    try { renderDanos(); } catch(e) {}
+    try { toastV('✍️ El cliente firmó la entrega: ' + dn.articulo, '#1D9E75'); } catch(e) {}
+    return;
+  }
 }
 function importarViajeDia(meta, id) {
   const d = getData();
@@ -2835,7 +2894,7 @@ function vjTrabajos() {
 // Lista de destinos posibles, en el orden natural del día
 function vjOpciones() {
   const c = vjCfg(), ops = [];
-  if(c.gelacio) ops.push({ tipo: 'gelacio', etiqueta: '🧑 Casa de Gelacio', txt: c.gelacio });
+  if(c.gelacio) ops.push({ tipo: 'gelacio', etiqueta: 'Domicilio del ayudante', txt: c.gelacio });
   vjTrabajos().forEach(t => {
     const n = (t.nombre || 'Cliente') + (t.cotId ? ' (' + t.cotId + ')' : '');
     if(t.origen) ops.push({ tipo: 'origen', cotId: t.cotId, etiqueta: '📦 Origen — ' + n, txt: t.origen });
@@ -3333,12 +3392,12 @@ function equipoTrabajosDe(id, d){
 function equipoTxtCot(c){
   const p = [];
   if(c.choferNombre) p.push('🚚 ' + c.choferNombre);
-  (c.acompanantes || []).forEach(a => p.push('👷 ' + a.nombre));
+  (c.acompanantes || []).forEach(a => p.push('' + a.nombre));
   return p.join(' · ');
 }
 function equipoLineaCot(c){
   const t = equipoTxtCot(c);
-  return t ? '<div class="list-item-detail">👥 Equipo: <strong>' + escH(t) + '</strong></div>' : '<div class="list-item-detail" style="color:#EF9F27">👥 Sin equipo asignado (lo ven todos los celulares)</div>';
+  return t ? '<div class="list-item-detail">Equipo: <strong>' + escH(t) + '</strong></div>' : '<div class="list-item-detail" style="color:#EF9F27">Sin equipo asignado (lo ven todos los celulares)</div>';
 }
 function agregarMiembroEquipo(datos){
   const d = getData();
@@ -3378,7 +3437,7 @@ function cambiarRolEquipo(id){
   const d = getData(); const m = (d.equipo || []).find(x => x.id === id); if(!m) return;
   m.rol = m.rol === 'chofer' ? 'ayudante' : 'chofer';
   saveData(d); renderEquipo(); eqSyncServidor();
-  toastV(m.nombre + ' ahora es ' + (m.rol === 'chofer' ? '🚚 chofer (puede cobrar)' : '👷 ayudante (no cobra)'));
+  toastV(m.nombre + ' ahora es ' + (m.rol === 'chofer' ? '🚚 chofer (puede cobrar)' : 'ayudante (no cobra)'));
 }
 function equipoQuitarDeTrabajos(d, id){
   (d.cots || []).forEach(c => {
@@ -3618,13 +3677,13 @@ function renderEquipo(){
       + sol.map(x => '<div class="list-item" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">'
         + '<div><div class="list-item-title">' + escH(x.nombre) + '</div><div class="list-item-detail">📱 ' + escH(x.tel || 'sin teléfono') + ' · ' + fechaHoraTxt(x.fecha) + '</div></div>'
         + '<div class="btn-row" style="margin:0"><button class="btn btn-primary btn-sm" onclick="aprobarSolicitudEquipo(\'' + x.id + '\',\'chofer\')">🚚 Aprobar como chofer</button>'
-        + '<button class="btn btn-blue btn-sm" onclick="aprobarSolicitudEquipo(\'' + x.id + '\',\'ayudante\')">👷 Aprobar como ayudante</button>'
+        + '<button class="btn btn-blue btn-sm" onclick="aprobarSolicitudEquipo(\'' + x.id + '\',\'ayudante\')">Aprobar como ayudante</button>'
         + '<button class="btn btn-sm" onclick="rechazarSolicitudEquipo(\'' + x.id + '\')">✕</button></div></div>').join('')
       + '</div>';
   }
   h += eqTarjetaSeguridad();
   if(!eq.length) {
-    h += '<div class="empty-state"><div class="icon">👥</div><p>Todavía no hay nadie en el equipo. Agrega al primero arriba.</p></div>';
+    h += '<div class="empty-state"><div class="icon">📋</div><p>Todavía no hay nadie en el equipo. Agrega al primero arriba.</p></div>';
     el.innerHTML = h; return;
   }
   const pend = ayPendientes(d);
@@ -3633,7 +3692,7 @@ function renderEquipo(){
     const pagoPend = pend.filter(c => ayNormNombre(c.nombreAyudante) === ayNormNombre(m.nombre)).length;
     return '<div class="card" style="border-left:4px solid ' + (m.activo ? (m.rol === 'chofer' ? '#1D9E75' : '#2F74C0') : '#555') + ';opacity:' + (m.activo ? 1 : .6) + '">'
       + '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">'
-      + '<div><div style="font-size:16px;font-weight:800">' + (m.rol === 'chofer' ? '🚚 ' : '👷 ') + escH(m.nombre) + '</div>'
+      + '<div><div style="font-size:16px;font-weight:800">' + (m.rol === 'chofer' ? '🚚 ' : '') + escH(m.nombre) + '</div>'
       + '<div style="font-size:12px;color:#b0c4d8;margin-top:3px">' + (m.rol === 'chofer' ? '<span class="badge badge-green">Chofer · ve sus trabajos y cobra</span>' : '<span class="badge badge-blue">Ayudante · acompaña, no cobra</span>')
       + (m.activo ? '' : ' <span class="badge badge-gray">Desactivado</span>') + '</div>'
       + '<div style="font-size:12px;color:#b0c4d8;margin-top:4px">📱 ' + escH(m.tel || 'sin teléfono') + ' · ID ' + escH(m.id) + '</div>'
@@ -3649,7 +3708,7 @@ function renderEquipo(){
       + '<div style="margin-top:10px;font-size:12px;font-weight:700;color:#7ab8d8">📋 Sus trabajos pendientes (' + tr.length + ')</div>'
       + (tr.length ? tr.map(c => '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line-soft);font-size:12.5px">'
           + '<span>📅 ' + escH(c.fechaAgendada || 'sin fecha') + (c.horaAgendada ? ' ' + hora12(c.horaAgendada) : '') + ' · <strong>' + escH(c.cliente ? c.cliente.nombre : '') + '</strong> <span style="color:#b0c4d8">' + c.id + '</span></span>'
-          + '<span>' + (c.choferId === m.id ? '🚚 Maneja y cobra' : '👷 Acompaña') + (c.enviadoCampo ? ' · 📲' : ' · <span style="color:#EF9F27">sin enviar</span>') + '</span></div>').join('')
+          + '<span>' + (c.choferId === m.id ? '🚚 Maneja y cobra' : 'Acompaña') + (c.enviadoCampo ? ' · 📲' : ' · <span style="color:#EF9F27">sin enviar</span>') + '</span></div>').join('')
         : '<div style="font-size:12px;color:#b0c4d8;padding:4px 0">Sin trabajos asignados.</div>')
       + '</div>';
   }).join('');
@@ -3667,17 +3726,17 @@ function abrirAsignarEquipo(cotId){
   const m = document.createElement('div'); m.id = 'modal-asignar-equipo';
   m.style.cssText = 'position:fixed;inset:0;background:#000b;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
   m.innerHTML = '<div style="background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:480px;width:100%;max-height:92vh;overflow:auto;padding:18px">'
-    + '<div style="font-size:16px;font-weight:800;margin-bottom:4px">👥 Equipo del trabajo</div>'
+    + '<div style="font-size:16px;font-weight:800;margin-bottom:4px">Equipo del trabajo</div>'
     + '<div style="font-size:12px;color:#b0c4d8;margin-bottom:12px">' + c.id + ' · ' + escH(c.cliente ? c.cliente.nombre : '') + ' · ' + escH(c.fechaAgendada || '') + '</div>'
-    + (eq.length ? '' : '<div class="notice notice-amber">Todavía no tienes a nadie en 👥 Equipo. Agrégalos primero.</div>')
+    + (eq.length ? '' : '<div class="notice notice-amber">Aún no hay integrantes registrados en Equipo. Agréguelos primero.</div>')
     + '<label>🚚 Chofer (maneja y cobra)</label><select id="ae-chofer" style="margin-bottom:12px">'
     + '<option value="">— Sin asignar (lo ven todos los celulares) —</option>'
     + '<option value="DUENO"' + (c.choferId === 'DUENO' ? ' selected' : '') + '>👔 Yo (dueño)</option>'
     + choferes.map(x => '<option value="' + x.id + '"' + (x.id === c.choferId ? ' selected' : '') + '>🚚 ' + escH(x.nombre) + '</option>').join('')
     + '</select>'
-    + '<label>👷 Quién acompaña</label>'
+    + '<label>Quién acompaña</label>'
     + (eq.length ? eq.map(x => '<label style="display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid var(--line-soft);font-size:14px;cursor:pointer;margin:0;color:var(--ink)">'
-        + '<input type="checkbox" class="ae-acomp" value="' + x.id + '"' + (acomp.has(x.id) ? ' checked' : '') + '> ' + (x.rol === 'chofer' ? '🚚 ' : '👷 ') + escH(x.nombre) + '</label>').join('')
+        + '<input type="checkbox" class="ae-acomp" value="' + x.id + '"' + (acomp.has(x.id) ? ' checked' : '') + '> ' + (x.rol === 'chofer' ? '🚚 ' : '') + escH(x.nombre) + '</label>').join('')
       : '<div style="font-size:12px;color:#b0c4d8">—</div>')
     + '<div style="font-size:11.5px;color:#b0c4d8;margin:10px 0">Solo el chofer puede cobrar. Los acompañantes con enlace ven el trabajo sin precios. El primero de la lista queda como ayudante para su pago.</div>'
     + '<div class="btn-row"><button class="btn btn-primary" onclick="guardarAsignacionEquipo(\'' + c.id + '\', true)">💾📲 Guardar y enviar al celular</button>'
@@ -3838,7 +3897,7 @@ function renderCots() {
 function serviciosList(s) {
   const l = [];
   if(s.escaleras) l.push('🪜 Escaleras');
-  if(s.ayudante) l.push('👷 Ayudante');
+  if(s.ayudante) l.push('Ayudante');
   if(s.armar) l.push('🛋️ Armar muebles');
   if(s.embalaje) l.push('📦 Embalaje');
   if(s.piano) l.push('🎹 Piano');
@@ -4011,7 +4070,7 @@ function renderAgenda() {
       </div>
       <div class="btn-row">
         <button class="btn btn-primary btn-sm" onclick="iniciarTrabajo('${c.id}')">🚛 Iniciar trabajo</button>
-        <button class="btn btn-blue btn-sm" onclick="abrirAsignarEquipo('${c.id}')">👥 Equipo</button>
+        <button class="btn btn-blue btn-sm" onclick="abrirAsignarEquipo('${c.id}')">Equipo</button>
         <button class="btn btn-blue btn-sm" onclick="rsAbrir('${c.id}')">🕐 Hora de salida</button>
         <button class="btn btn-orange btn-sm" onclick="abrirCambiarFecha('${c.id}')">📅 Cambiar fecha/hora</button>
         <button class="btn btn-sm" onclick="editarCot('${c.id}')">✏️ Editar datos</button>
@@ -4034,18 +4093,22 @@ function renderTrabajos() {
     const veh = vehs.find(v => v.id === c.vehiculoId);
     const enviado = c.enviadoCampo ? '<span class="badge badge-green" style="margin-left:6px">📲 Enviado a campo</span>' : '';
     const campoListo = c.datosCampoRecibidos ? '<span class="badge" style="margin-left:6px;background:#d4edda;color:#155724;border:1px solid #1D9E75">✅ Fase 1 completada — listo para cerrar</span>' : '';
-    const salidaOk = registrosCampoDe(c.id).some(r => (r.notas||'').indexOf('LISTA DE SALIDA') >= 0) ? '<span class="badge" style="margin-left:6px;background:#0D3A2B;color:#6ee7b7;border:1px solid #1D9E75">🧰 Equipo revisado</span>' : '';
+    const _uv = c.datosCampo && c.datosCampo.ultimaVuelta;
+    const uvBadge = !_uv ? '' : (!_uv.completo ? '<span class="badge" style="margin-left:6px;background:#3A2A0D;color:#fcd34d;border:1px solid #EF9F27">⚠️ Terminaron sin la última vuelta</span>' : ((_uv.faltantes||[]).length ? '<span class="badge" style="margin-left:6px;background:#3A2A0D;color:#fcd34d;border:1px solid #EF9F27">⚠️ Faltó: ' + escH(_uv.faltantes.join(', ')) + '</span>' : ''));
+    const _regSal = registrosCampoDe(c.id).filter(r => (r.notas||'').indexOf('LISTA DE SALIDA') >= 0);
+    const _falta = _regSal.find(r => (r.notas||'').indexOf('FALTANTES') >= 0);
+    const salidaOk = _falta ? '<span class="badge" title="' + escH(_falta.notas||'') + '" style="margin-left:6px;background:#3A2A0D;color:#fcd34d;border:1px solid #EF9F27">⚠️ ' + escH(((_falta.notas||'').split('FALTANTES:')[1]||'Faltó equipo').split('(')[0].trim()) + '</span>' : (_regSal.length ? '<span class="badge" style="margin-left:6px;background:#0D3A2B;color:#6ee7b7;border:1px solid #1D9E75">🧰 Equipo revisado</span>' : '');
     const borderColor = c.datosCampoRecibidos ? '#1D9E75' : '#EF9F27';
     return `
     <div class="list-item" style="border-left:4px solid ${borderColor}">
       <div class="list-item-header">
         <div>
-          <div class="list-item-title">${c.id} — ${c.cliente.nombre} ${enviado}${campoListo}${salidaOk}</div>
+          <div class="list-item-title">${c.id} — ${c.cliente.nombre} ${enviado}${campoListo}${salidaOk}${uvBadge}</div>
           <div class="list-item-detail">📍 ${rutaTxt(c)}</div>
           <div class="list-item-detail">📅 ${c.fechaAgendada} &nbsp;⏰ ${c.horaAgendada} &nbsp;|&nbsp; 📱 ${c.cliente.tel}</div>
           ${rsLinea(c)}
           ${veh ? '<div class="list-item-detail">🚛 Vehículo: <strong>'+veh.nombre+'</strong></div>' : ''}
-          ${(c.choferId || (c.acompanantes||[]).length) ? equipoLineaCot(c) : (c.usaAyudante==='si' && c.nombreAyudante ? '<div class="list-item-detail">👷 Ayudante: <strong>'+c.nombreAyudante+'</strong></div>' : equipoLineaCot(c))}
+          ${(c.choferId || (c.acompanantes||[]).length) ? equipoLineaCot(c) : (c.usaAyudante==='si' && c.nombreAyudante ? '<div class="list-item-detail">Ayudante: <strong>'+c.nombreAyudante+'</strong></div>' : equipoLineaCot(c))}
           ${c.pagoFinal ? '<div class="list-item-detail">💳 Forma de pago: <strong>'+c.pagoFinal+'</strong></div>' : ''}
           ${c.propina>0 ? '<div class="list-item-detail" style="color:#EF9F27">🎁 Propina: <strong>$'+Number(c.propina).toFixed(2)+'</strong></div>' : ''}
           ${c.notas?'<div class="list-item-detail">📝 '+c.notas+'</div>':''}
@@ -4057,7 +4120,7 @@ function renderTrabajos() {
       </div>
       <div class="btn-row">
         <button class="btn btn-primary btn-sm" onclick="abrirTerminar('${c.id}')">✅ Marcar como TERMINADO</button>
-        <button class="btn btn-blue btn-sm" onclick="abrirAsignarEquipo('${c.id}')">👥 Equipo</button>
+        <button class="btn btn-blue btn-sm" onclick="abrirAsignarEquipo('${c.id}')">Equipo</button>
         <button class="btn btn-blue btn-sm" onclick="enviarTrabajoCampoDesdeTrabajos('${c.id}')">📲 Enviar a app de campo</button>
         <button class="btn btn-blue btn-sm" onclick="rsAbrir('${c.id}')">🕐 Hora de salida</button>
         <button class="btn btn-orange btn-sm" onclick="abrirCambiarFecha('${c.id}')">📅 Cambiar fecha/hora</button>
@@ -4117,10 +4180,10 @@ function enviarTrabajoCampoDesdeTrabajos(cotId, silencioso) {
       body: JSON.stringify(Object.assign({action:'enviarTrabajoCampo'}, trabajoCampo))
     })
     .then(r => r.json())
-    .then(data => { if(silencioso) return; alert(data.ok ? '✅ Enviado a la app de campo.\n\n👷 El ayudante ya puede ver:\n📍 '+trabajoCampo.origen+'\n🏠 '+trabajoCampo.destino+'\n📅 '+trabajoCampo.fecha+' ⏰ '+trabajoCampo.hora : '⚠️ Error: '+(data.error||'')); })
-    .catch(() => { if(!silencioso) alert('✅ Guardado localmente.\n\n👷 El ayudante puede abrir su app y ver el trabajo:\n📍 '+trabajoCampo.origen+'\n🏠 '+trabajoCampo.destino); });
+    .then(data => { if(silencioso) return; alert(data.ok ? '✅ Enviado a la app de campo.\n\nEl ayudante ya puede ver:\n📍 '+trabajoCampo.origen+'\n🏠 '+trabajoCampo.destino+'\n📅 '+trabajoCampo.fecha+' ⏰ '+trabajoCampo.hora : '⚠️ Error: '+(data.error||'')); })
+    .catch(() => { if(!silencioso) alert('✅ Guardado localmente.\n\nEl ayudante puede abrir su app y ver el trabajo:\n📍 '+trabajoCampo.origen+'\n🏠 '+trabajoCampo.destino); });
   } else {
-    if(!silencioso) alert('✅ Enviado a la app de campo.\n\n👷 El ayudante ya puede ver el trabajo en su celular:\n📍 Origen: '+(trabajoCampo.origen||'—')+'\n🏠 Destino: '+(trabajoCampo.destino||'—')+'\n📅 '+trabajoCampo.fecha+' ⏰ '+trabajoCampo.hora+'\n\n💡 Dile que abra la app de campo en su celular.');
+    if(!silencioso) alert('✅ Enviado a la app de campo.\n\nEl ayudante ya puede ver el trabajo en su celular:\n📍 Origen: '+(trabajoCampo.origen||'—')+'\n🏠 Destino: '+(trabajoCampo.destino||'—')+'\n📅 '+trabajoCampo.fecha+' ⏰ '+trabajoCampo.hora+'\n\n💡 Dile que abra la app de campo en su celular.');
   }
 }
 
@@ -4180,7 +4243,7 @@ function renderTerminados() {
           <div class="list-item-detail">📅 Terminado: ${c.fechaTerminado||c.fechaAgendada} &nbsp;|&nbsp; 💳 ${c.pagoFinal||'Efectivo'}</div>
           <div class="list-item-detail">📍 ${rutaTxt(c)}</div>
           ${propina>0?'<div class="list-item-detail" style="color:#EF9F27">🎁 Propina: $'+propina.toFixed(2)+'</div>':''}
-          ${pagoAy>0?'<div class="list-item-detail" style="color:#E24B4A">👷 Ayudante: -$'+pagoAy.toFixed(2)+'</div>':''}
+          ${pagoAy>0?'<div class="list-item-detail" style="color:#E24B4A">Ayudante: -$'+pagoAy.toFixed(2)+'</div>':''}
           ${rentaCosto>0?'<div class="list-item-detail" style="color:#E24B4A">🚛 Renta: -$'+rentaCosto.toFixed(2)+'</div>':''}
           ${c.refPago?'<div class="list-item-detail" style="color:#1D9E75;font-weight:700">🔖 Ref: '+c.refPago+'</div>':''}
           ${c.obsFinales?'<div class="list-item-detail">📝 '+c.obsFinales+'</div>':''}
@@ -4232,7 +4295,7 @@ function renderCancelados() {
           <div class="list-item-detail">📱 ${c.cliente?c.cliente.tel:'—'}</div>
           <div class="list-item-detail">💰 Total que hubiera sido: $${(c.total||0).toFixed(2)}</div>
           ${c.motivoCancelacion?'<div class="list-item-detail" style="color:#E24B4A">📝 Motivo: '+c.motivoCancelacion+'</div>':''}
-          ${c.pagoAyudanteCancelado?'<div class="list-item-detail" style="color:#EF9F27">👷 Pago al ayudante: '+c.pagoAyudanteCancelado.nombre+' $'+Number(c.pagoAyudanteCancelado.monto).toFixed(2)+' (sí cuenta como gasto)</div>':''}
+          ${c.pagoAyudanteCancelado?'<div class="list-item-detail" style="color:#EF9F27">Pago al ayudante: '+c.pagoAyudanteCancelado.nombre+' $'+Number(c.pagoAyudanteCancelado.monto).toFixed(2)+' (sí cuenta como gasto)</div>':''}
           ${totalFotos>0?'<div class="list-item-detail">📸 '+totalFotos+' foto(s) archivada(s)</div>':''}
           ${c.articulosDetalle && c.articulosDetalle.length ? '<div class="list-item-detail">📦 '+c.articulosDetalle.map(a=>(a.cantidad||1)+'x '+a.articulo).join(', ')+'</div>' : ''}
         </div>
@@ -4490,7 +4553,7 @@ function renderGastos() {
       ayHtml+='<div style="border:1px solid var(--line,#2a3a4a);border-radius:12px;overflow:hidden;margin-bottom:12px">';
       // Cabecera
       ayHtml+='<div onclick="toggleAy(&quot;'+aId+'&quot;)" style="background:var(--card,#1a2a3a);padding:14px 16px;display:flex;justify-content:space-between;align-items:center;cursor:pointer">';
-      ayHtml+='<div><div style="font-weight:700;font-size:14px;color:var(--ink,#e8edf2)">👷 '+nombre+'</div>';
+      ayHtml+='<div><div style="font-weight:700;font-size:14px;color:var(--ink,#e8edf2)">'+nombre+'</div>';
       ayHtml+='<div style="font-size:11px;color:#b0c4d8;margin-top:3px">'+numTrabs+' trab. | '+numSems+' sem.</div></div>';
       ayHtml+='<div style="display:flex;align-items:center;gap:10px"><strong style="font-size:18px;color:#1D9E75">$'+tTotal.toFixed(2)+'</strong> <span id="arr_'+aId+'" style="color:#b0c4d8">&#9660;</span></div></div>';
       // Cuerpo expandible
@@ -4599,7 +4662,7 @@ function renderGastos() {
           <div style="background:#1e1a0d;border-radius:10px;padding:12px;margin-bottom:10px">
             <div style="display:flex;justify-content:space-between;align-items:center">
               <div>
-                <div style="font-weight:700;font-size:14px">👷 ${ay.nombre}</div>
+                <div style="font-weight:700;font-size:14px">${ay.nombre}</div>
                 <div style="font-size:12px;color:#b0c4d8;margin-top:3px">
                   ${ay.horas > 0 ? `⏱️ ${ay.horas.toFixed(1)} hrs × $${(getCfg().tarifaAyudanteHr||22.50).toFixed(2)}/hr = $${ay.base.toFixed(2)}` : ''}
                   ${ay.bono > 0 ? ` + Bono $${ay.bono.toFixed(2)}` : ''}
@@ -4627,7 +4690,7 @@ function renderGastos() {
         ${todosAyudantes.length > 0 && semanas.length > 0 ? `
         <div class="form-row">
           <div>
-            <label>👷 Ayudante</label>
+            <label>Ayudante</label>
             <select id="comp-ayudante-nombre" style="width:100%;padding:9px 11px;border:1px solid #C9D2DD;border-radius:9px;font-size:13px">
               ${todosAyudantes.map(n=>`<option value="${n}">${n}</option>`).join('')}
             </select>
@@ -4661,11 +4724,12 @@ function renderGastos() {
 }
 
 function showGTab(t, btn) {
-  ['gasolina','general','ayudantes','sueldos','capital','resumen','tarjetas'].forEach(x => { const e=document.getElementById('gt-'+x); if(e) e.style.display=x===t?'block':'none'; });
+  ['gasolina','general','ayudantes','sueldos','capital','resumen','tarjetas','danos'].forEach(x => { const e=document.getElementById('gt-'+x); if(e) e.style.display=x===t?'block':'none'; });
   document.querySelectorAll('.tab-inner-btn').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
   if(t==='resumen') renderResumen();
   if(t==='tarjetas') { try { renderTarjetasPersonales(); } catch(e) { console.error(e); } }
+  if(t==='danos') { try { renderDanos(); } catch(e) { console.error(e); } }
   if(t==='ayudantes') { const tHr=document.getElementById('ay-tarifa-hr'); if(tHr&&!tHr.value) tHr.value=(getCfg().tarifaAyudanteHr||22.50); const fec=document.getElementById('ay-fecha'); if(fec&&!fec.value) fec.value=hoyLocal(); renderAyHistorial(); renderAyPendientes(); try { renderAdelantos(); } catch(e) {} }
 }
 
@@ -4913,7 +4977,7 @@ function renderAyHistorial() {
   if(!activos.length) {
     const anyRegs = todosNombres.size > 0;
     el.innerHTML = `<div class="empty-state" style="padding:32px">
-      <div style="font-size:36px;margin-bottom:10px">${anyRegs?'😴':'👷'}</div>
+      <div style="font-size:36px;margin-bottom:10px">${anyRegs?'📋':'📋'}</div>
       <p style="font-weight:600">${anyRegs?'Nadie trabajó esta semana':'Sin registros de ayudantes todavía'}</p>
       ${anyRegs?'<p style="font-size:12px;color:var(--ink-faint);margin-top:6px">Usa las flechas ‹ › para ver otras semanas</p>':''}
     </div>`;
@@ -4986,7 +5050,7 @@ function renderAyHistorial() {
       <!-- Encabezado ayudante -->
       <div style="padding:13px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;background:${isPagado?'var(--bg)':'var(--card)'}">
         <div>
-          <div style="font-weight:700;font-size:14px;color:var(--ink)">👷 ${nombre}</div>
+          <div style="font-weight:700;font-size:14px;color:var(--ink)">${nombre}</div>
           <div style="font-size:11px;color:var(--ink-faint);margin-top:2px">⏱️ ${semTotalHoras>0?semTotalHoras.toFixed(2)+' hrs':'sin horas del cronómetro'} · ${diasEntries.length} día${diasEntries.length!==1?'s':''}</div>
         </div>
         <div style="display:flex;align-items:center;gap:12px">
@@ -5100,7 +5164,7 @@ function claveMes(fecha) { // 'YYYY-MM' desde Date o texto 'YYYY-MM-DD'
 }
 function costoAyudanteTrabajo(c, tarifa) {
   if((c.pagoAyudante||0) > 0) return c.pagoAyudante;
-  if(c.ayudantePendiente) return (c.horasTrabajadas||0) * tarifa + (c.huboDificultad ? 15 : 0);
+  if(c.ayudantePendiente) return (horasAyudanteTrabajo(c).horas||0) * tarifa + (c.huboDificultad ? 15 : 0);
   return 0;
 }
 function estadoMetaMes(d) {
@@ -5243,6 +5307,7 @@ function ayPendientes(d) {
 }
 function ayEsc(t) { return String(t==null?'':t).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])); }
 function renderAyPendientes() {
+  try { renderJornadas(); } catch(e) {}
   const el = document.getElementById('ay-pendientes');
   if(!el) return;
   const d = getData();
@@ -5251,7 +5316,8 @@ function renderAyPendientes() {
   if(!pend.length) { el.innerHTML = ''; return; }
   const filas = pend.map(c => {
     const cli = c.cliente ? (c.cliente.nombre || c.cliente) : '';
-    const hrs = c.horasTrabajadas > 0 ? c.horasTrabajadas : 0;
+    const _hj = horasAyudanteTrabajo(c, d);
+    const hrs = _hj.horas > 0 ? _hj.horas : 0;
     const bono = c.huboDificultad ? 15 : 0;
     const sug = hrs > 0 ? (hrs * tarifa + bono) : 0;
     return '<tr>'
@@ -5259,7 +5325,7 @@ function renderAyPendientes() {
       + '<td>' + ayEsc(cli) + '</td>'
       + '<td>' + ayEsc(c.fechaTerminadoISO || '') + '</td>'
       + '<td>' + ayEsc(c.nombreAyudante || '—') + '</td>'
-      + '<td style="color:var(--brand-dark,#4A9EE8)">' + (hrs > 0 ? hrs.toFixed(2) + ' h' : '⚠️ sin horas') + '</td>'
+      + '<td style="color:var(--brand-dark,#4A9EE8)">' + (hrs > 0 ? hrs.toFixed(2) + ' h' + (_hj.deJornada ? '<div style="font-size:10px;color:#b0c4d8">de la jornada</div>' : '') : '⚠️ sin horas') + '</td>'
       + '<td style="color:#1D9E75;font-weight:700">' + (sug > 0 ? '$' + sug.toFixed(2) : '—') + '</td>'
       + '<td><button class="btn btn-primary btn-sm" onclick="ayPrellenarPendiente(\'' + ayEsc(c.id) + '\')">💳 Registrar pago</button>'
       + (ayPagosSueltosPara(d, c).length ? '<div style="margin-top:6px"><button class="btn btn-sm" style="background:#EF9F27;color:#fff;border-color:#EF9F27" onclick="ayLigarPagoExistente(\'' + ayEsc(c.id) + '\')">🔗 Ya lo registré</button></div>' : '')
@@ -5333,7 +5399,8 @@ function ayPrellenarPendiente(id) {
   set('ay-trabajo', c.id);
   set('ay-fecha', hoyLocal());
   set('ay-tarifa-hr', (getCfg().tarifaAyudanteHr || 22.50));
-  set('ay-horas', c.horasTrabajadas > 0 ? (+c.horasTrabajadas).toFixed(2) : '');
+  const _hj = horasAyudanteTrabajo(c, d);
+  set('ay-horas', _hj.horas > 0 ? (+_hj.horas).toFixed(2) : '');
   set('ay-bono', c.huboDificultad ? 15 : '');
   set('ay-bono-nota', c.huboDificultad ? 'Escaleras / muebles pesados' : '');
   set('ay-propina', (c.propina||0) > 0 ? ((c.propina||0) / 2).toFixed(2) : ''); // regla: propinas mitad y mitad
@@ -5341,7 +5408,7 @@ function ayPrellenarPendiente(id) {
   calcAyudanteMonto();
   const n = document.getElementById('ay-nombre');
   if(n) { n.scrollIntoView({behavior:'smooth', block:'center'}); }
-  if(!(c.horasTrabajadas > 0)) alert('⚠️ Este trabajo no tiene horas del cronómetro. Escribe las horas o el monto a mano.');
+  if(!(_hj.horas > 0)) alert('⚠️ Este trabajo no tiene horas registradas. Escribe las horas o el monto a mano.');
 }
 
 // ===================== v10: LIMPIAR RENTAS DUPLICADAS =====================
@@ -5414,7 +5481,7 @@ function renderResumen() {
       ${barraGasto('⛽ Gasolina', gasGas, totalGastos, '#EF9F27')}
       ${gasResumenVehHTML(d.gas||[])}
       ${barraGasto('💸 Gastos generales', gasGen, totalGastos, '#2F74C0')}
-      ${barraGasto('👷 Ayudantes', gasAy, totalGastos, '#E24B4A')}
+      ${barraGasto('Ayudantes', gasAy, totalGastos, '#E24B4A')}
       ${barraGasto('🚚 Renta de camión', gasRenta, totalGastos, '#9333EA')}
       <div style="display:flex;justify-content:space-between;padding:10px 0;border-top:2px solid #eee;font-weight:700;margin-top:8px">
         <span>Utilidad neta del negocio</span>
@@ -5422,7 +5489,7 @@ function renderResumen() {
       </div>
     </div>
     <div class="card">
-      <div class="card-title">🧑‍💼 Distribución de la utilidad (no es gasto operativo)</div>
+      <div class="card-title">Distribución de la utilidad (no es gasto operativo)</div>
       <div class="notice notice-blue">Esto es lo que se ha retirado de las ganancias — sueldo del propietario o de empleados fijos. Se resta de la utilidad, no de los gastos del negocio.</div>
       <div style="display:flex;justify-content:space-between;padding:8px 0;font-size:14px">
         <span>Utilidad del negocio</span><span style="font-weight:700">$${utilidad.toFixed(2)}</span>
@@ -5501,7 +5568,7 @@ function renderDash() {
   document.getElementById('dash-gastos-cat').innerHTML =
     barraGasto('⛽ Gasolina', gasGas, totalGastos, '#EF9F27') +
     barraGasto('💸 General', gasGen, totalGastos, '#2F74C0') +
-    barraGasto('👷 Ayudantes (trab)', gasAyTrab, totalGastos, '#E24B4A') +
+    barraGasto('Ayudantes (trab)', gasAyTrab, totalGastos, '#E24B4A') +
     barraGasto('🚚 Renta de camión', gasRentaTrab, totalGastos, '#9333EA');
 }
 
@@ -5909,7 +5976,7 @@ function calcResumenTerminar() {
     el.style.display = 'block';
     el.innerHTML = (_descTm>0 ? '🤝 Descuento: −$'+_descTm.toFixed(2)+' · ' : '') + '💵 Cobrado: <strong>$'+monto.toFixed(2)+'</strong>' +
       (propina>0 ? ' + 🎁 $'+propina.toFixed(2) : '') +
-      (pagoAy>0 ? ' — 👷 $'+pagoAy.toFixed(2) : '') +
+      (pagoAy>0 ? ' — $'+pagoAy.toFixed(2) : '') +
       (rentaCosto>0 ? ' — 🚛 Renta: $'+rentaCosto.toFixed(2) : '') +
       ' = 🏠 Tu ganancia: <strong style="color:#1D9E75">$'+neto.toFixed(2)+'</strong>';
   } else {
@@ -6006,7 +6073,7 @@ function confirmarTerminar() {
   let _msgMeta = '';
   try { _msgMeta = mensajeCoberturaNueva(_cobAntes, estadoMetaMes(getData())); } catch(e) {}
   barrerTerminadosCampo(true);
-  alert('✅ Trabajo marcado como TERMINADO.\n\nAhora puedes generar el recibo PDF oficial en la pestaña Terminados.' + (usaAyudante==='si' ? '\n\n👷 El pago de '+(nombreAyudante||'tu ayudante')+' quedó PENDIENTE en Gastos → Ayudantes.' : '') + _msgMeta);
+  alert('✅ Trabajo marcado como TERMINADO.\n\nAhora puedes generar el recibo PDF oficial en la pestaña Terminados.' + (usaAyudante==='si' ? '\n\nEl pago de '+(nombreAyudante||'tu ayudante')+' quedó PENDIENTE en Gastos → Ayudantes.' : '') + _msgMeta);
   showTab('terminados');
 }
 
@@ -6140,10 +6207,11 @@ function waCliente(id) {
   if(!c) return;
   const cfg = getCfg();
   let msg = `*${cfg.nombre}*\n`;
+  msg += `Estimado(a) ${String((c.cliente&&c.cliente.nombre)||'').split(' ')[0]}, le compartimos los detalles de su servicio:\n`;
   msg += `━━━━━━━━━━━━━━━━━\n`;
   msg += `📋 *${c.folioTerminado||c.id}*\n`;
   if(c.folioTerminado) msg += `_Cotización: ${c.id}_\n`;
-  msg += `👤 ${c.cliente.nombre}\n`;
+  msg += `*Cliente:* ${c.cliente.nombre}\n`;
   msg += `📍 *Origen:* ${c.origen}\n`;
   (c.paradas||[]).forEach((p, i) => { msg += `📍 *Parada ${i+2}:* ${p}\n`; });
   msg += `🏠 *Destino:* ${c.destino}\n`;
@@ -6152,6 +6220,7 @@ function waCliente(id) {
   msg += `━━━━━━━━━━━━━━━━━\n`;
   msg += `💳 *Formas de pago:*\n• Efectivo\n• Zelle: ${cfg.tel}\n`;
   msg += `━━━━━━━━━━━━━━━━━\n`;
+  msg += `Quedamos a sus órdenes para cualquier duda.\n`;
   msg += `📞 ${cfg.tel}\n✉️ ${cfg.email}`;
   window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
 }
@@ -6511,7 +6580,7 @@ function preguntarPagoAyCancelado(id) {
   const c = (d.cots || []).find(x => x.id === id);
   if(!c) return null;
   const previo = (c.pagoAyudante || 0) + (d.ay || []).filter(a => !a.esAutoComprobante && (a.trabajo || '').trim() === id).reduce((s, a) => s + (parseFloat(a.monto) || 0), 0);
-  if(!confirm('👷 ¿Se le pagó (o se le va a pagar) algo al ayudante por este trabajo?' + (previo > 0 ? '\n\nYa tenías registrado $' + previo.toFixed(2) + '.' : '') + '\n\nAceptar = Sí · Cancelar = No')) return null;
+  if(!confirm('¿Se le pagó (o se le va a pagar) algo al ayudante por este trabajo?' + (previo > 0 ? '\n\nYa tenías registrado $' + previo.toFixed(2) + '.' : '') + '\n\nAceptar = Sí · Cancelar = No')) return null;
   const nombre = prompt('Nombre del ayudante:', c.nombreAyudante || localStorage.getItem('campo_ayudante_nombre') || '');
   if(!nombre || !nombre.trim()) return null;
   const m = prompt('¿Cuánto se le pagó? ($)', previo > 0 ? previo.toFixed(2) : '');
@@ -7039,6 +7108,7 @@ function generarRecibo(id, idioma, _horarioListo) {
   const d = getData();
   let c = d.cots.find(x=>x.id===id);
   if(!c) return;
+  c = Object.assign({}, c, { danos: (d.danos || []).filter(x => x.cotId === c.id) });
   // v13.26: primero revisar hora de inicio y fin (solo una vez, en español)
   if(idioma === 'es' && !_horarioListo) { pedirHorarioRecibo(id, () => generarRecibo(id, 'es', true)); return; }
   // v11: en inglés, traducir primero artículos, notas y observaciones
@@ -7056,6 +7126,576 @@ function generarRecibo(id, idioma, _horarioListo) {
   }, 500);
 }
 
+// ===================== v13.49: DAÑOS E INCIDENCIAS (común: celular y computadora) =====================
+const DANO_SOLUCIONES = ['Reparar el artículo', 'Reemplazar la pieza dañada', 'Reemplazar el artículo', 'Reembolso al cliente', 'Por definir'];
+const DANO_SOL_EN = { 'Reparar el artículo': 'Repair the item', 'Reemplazar la pieza dañada': 'Replace the damaged part', 'Reemplazar el artículo': 'Replace the item', 'Reembolso al cliente': 'Refund to the customer', 'Por definir': 'To be determined' };
+const DANO_CAT = 'Daños y reclamaciones a clientes';
+function danoMoneda(n) { return '$' + (Math.round((+n || 0) * 100) / 100).toFixed(2); }
+function danoEstimado(dn) {
+  const a = +dn.costoMin || 0, b = +dn.costoMax || 0;
+  if(!a && !b) return 'Por cotizar';
+  if(a && b && a !== b) return danoMoneda(a) + ' – ' + danoMoneda(b);
+  return danoMoneda(a || b);
+}
+function danoSolucionTxt(dn, en) { return en ? (DANO_SOL_EN[dn.solucion] || dn.solucion || '') : (dn.solucion || ''); }
+
+// Recuadro de firma que sirve en el celular y en la computadora (dedo o mouse)
+function firmaPad(opts, cb) {
+  const ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;background:#000c;z-index:100010;display:flex;align-items:flex-start;justify-content:center;padding:12px;overflow:auto';
+  ov.innerHTML = '<div style="background:#fff;color:#14243a;border-radius:14px;padding:16px;width:100%;max-width:560px;margin-top:10px">'
+    + '<div style="font-weight:800;font-size:16px;margin-bottom:6px;color:#143F74">' + escH(opts.titulo || 'Firma') + '</div>'
+    + '<div style="font-size:13px;line-height:1.55;margin-bottom:10px;color:#33415a">' + (opts.textoHtml || escH(opts.texto || '')) + '</div>'
+    + (opts.pedirNombre ? '<label style="font-size:12px;font-weight:700;color:#143F74">Nombre de quien recibe</label><input id="fp-nombre" value="' + escH(opts.nombre || '') + '" style="width:100%;padding:10px;border:1px solid #c8d3e0;border-radius:8px;font-size:15px;margin:4px 0 10px;color:#14243a;background:#fff">' : '')
+    + '<canvas id="fp-canvas" width="520" height="190" style="width:100%;height:190px;border:2px dashed #1F5EA8;border-radius:10px;touch-action:none;background:#fff;display:block"></canvas>'
+    + '<div style="font-size:11px;color:#6b7a90;text-align:center;margin:4px 0 10px">Firme dentro del recuadro</div>'
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap">'
+    + '<button id="fp-ok" style="flex:2;padding:12px;border:none;border-radius:10px;background:#1D9E75;color:#fff;font-weight:800;font-size:15px;cursor:pointer">✅ Confirmar firma</button>'
+    + '<button id="fp-limpiar" style="flex:1;padding:12px;border:1px solid #c8d3e0;border-radius:10px;background:#fff;color:#14243a;cursor:pointer">Limpiar</button>'
+    + '<button id="fp-cancelar" style="flex:1;padding:12px;border:1px solid #c8d3e0;border-radius:10px;background:#fff;color:#14243a;cursor:pointer">Cancelar</button></div></div>';
+  document.body.appendChild(ov);
+  const cv = ov.querySelector('#fp-canvas'), cx = cv.getContext('2d');
+  let dib = false, hay = false;
+  cx.lineWidth = 2.6; cx.lineCap = 'round'; cx.lineJoin = 'round'; cx.strokeStyle = '#0F2F57';
+  const pos = e => { const r = cv.getBoundingClientRect(); const p = e.touches ? e.touches[0] : e; return { x: (p.clientX - r.left) * cv.width / (r.width || cv.width), y: (p.clientY - r.top) * cv.height / (r.height || cv.height) }; };
+  const ini = e => { e.preventDefault(); dib = true; const p = pos(e); cx.beginPath(); cx.moveTo(p.x, p.y); };
+  const mov = e => { if(!dib) return; e.preventDefault(); const p = pos(e); cx.lineTo(p.x, p.y); cx.stroke(); hay = true; };
+  const fin = () => { dib = false; };
+  cv.addEventListener('mousedown', ini); cv.addEventListener('mousemove', mov); window.addEventListener('mouseup', fin);
+  cv.addEventListener('touchstart', ini, { passive: false }); cv.addEventListener('touchmove', mov, { passive: false }); cv.addEventListener('touchend', fin);
+  ov.querySelector('#fp-limpiar').onclick = () => { cx.clearRect(0, 0, cv.width, cv.height); hay = false; };
+  ov.querySelector('#fp-cancelar').onclick = () => ov.remove();
+  ov.querySelector('#fp-ok').onclick = () => {
+    if(!hay && !opts._prueba) { alert('Falta la firma.'); return; }
+    const nom = opts.pedirNombre ? (ov.querySelector('#fp-nombre').value || '').trim() : '';
+    if(opts.pedirNombre && !nom) { alert('Escribe el nombre de quien recibe.'); return; }
+    let img = '';
+    try {
+      const out = document.createElement('canvas'); out.width = cv.width; out.height = cv.height;
+      const o = out.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, out.width, out.height); o.drawImage(cv, 0, 0);
+      img = out.toDataURL('image/jpeg', 0.8);
+    } catch(e) { img = ''; }
+    ov.remove(); cb(img, nom);
+  };
+}
+
+// Constancia de resolución del daño (con fotos y firma del cliente)
+function construirConstanciaDanoPDF(dn, fotos, idioma) {
+  idioma = idioma || 'es'; const en = idioma === 'en';
+  const { jsPDF } = window.jspdf; const doc = new jsPDF();
+  const NAVY = [20, 63, 116], BRAND = [31, 94, 168], GRIS = [100, 108, 118], TINT = [237, 243, 251];
+  const recibe = (dn.entrega && dn.entrega.nombreRecibe) || dn.cliente || '';
+  doc.setFillColor(NAVY[0], NAVY[1], NAVY[2]); doc.rect(0, 0, 210, 4, 'F');
+  doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]); doc.setFont('helvetica', 'bold'); doc.setFontSize(19); doc.text('MUDANZAS EXPRESS LA', 14, 20);
+  doc.setFontSize(8.2); doc.setTextColor(BRAND[0], BRAND[1], BRAND[2]);
+  doc.text(en ? 'PROFESSIONAL MOVING & TRANSPORT SERVICES' : 'SERVICIOS PROFESIONALES DE MUDANZA Y TRANSPORTE', 14, 27);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(7.8); doc.setTextColor(GRIS[0], GRIS[1], GRIS[2]);
+  doc.text('Los Angeles, CA • (323) 946-2008 • mudanzasexpressla@gmail.com', 14, 33);
+  doc.setFillColor(TINT[0], TINT[1], TINT[2]); doc.roundedRect(128, 9, 68, 23, 2, 2, 'F');
+  doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]); doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5);
+  doc.text(en ? 'INCIDENT RESOLUTION' : 'RESOLUCIÓN DE INCIDENCIA', 162, 16, { align: 'center' });
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(7.8); doc.setTextColor(GRIS[0], GRIS[1], GRIS[2]);
+  doc.text((en ? 'Case: ' : 'Caso: ') + String(dn.id || '').replace(/^DANO-/, ''), 162, 21.5, { align: 'center' });
+  doc.text((en ? 'Service ref.: ' : 'Ref. del servicio: ') + (dn.cotId || '—'), 162, 26.5, { align: 'center' });
+  let y = 46;
+  const sec = t => { if(y > 262) { doc.addPage(); y = 20; } doc.setFillColor(NAVY[0], NAVY[1], NAVY[2]); doc.rect(12, y - 4, 186, 8, 'F'); doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.text(t, 16, y + 0.5); y += 10; doc.setTextColor(25, 30, 38); doc.setFont('helvetica', 'normal'); doc.setFontSize(9); };
+  const fila = (k, v) => { const l = doc.splitTextToSize(String(v || '—'), 128); doc.setFont('helvetica', 'bold'); doc.text(k, 16, y); doc.setFont('helvetica', 'normal'); doc.text(l, 64, y); y += l.length * 4.6 + 1.8; };
+  sec(en ? 'INCIDENT DETAILS' : 'DETALLE DE LA INCIDENCIA');
+  fila(en ? 'Customer:' : 'Cliente:', dn.cliente);
+  fila(en ? 'Date of service:' : 'Fecha del servicio:', dn.fecha);
+  fila(en ? 'Affected item:' : 'Artículo afectado:', dn.articulo);
+  fila(en ? 'What happened:' : 'Descripción:', dn.descripcion);
+  fila(en ? 'Agreed resolution:' : 'Solución acordada:', danoSolucionTxt(dn, en));
+  y += 2;
+  const fs = (fotos || []).filter(Boolean).slice(0, 3);
+  if(fs.length) {
+    sec(en ? 'PHOTO RECORD' : 'REGISTRO FOTOGRÁFICO');
+    if(y + 44 > 270) { doc.addPage(); y = 20; }
+    let x = 16; fs.forEach(f => { try { doc.addImage(f, 'JPEG', x, y - 2, 56, 42); } catch(e) {} x += 60; }); y += 48;
+  }
+  sec(en ? 'CUSTOMER ACKNOWLEDGMENT' : 'CONFORMIDAD DEL CLIENTE');
+  const txt = en
+    ? 'I, ' + recibe + ', confirm that Mudanzas Express LA has addressed the incident described above (' + danoSolucionTxt(dn, true).toLowerCase() + ') and that I have received my item to my full satisfaction. With this signature, the matter is considered fully resolved.'
+    : 'Yo, ' + recibe + ', hago constar que Mudanzas Express LA atendió la incidencia descrita (' + String(dn.solucion || '').toLowerCase() + ') y que recibí mi artículo a mi entera satisfacción. Con esta firma, el caso queda resuelto en su totalidad.';
+  const tl = doc.splitTextToSize(txt, 176); doc.text(tl, 16, y); y += tl.length * 4.8 + 6;
+  if(y > 225) { doc.addPage(); y = 20; }
+  doc.setDrawColor(NAVY[0], NAVY[1], NAVY[2]); doc.setLineWidth(0.3); doc.rect(15, y, 90, 30);
+  if(dn.entrega && dn.entrega.firma) { try { doc.addImage(dn.entrega.firma, 'JPEG', 17, y + 2, 86, 26); } catch(e) { try { doc.addImage(dn.entrega.firma, 'PNG', 17, y + 2, 86, 26); } catch(e2) {} } }
+  else { doc.setDrawColor(180, 180, 180); doc.line(21, y + 22, 99, y + 22); doc.setDrawColor(NAVY[0], NAVY[1], NAVY[2]); }
+  doc.setFillColor(TINT[0], TINT[1], TINT[2]); doc.rect(105, y, 90, 30, 'F'); doc.rect(105, y, 90, 30);
+  try { pdfFirmaEmpresa(doc, 150, y + 16, 26); } catch(e) {}
+  y += 35; doc.setFontSize(8); doc.setTextColor(80, 80, 80);
+  doc.text((en ? 'Customer: ' : 'Cliente: ') + recibe + (dn.entrega && dn.entrega.fecha ? ' — ' + dn.entrega.fecha : ''), 60, y, { align: 'center' });
+  doc.text(en ? 'Mudanzas Express LA — Authorized representative' : 'Mudanzas Express LA — Representante autorizado', 150, y, { align: 'center' });
+  doc.setDrawColor(170, 190, 215); for(let px = 14; px < 196; px += 3) doc.line(px, 279, px + 1.4, 279);
+  doc.setFontSize(7.2); doc.setTextColor(120, 128, 138);
+  doc.text(en ? 'This document certifies the resolution of an incident that occurred during the service. It does not replace the original service receipt.'
+              : 'Este documento certifica la resolución de una incidencia ocurrida durante el servicio. No sustituye al recibo original del servicio.', 105, 285, { align: 'center' });
+  doc.text('Mudanzas Express LA · (323) 946-2008 · mudanzasexpressla@gmail.com · mudanzasexpressla.com', 105, 290, { align: 'center' });
+  return doc;
+}
+
+// ===================== v13.49: DAÑOS — APP DE CAMPO =====================
+const DANO_Q = 'danos_campo_v1';
+function danoCola() { try { return JSON.parse(localStorage.getItem(DANO_Q) || '[]'); } catch(e) { return []; } }
+function danoGuardarCola(q) {
+  try { localStorage.setItem(DANO_Q, JSON.stringify(q.slice(0, 40))); return true; }
+  catch(e) { alert('⚠️ El celular ya no tiene espacio para más fotos. Conéctate a internet y envía los daños pendientes.'); return false; }
+}
+function danosDeTrabajo(cotId) { return cotId ? danoCola().filter(x => x.cotId === cotId) : []; }
+let danoFotosTmp = [];
+function danoAbrirForm() {
+  const t = trabajoActivo || {};
+  if(!t.cotId) { alert('Abre primero el trabajo.'); return; }
+  danoFotosTmp = [];
+  const arts = (typeof campoArticulos === 'function' ? campoArticulos(t) : []).map(a => a.articulo);
+  const prev = document.getElementById('dano-ov'); if(prev) prev.remove();
+  const ov = document.createElement('div'); ov.id = 'dano-ov';
+  ov.style.cssText = 'position:fixed;inset:0;background:#000c;z-index:100005;overflow:auto;padding:12px';
+  ov.innerHTML = '<div class="card" style="max-width:520px;margin:10px auto">'
+    + '<div class="card-title">⚠️ Reportar daño — ' + escH(t.cotId) + '</div>'
+    + '<div style="font-size:12px;color:#b0c4d8;margin-bottom:10px">Toma la foto <b>ahora</b>, antes de mover más cosas. Es tu respaldo y del cliente.</div>'
+    + '<label>Artículo dañado</label><input id="dn-art" list="dn-arts" placeholder="Ej: Estufa (vidrio del horno)" style="margin-bottom:8px">'
+    + '<datalist id="dn-arts">' + arts.map(a => '<option value="' + escH(a) + '">').join('') + '</datalist>'
+    + '<label>¿Qué pasó?</label><textarea id="dn-desc" rows="3" placeholder="Ej: Al bajar la estufa por la escalera se golpeó la puerta y se quebró el vidrio del horno." style="margin-bottom:8px"></textarea>'
+    + '<label>¿Cómo se va a resolver?</label><select id="dn-sol" style="margin-bottom:8px">' + DANO_SOLUCIONES.map(s => '<option>' + s + '</option>').join('') + '</select>'
+    + '<label>Costo estimado (opcional)</label><div style="display:flex;gap:8px;margin-bottom:8px"><input id="dn-min" type="number" inputmode="decimal" placeholder="Desde $"><input id="dn-max" type="number" inputmode="decimal" placeholder="Hasta $"></div>'
+    + '<input type="file" id="dn-foto" accept="image/*" capture="environment" style="display:none" onchange="danoFotoElegida(this)">'
+    + '<button class="btn btn-primary" style="width:100%;margin-bottom:8px" onclick="document.getElementById(\'dn-foto\').click()">📷 Foto del daño</button>'
+    + '<div id="dn-fotos" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"></div>'
+    + '<label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:6px 0 12px"><input type="checkbox" id="dn-inf" style="width:20px;height:20px"> Ya se le informó al cliente</label>'
+    + '<div class="btn-row"><button class="btn btn-primary" style="background:#1D9E75;border-color:#1D9E75" onclick="danoGuardar()">💾 Guardar y enviar</button>'
+    + '<button class="btn" onclick="document.getElementById(\'dano-ov\').remove()">Cancelar</button></div></div>';
+  document.body.appendChild(ov);
+}
+async function danoFotoElegida(inp) {
+  const f = inp.files && inp.files[0]; if(!f) return;
+  if(danoFotosTmp.length >= 4) { alert('Máximo 4 fotos por daño'); inp.value = ''; return; }
+  try { danoFotosTmp.push(await comprimirImagen(f, 1400, 0.62)); } catch(e) { alert('No se pudo leer la foto'); }
+  inp.value = '';
+  const g = document.getElementById('dn-fotos');
+  if(g) g.innerHTML = danoFotosTmp.map(x => '<img src="' + x + '" style="width:72px;height:72px;object-fit:cover;border-radius:8px">').join('');
+}
+async function danoGuardar() {
+  const t = trabajoActivo || {};
+  const v = id => ((document.getElementById(id) || {}).value || '').trim();
+  const art = v('dn-art'), desc = v('dn-desc');
+  if(!art || !desc) { alert('Escribe el artículo y qué pasó.'); return; }
+  if(!danoFotosTmp.length && !confirm('No tomaste foto del daño. La foto es tu respaldo.\n\n¿Guardar sin foto?')) return;
+  const u = (typeof campoUsuario === 'function' && campoUsuario()) || null;
+  const it = {
+    id: 'DANO-' + t.cotId + '-' + Date.now(), cotId: t.cotId, cliente: t.nombre || '', tel: t.tel || '',
+    fecha: hoyLocal(), fechaHora: new Date().toISOString(), articulo: art, descripcion: desc,
+    solucion: v('dn-sol') || 'Por definir', costoMin: +v('dn-min') || 0, costoMax: +v('dn-max') || 0,
+    informado: !!(document.getElementById('dn-inf') || {}).checked,
+    reportadoPor: (u && u.nombre) || localStorage.getItem('campo_ayudante_nombre') || '',
+    fotos: danoFotosTmp.slice(), estado: 'pendiente', enviado: false
+  };
+  const q = danoCola(); q.unshift(it); if(!danoGuardarCola(q)) return;
+  danoFotosTmp = [];
+  const ov = document.getElementById('dano-ov'); if(ov) ov.remove();
+  campoPintarDanos(t); danoRenderPendientes();
+  const ok = await danoSubir(it.id);
+  try { toastV(ok ? '✅ Daño registrado y enviado a la computadora' : '⚠️ Guardado en el celular. Se enviará cuando haya internet.', ok ? '#1D9E75' : '#EF9F27'); } catch(e) {}
+  campoPintarDanos(trabajoActivo || t); danoRenderPendientes();
+}
+async function danoSubir(id) {
+  const q = danoCola(); const it = q.find(x => x.id === id);
+  if(!it || it.enviado) return true;
+  if(typeof CAMPO_APPS_URL === 'undefined' || !CAMPO_APPS_URL || CAMPO_APPS_URL.includes('PEGA_AQUI')) return false;
+  try {
+    const meta = Object.assign({}, it); delete meta.fotos; delete meta.thumb; delete meta.entrega; meta.nfotos = (it.fotos || []).length;
+    const r = await fetch(CAMPO_APPS_URL, { method: 'POST', body: JSON.stringify({ action: 'subirRegistro', id: it.id, nombre: 'DANO', tel: it.tel || '', cotId: it.cotId, direccion: '', notas: 'DANO::' + JSON.stringify(meta), fecha: it.fechaHora, totalFotosTrabajo: (it.fotos || []).length, totalFotosDanado: 0 }) });
+    const j = await r.json(); if(!j.ok) throw new Error(j.error || 'error');
+    for(let i = 0; i < (it.fotos || []).length; i++) {
+      await fetch(CAMPO_APPS_URL, { method: 'POST', body: JSON.stringify({ action: 'subirFoto', nombre: it.id + '_trabajo_' + i + '.jpg', base64: it.fotos[i] }) });
+    }
+    const q2 = danoCola(); const it2 = q2.find(x => x.id === id);
+    if(it2) { try { it2.thumb = (it2.fotos && it2.fotos[0]) ? await miniatura(it2.fotos[0], 420) : ''; } catch(e) {} it2.fotos = []; it2.enviado = true; danoGuardarCola(q2); }
+    return true;
+  } catch(e) { return false; }
+}
+function danoEntregar(id) {
+  const it = danoCola().find(x => x.id === id); if(!it) return;
+  firmaPad({
+    titulo: 'Entrega al cliente — ' + it.articulo,
+    textoHtml: 'Al firmar, el cliente confirma que <b>Mudanzas Express LA</b> atendió la incidencia (<b>' + escH(String(it.solucion || '').toLowerCase()) + '</b>) y que recibió su artículo a su entera satisfacción. Con esta firma, el caso queda resuelto.',
+    pedirNombre: true, nombre: it.cliente
+  }, async (firma, nombre) => {
+    const q = danoCola(); const x = q.find(y => y.id === id); if(!x) return;
+    x.entrega = { fecha: hoyLocal(), fechaHora: new Date().toISOString(), firma, nombreRecibe: nombre };
+    x.estado = 'entregado'; x.entregaEnviada = false; danoGuardarCola(q);
+    danoRenderPendientes(); if(trabajoActivo) campoPintarDanos(trabajoActivo);
+    let ok = false;
+    if(x.enviado) ok = await danoSubirEntrega(id);
+    else { ok = await danoSubir(id); if(ok) ok = await danoSubirEntrega(id); }
+    try { toastV(ok ? '✅ Entrega firmada y enviada a la computadora' : '⚠️ Firma guardada. Se enviará cuando haya internet.', ok ? '#1D9E75' : '#EF9F27'); } catch(e) {}
+    danoRenderPendientes();
+    danoConstanciaCampo(id);
+  });
+}
+async function danoSubirEntrega(id) {
+  const it = danoCola().find(x => x.id === id);
+  if(!it || !it.entrega) return false;
+  if(it.entregaEnviada) return true;
+  if(typeof CAMPO_APPS_URL === 'undefined' || !CAMPO_APPS_URL || CAMPO_APPS_URL.includes('PEGA_AQUI')) return false;
+  try {
+    const rid = 'DANOENT-' + Date.now();
+    const meta = { danoId: it.id, cotId: it.cotId, fecha: it.entrega.fecha, fechaHora: it.entrega.fechaHora, nombreRecibe: it.entrega.nombreRecibe, firma: it.entrega.firma };
+    const r = await fetch(CAMPO_APPS_URL, { method: 'POST', body: JSON.stringify({ action: 'subirRegistro', id: rid, nombre: 'DANOENT', tel: '', cotId: it.cotId, direccion: '', notas: 'DANOENT::' + JSON.stringify(meta), fecha: it.entrega.fechaHora, totalFotosTrabajo: 0, totalFotosDanado: 0 }) });
+    const j = await r.json(); if(!j.ok) throw new Error('error');
+    const q = danoCola(); const x = q.find(y => y.id === id); if(x) { x.entregaEnviada = true; danoGuardarCola(q); }
+    return true;
+  } catch(e) { return false; }
+}
+async function danoConstanciaCampo(id) {
+  const it = danoCola().find(x => x.id === id); if(!it) return;
+  if(!window.jspdf) { alert('⚠️ No se pudo cargar el generador de PDF. Revisa tu internet.'); return; }
+  const doc = construirConstanciaDanoPDF(it, (it.fotos && it.fotos.length) ? it.fotos : (it.thumb ? [it.thumb] : []), 'es');
+  const nombre = 'Constancia_' + String(it.id).replace(/^DANO-/, '') + '.pdf';
+  try {
+    const file = new File([doc.output('blob')], nombre, { type: 'application/pdf' });
+    if(navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: nombre }); return; }
+  } catch(e) { if(e && e.name === 'AbortError') return; }
+  doc.save(nombre);
+}
+function danoTarjetaCampoHtml(x) {
+  const img = x.thumb || (x.fotos && x.fotos[0]);
+  return '<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #2a3a4a">'
+    + (img ? '<img src="' + img + '" style="width:52px;height:52px;object-fit:cover;border-radius:8px">' : '<div style="width:52px;height:52px;border-radius:8px;background:#0d1520;display:flex;align-items:center;justify-content:center">⚠️</div>')
+    + '<div style="flex:1;font-size:12px"><div style="font-weight:700;color:#fcd34d">' + escH(x.articulo) + '</div>'
+    + '<div style="color:#b0c4d8">' + escH(x.solucion) + ' · ' + danoEstimado(x) + '</div>'
+    + '<div style="color:' + (x.enviado ? '#1D9E75' : '#EF9F27') + '">' + (x.enviado ? '✅ En la computadora' : '⏳ Falta enviar') + (x.estado === 'entregado' ? ' · ✍️ Entregado' : '') + '</div></div>'
+    + (!x.enviado ? '<button class="btn btn-sm" onclick="danoSubir(\'' + x.id + '\').then(ok=>{toastV(ok?\'✅ Enviado\':\'⚠️ Sin conexión\');campoPintarDanos(trabajoActivo||{});danoRenderPendientes();})">⏫</button>' : '')
+    + '</div>';
+}
+function campoPintarDanos(t) {
+  const el = document.getElementById('campo-danos-lista'); if(!el) return;
+  const ls = danosDeTrabajo(t && t.cotId);
+  el.innerHTML = ls.length ? ls.map(danoTarjetaCampoHtml).join('') : '<div style="font-size:12px;color:#7a8ea6">Sin incidencias en este servicio. 👍</div>';
+}
+function danoRenderPendientes() {
+  const el = document.getElementById('danos-pend-campo'); if(!el) return;
+  const ls = danoCola().filter(x => !x.enviado || x.estado !== 'entregado' || !x.entregaEnviada);
+  if(!ls.length) { el.innerHTML = ''; return; }
+  el.innerHTML = '<div class="card" style="border-left:4px solid #EF9F27"><div class="card-title">⚠️ Daños por resolver (' + ls.length + ')</div>'
+    + ls.map(x => '<div style="padding:8px 0;border-bottom:1px solid #2a3a4a;font-size:13px"><b style="color:#fcd34d">' + escH(x.articulo) + '</b> — ' + escH(x.cliente || x.cotId)
+      + '<div style="font-size:12px;color:#b0c4d8">' + escH(x.solucion) + ' · ' + danoEstimado(x) + ' · ' + escH(x.fecha) + '</div>'
+      + '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">'
+      + (!x.enviado ? '<button class="btn btn-sm" onclick="danoSubir(\'' + x.id + '\').then(()=>danoRenderPendientes())">⏫ Enviar</button>' : '')
+      + (x.estado !== 'entregado' ? '<button class="btn btn-sm btn-primary" onclick="danoEntregar(\'' + x.id + '\')">✍️ Entregar y firmar</button>'
+         : (!x.entregaEnviada ? '<button class="btn btn-sm" onclick="danoSubirEntrega(\'' + x.id + '\').then(()=>danoRenderPendientes())">⏫ Enviar firma</button>' : ''))
+      + (x.estado === 'entregado' ? '<button class="btn btn-sm" onclick="danoConstanciaCampo(\'' + x.id + '\')">📄 Constancia</button>' : '')
+      + '</div></div>').join('') + '</div>';
+}
+async function danoReintentarEnvios() {
+  for(const x of danoCola()) {
+    if(!x.enviado) await danoSubir(x.id);
+    if(x.estado === 'entregado' && !x.entregaEnviada) await danoSubirEntrega(x.id);
+  }
+  danoRenderPendientes();
+}
+
+// ===================== v13.49: DAÑOS — COMPUTADORA =====================
+function danoEstadoInfo(dn) {
+  const costo = +dn.costoReal > 0, ent = !!dn.entrega;
+  if(costo && ent) return { txt: '✅ Resuelto', bg: '#0D3A2B', col: '#6ee7b7', bd: '#1D9E75' };
+  if(ent) return { txt: '🟣 Entregado · falta registrar el costo', bg: '#2B1F45', col: '#c4b5fd', bd: '#8B5CF6' };
+  if(costo) return { txt: '🔵 Costo registrado · falta entregar', bg: '#0F2A4A', col: '#93c5fd', bd: '#2F74C0' };
+  return { txt: '🟠 Costo pendiente', bg: '#3A2A0D', col: '#fcd34d', bd: '#EF9F27' };
+}
+function danosPendientesN() { return (getData().danos || []).filter(x => !(+x.costoReal > 0 && x.entrega)).length; }
+function renderDanos() {
+  const d = getData(); const ls = (d.danos || []).slice().sort((a, b) => (b.fecha || '') < (a.fecha || '') ? -1 : (b.fecha || '') > (a.fecha || '') ? 1 : 0);
+  const anio = String(new Date().getFullYear());
+  const perdido = ls.reduce((s, x) => s + (x.costos || []).filter(k => String(k.fecha || '').slice(0, 4) === anio).reduce((a, k) => a + (+k.monto || 0), 0), 0);
+  const pend = ls.filter(x => !(+x.costoReal > 0));
+  const pMin = pend.reduce((s, x) => s + (+x.costoMin || 0), 0), pMax = pend.reduce((s, x) => s + (+x.costoMax || +x.costoMin || 0), 0);
+  const porEnt = ls.filter(x => !x.entrega).length;
+  const box = (t, v, c) => '<div style="flex:1;min-width:150px;background:var(--bg-2,#13202f);border:1px solid #2a3a4a;border-radius:10px;padding:10px 12px"><div style="font-size:11px;color:#b0c4d8">' + t + '</div><div style="font-size:18px;font-weight:800;color:' + c + '">' + v + '</div></div>';
+  const res = document.getElementById('danos-resumen');
+  if(res) res.innerHTML = '<div style="display:flex;gap:10px;flex-wrap:wrap">'
+    + box('💸 Dinero perdido por daños (' + anio + ')', danoMoneda(perdido), '#E24B4A')
+    + box('🟠 Costo pendiente (estimado)', pend.length ? (pMin && pMax && pMin !== pMax ? danoMoneda(pMin) + ' – ' + danoMoneda(pMax) : danoMoneda(pMax || pMin)) + ' · ' + pend.length + ' caso(s)' : '$0.00', '#EF9F27')
+    + box('✍️ Por entregar al cliente', String(porEnt), '#7ab8d8') + '</div>';
+  const sel = document.getElementById('dnc-cot');
+  if(sel) {
+    const actual = sel.value;
+    const cots = (d.cots || []).filter(c => c.estatus === 'terminado' || c.estatus === 'en_trabajo').sort((a, b) => numId(b.id) - numId(a.id)).slice(0, 60);
+    sel.innerHTML = '<option value="">— Elige el trabajo —</option>' + cots.map(c => '<option value="' + escH(c.id) + '">' + escH(c.id) + ' — ' + escH((c.cliente && c.cliente.nombre) || '') + '</option>').join('');
+    if(actual) sel.value = actual;
+  }
+  const ss = document.getElementById('dnc-sol'); if(ss && !ss.options.length) ss.innerHTML = DANO_SOLUCIONES.map(s => '<option>' + s + '</option>').join('');
+  const fe = document.getElementById('dnc-fecha'); if(fe && !fe.value) fe.value = hoyLocal();
+  const el = document.getElementById('lista-danos'); if(!el) return;
+  if(!ls.length) { el.innerHTML = '<div class="card" style="text-align:center;color:#b0c4d8">Sin daños registrados. 👍</div>'; return; }
+  el.innerHTML = ls.map(dn => {
+    const e = danoEstadoInfo(dn);
+    const costos = dn.costos || [];
+    return '<div class="card" style="border-left:4px solid ' + e.bd + '">'
+      + '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start">'
+      + '<div><div style="font-weight:800;font-size:15px">' + escH(dn.articulo) + ' <span style="font-size:12px;font-weight:400;color:#b0c4d8">· ' + escH(dn.cotId || '') + ' · ' + escH(dn.cliente || '') + ' · ' + escH(dn.fecha || '') + '</span></div>'
+      + '<div style="font-size:13px;margin-top:4px">' + escH(dn.descripcion || '') + '</div>'
+      + '<div style="font-size:12px;color:#b0c4d8;margin-top:4px">Solución: <b>' + escH(dn.solucion || '') + '</b> · Estimado: ' + danoEstimado(dn) + (dn.reportadoPor ? ' · Reportó: ' + escH(dn.reportadoPor) : '') + (dn.informado ? ' · Cliente informado' : '') + '</div>'
+      + (costos.length ? '<div style="font-size:12px;margin-top:6px">' + costos.map(k => '💲 ' + escH(k.fecha) + ' — ' + danoMoneda(k.monto) + ' · ' + escH(k.concepto || '') + (k.tarjeta ? ' · ' + escH(k.tarjeta) : '')).join('<br>') + '</div>' : '')
+      + (dn.entrega ? '<div style="font-size:12px;margin-top:6px;color:#6ee7b7">✍️ Entregado el ' + escH(dn.entrega.fecha || '') + ' · recibió ' + escH(dn.entrega.nombreRecibe || '') + '</div>' : '')
+      + '</div>'
+      + '<div style="text-align:right"><span class="badge" style="background:' + e.bg + ';color:' + e.col + ';border:1px solid ' + e.bd + '">' + e.txt + '</span>'
+      + (+dn.costoReal > 0 ? '<div style="font-size:18px;font-weight:800;color:#E24B4A;margin-top:6px">−' + danoMoneda(dn.costoReal) + '</div>' : '') + '</div></div>'
+      + '<div id="dn-thumbs-' + escH(dn.id) + '" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div>'
+      + '<div class="btn-row" style="margin-top:10px;flex-wrap:wrap">'
+      + '<button class="btn btn-sm btn-primary" onclick="danoCostoForm(\'' + dn.id + '\')">💲 ' + (costos.length ? 'Agregar otro costo' : 'Registrar costo real') + '</button>'
+      + (!dn.entrega ? '<button class="btn btn-sm" onclick="danoEntregaCompu(\'' + dn.id + '\')">✍️ Entrega y firma</button>' : '')
+      + '<button class="btn btn-sm" onclick="danoConstanciaCompu(\'' + dn.id + '\')">📄 Constancia PDF</button>'
+      + '<button class="btn btn-sm" onclick="danoEditar(\'' + dn.id + '\')">✏️</button>'
+      + '<button class="btn btn-sm" onclick="danoBorrar(\'' + dn.id + '\')">🗑️</button></div></div>';
+  }).join('');
+  ls.forEach(async dn => {
+    const box = document.getElementById('dn-thumbs-' + dn.id); if(!box) return;
+    const ids = (dn.fotosDano || []).concat(dn.fotosRecibo || []);
+    let html = (dn.fotosDanoUrls || []).map(f => '<img src="' + f + '" onclick="danoVerFoto(this.src)" style="width:64px;height:64px;object-fit:cover;border-radius:8px;cursor:pointer;border:1px solid #2a3a4a">').join('');
+    for(const fid of ids) { const f = await fotoGet(fid); if(f) html += '<img src="' + f + '" onclick="danoVerFoto(this.src)" style="width:64px;height:64px;object-fit:cover;border-radius:8px;cursor:pointer;border:1px solid #2a3a4a">'; }
+    if(dn.entrega && dn.entrega.firma) html += '<img src="' + dn.entrega.firma + '" title="Firma del cliente" style="height:64px;border-radius:8px;background:#fff;border:1px solid #2a3a4a">';
+    box.innerHTML = html;
+  });
+}
+function danoVerFoto(src) {
+  const ov = document.createElement('div'); ov.style.cssText = 'position:fixed;inset:0;background:#000d;z-index:100010;display:flex;align-items:center;justify-content:center;cursor:pointer';
+  ov.innerHTML = '<img src="' + src + '" style="max-width:94%;max-height:94%;border-radius:10px">'; ov.onclick = () => ov.remove(); document.body.appendChild(ov);
+}
+async function danoGuardarCompu() {
+  const v = id => ((document.getElementById(id) || {}).value || '').trim();
+  const cotId = v('dnc-cot'), art = v('dnc-art'), desc = v('dnc-desc');
+  if(!cotId || !art || !desc) { alert('Elige el trabajo y escribe el artículo y qué pasó.'); return; }
+  const d = getData(); const c = (d.cots || []).find(x => x.id === cotId) || {};
+  const id = 'DANO-' + cotId + '-' + Date.now();
+  const fotosDano = [];
+  const files = (document.getElementById('dnc-foto') || {}).files || [];
+  for(const f of Array.from(files).slice(0, 4)) { try { const r = await guardarFotoArchivo(f, { tipo: 'dano', fecha: v('dnc-fecha') }); fotosDano.push(r.fid); } catch(e) {} }
+  const d2 = getData(); if(!d2.danos) d2.danos = [];
+  d2.danos.push({ id, cotId, cliente: (c.cliente && c.cliente.nombre) || '', tel: (c.cliente && c.cliente.tel) || '', fecha: v('dnc-fecha') || hoyLocal(), articulo: art, descripcion: desc, solucion: v('dnc-sol') || 'Por definir', costoMin: +v('dnc-min') || 0, costoMax: +v('dnc-max') || 0, informado: true, reportadoPor: 'Computadora', fotosDano, estado: 'pendiente', origen: 'compu', costos: [] });
+  saveData(d2);
+  ['dnc-art', 'dnc-desc', 'dnc-min', 'dnc-max'].forEach(i => { const e = document.getElementById(i); if(e) e.value = ''; });
+  const ff = document.getElementById('dnc-foto'); if(ff) ff.value = '';
+  renderDanos();
+}
+function danoCostoForm(id) {
+  const d = getData(); const dn = (d.danos || []).find(x => x.id === id); if(!dn) return;
+  const prev = document.getElementById('dnc-ov'); if(prev) prev.remove();
+  const m = document.createElement('div'); m.id = 'dnc-ov';
+  m.style.cssText = 'position:fixed;inset:0;background:#000a;z-index:100002;display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto';
+  const inp = 'width:100%;padding:10px;border-radius:8px;font-size:15px;margin-top:4px';
+  m.innerHTML = '<div class="card" style="width:100%;max-width:480px;margin-top:30px"><div class="card-title">💲 Costo real — ' + escH(dn.articulo) + '</div>'
+    + '<div style="font-size:12px;color:#b0c4d8;margin-bottom:8px">Se guarda en <b>Gastos generales</b> como "' + DANO_CAT + '". Si fueron varias compras (pieza + técnico), regístralas una por una.</div>'
+    + '<label>¿Qué se pagó?</label><input id="dnc-concepto" placeholder="Ej: Vidrio para puerta de horno" style="' + inp + '">'
+    + '<label>Monto ($)</label><input type="number" step="0.01" id="dnc-monto" style="' + inp + '">'
+    + '<label>Fecha</label><input type="date" id="dnc-cfecha" value="' + hoyLocal() + '" style="' + inp + '">'
+    + '<label>Pagado con</label><select id="dnc-tarjeta" style="' + inp + '">' + opcionesTarjeta('') + '</select>'
+    + '<label>Recibo / referencia</label><input id="dnc-recibo" style="' + inp + '">'
+    + '<label>📷 Foto del recibo</label><input type="file" id="dnc-rfoto" accept="image/*" style="' + inp + '">'
+    + '<div class="btn-row" style="margin-top:12px"><button class="btn btn-primary" id="dnc-ok">💾 Guardar costo</button><button class="btn" onclick="document.getElementById(\'dnc-ov\').remove()">Cancelar</button></div></div>';
+  document.body.appendChild(m);
+  document.getElementById('dnc-ok').onclick = async () => {
+    const monto = parseFloat(document.getElementById('dnc-monto').value);
+    if(!(monto > 0)) { alert('Escribe el monto.'); return; }
+    const fecha = document.getElementById('dnc-cfecha').value || hoyLocal();
+    const concepto = document.getElementById('dnc-concepto').value.trim() || ('Reposición: ' + dn.articulo);
+    const tarjeta = document.getElementById('dnc-tarjeta').value, recibo = document.getElementById('dnc-recibo').value.trim();
+    const ff = document.getElementById('dnc-rfoto').files;
+    if(!(ff && ff[0]) && !confirm('No agregaste foto del recibo. ¿Guardar sin foto?')) return;
+    const btn = document.getElementById('dnc-ok'); btn.disabled = true; btn.textContent = '⏳ Guardando...';
+    let fotoIds = [], regId = '';
+    if(ff && ff[0]) { try { const r = await guardarFotoArchivo(ff[0], { tipo: 'gg', fecha, monto }); fotoIds = [r.fid]; regId = r.regId || ''; } catch(e) { alert('⚠️ No se pudo guardar la foto: ' + e.message); } }
+    const d2 = getData(); const x = (d2.danos || []).find(y => y.id === id); if(!x) return;
+    const kid = 'DC-' + Date.now();
+    if(!d2.gg) d2.gg = [];
+    d2.gg.push({ fecha, hora: horaLocal(new Date().toISOString()), cat: DANO_CAT, desc: 'Daño en servicio ' + x.cotId + ': ' + x.articulo + ' — ' + concepto, monto: Math.round(monto * 100) / 100, recibo, tarjeta, fotoIds, regId, danoId: id, danoCostoId: kid });
+    x.costos = (x.costos || []).concat([{ id: kid, fecha, monto: Math.round(monto * 100) / 100, concepto, tarjeta, recibo }]);
+    x.fotosRecibo = (x.fotosRecibo || []).concat(fotoIds);
+    x.costoReal = +x.costos.reduce((s, k) => s + (+k.monto || 0), 0).toFixed(2);
+    x.fechaCosto = fecha;
+    x.estado = x.entrega ? 'cerrado' : 'costo';
+    saveData(d2); m.remove();
+    renderDanos(); try { renderGastos(); } catch(e) {}
+    try { toastV('💲 Costo guardado y sumado a Gastos generales', '#1D9E75'); } catch(e) {}
+  };
+}
+function danoEntregaCompu(id) {
+  const d = getData(); const dn = (d.danos || []).find(x => x.id === id); if(!dn) return;
+  firmaPad({
+    titulo: 'Entrega al cliente — ' + dn.articulo,
+    textoHtml: 'Al firmar, el cliente confirma que <b>Mudanzas Express LA</b> atendió la incidencia (<b>' + escH(String(dn.solucion || '').toLowerCase()) + '</b>) y que recibió su artículo a su entera satisfacción. Con esta firma, el caso queda resuelto.',
+    pedirNombre: true, nombre: dn.cliente
+  }, (firma, nombre) => {
+    const d2 = getData(); const x = (d2.danos || []).find(y => y.id === id); if(!x) return;
+    x.entrega = { fecha: hoyLocal(), fechaHora: new Date().toISOString(), firma, nombreRecibe: nombre, origen: 'compu' };
+    x.estado = +x.costoReal > 0 ? 'cerrado' : 'entregado';
+    saveData(d2); renderDanos();
+    if(confirm('✍️ Firma guardada.\n\n¿Descargar la constancia en PDF?')) danoConstanciaCompu(id);
+  });
+}
+async function danoConstanciaCompu(id, idioma) {
+  const d = getData(); const dn = (d.danos || []).find(x => x.id === id); if(!dn) return;
+  const fotos = (dn.fotosDanoUrls || []).slice(); for(const fid of (dn.fotosDano || [])) { const f = await fotoGet(fid); if(f) fotos.push(f); }
+  const doc = construirConstanciaDanoPDF(dn, fotos, idioma || 'es');
+  doc.save((idioma === 'en' ? 'Incident_' : 'Constancia_') + String(dn.id).replace(/^DANO-/, '') + '.pdf');
+  if(!idioma && confirm('¿También en inglés?')) danoConstanciaCompu(id, 'en');
+}
+function danoEditar(id) {
+  const d = getData(); const dn = (d.danos || []).find(x => x.id === id); if(!dn) return;
+  const prev = document.getElementById('dne-ov'); if(prev) prev.remove();
+  const m = document.createElement('div'); m.id = 'dne-ov';
+  m.style.cssText = 'position:fixed;inset:0;background:#000a;z-index:100002;display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto';
+  const inp = 'width:100%;padding:10px;border-radius:8px;font-size:15px;margin-top:4px';
+  m.innerHTML = '<div class="card" style="width:100%;max-width:480px;margin-top:30px"><div class="card-title">✏️ Corregir daño</div>'
+    + '<label>Artículo</label><input id="dne-art" value="' + escH(dn.articulo || '') + '" style="' + inp + '">'
+    + '<label>¿Qué pasó?</label><textarea id="dne-desc" rows="3" style="' + inp + '">' + escH(dn.descripcion || '') + '</textarea>'
+    + '<label>Solución</label><select id="dne-sol" style="' + inp + '">' + DANO_SOLUCIONES.concat(DANO_SOLUCIONES.includes(dn.solucion) ? [] : [dn.solucion]).map(s => '<option' + (s === dn.solucion ? ' selected' : '') + '>' + escH(s) + '</option>').join('') + '</select>'
+    + '<div style="display:flex;gap:8px"><div style="flex:1"><label>Estimado desde $</label><input type="number" id="dne-min" value="' + (+dn.costoMin || '') + '" style="' + inp + '"></div><div style="flex:1"><label>hasta $</label><input type="number" id="dne-max" value="' + (+dn.costoMax || '') + '" style="' + inp + '"></div></div>'
+    + '<div class="btn-row" style="margin-top:12px"><button class="btn btn-primary" id="dne-ok">💾 Guardar</button><button class="btn" onclick="document.getElementById(\'dne-ov\').remove()">Cancelar</button></div></div>';
+  document.body.appendChild(m);
+  document.getElementById('dne-ok').onclick = () => {
+    const d2 = getData(); const x = (d2.danos || []).find(y => y.id === id); if(!x) return;
+    x.articulo = document.getElementById('dne-art').value.trim() || x.articulo;
+    x.descripcion = document.getElementById('dne-desc').value.trim();
+    x.solucion = document.getElementById('dne-sol').value;
+    x.costoMin = +document.getElementById('dne-min').value || 0; x.costoMax = +document.getElementById('dne-max').value || 0;
+    saveData(d2); m.remove(); renderDanos();
+  };
+}
+function danoBorrar(id) {
+  const d = getData(); const dn = (d.danos || []).find(x => x.id === id); if(!dn) return;
+  const ligados = (d.gg || []).filter(g => g.danoId === id);
+  if(!confirm('¿Eliminar el daño "' + dn.articulo + '"?' + (ligados.length ? '\n\nTambién se borrarán sus ' + ligados.length + ' gasto(s) en Gastos generales ($' + ligados.reduce((s, g) => s + (+g.monto || 0), 0).toFixed(2) + ').' : ''))) return;
+  d.danos = d.danos.filter(x => x.id !== id);
+  d.gg = (d.gg || []).filter(g => g.danoId !== id);
+  saveData(d); renderDanos(); try { renderGastos(); } catch(e) {}
+}
+
+// ===================== v13.50: JORNADA DEL AYUDANTE (reloj general del día) =====================
+// Empieza al iniciar el cronómetro del PRIMER trabajo del día (llegada con el cliente)
+// y termina cuando se cobra el ÚLTIMO trabajo. Incluye los traslados entre trabajos.
+const JOR_KEY = 'jornada_ayudante_v1';
+function jorHora(ms) { if(!ms) return '—'; const d = new Date(ms); let h = d.getHours(); const m = String(d.getMinutes()).padStart(2, '0'); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return h + ':' + m + ' ' + ap; }
+function jorDuracion(h) { const tm = Math.round((+h || 0) * 60); return Math.floor(tm / 60) + ' h ' + String(tm % 60).padStart(2, '0') + ' min'; }
+function jorLeer() { try { const j = JSON.parse(localStorage.getItem(JOR_KEY) || 'null'); if(j && j.fecha === hoyLocal()) return j; } catch(e) {} return null; }
+function jorGuardar(j) { try { localStorage.setItem(JOR_KEY, JSON.stringify(j)); } catch(e) {} }
+function jorHoras(j) { if(!j || !j.inicio) return 0; const fin = j.fin || Date.now(); return Math.max(0, Math.round((fin - j.inicio) / 36000) / 100); }
+function jorIniciar() {
+  let j = jorLeer();
+  if(j && j.inicio) return j;
+  j = { fecha: hoyLocal(), inicio: Date.now(), fin: 0, trabajos: [] };
+  jorGuardar(j); jorPintar(); return j;
+}
+function jorTrabajoCobrado(cotId, horas) {
+  let j = jorLeer();
+  if(!j || !j.inicio) {
+    const ini = +localStorage.getItem('crono_primerInicio') || 0;
+    j = { fecha: hoyLocal(), inicio: ini || Date.now(), fin: 0, trabajos: [], sinInicio: !ini };
+  }
+  j.fin = Date.now();
+  const k = (j.trabajos || []).find(x => x.cotId === cotId);
+  if(k) k.horas = +horas || k.horas || 0; else j.trabajos = (j.trabajos || []).concat([{ cotId, horas: +horas || 0 }]);
+  jorGuardar(j); jorPintar(); jorSubir();
+}
+async function jorSubir() {
+  const j = jorLeer(); if(!j || !j.inicio || !j.fin) return false;
+  if(typeof CAMPO_APPS_URL === 'undefined' || !CAMPO_APPS_URL || CAMPO_APPS_URL.includes('PEGA_AQUI')) return false;
+  const ts = Date.now();
+  const meta = { fecha: j.fecha, inicio: j.inicio, fin: j.fin, horas: jorHoras(j), trabajos: j.trabajos || [], ajustado: !!j.ajustado, sinInicio: !!j.sinInicio, ts };
+  try {
+    const r = await fetch(CAMPO_APPS_URL, { method: 'POST', body: JSON.stringify({ action: 'subirRegistro', id: 'JORNADA-' + j.fecha + '-' + ts, nombre: 'JORNADA', tel: '', cotId: (j.trabajos || []).map(x => x.cotId).join(','), direccion: '', notas: 'JORNADA::' + JSON.stringify(meta), fecha: new Date(ts).toISOString(), totalFotosTrabajo: 0, totalFotosDanado: 0 }) });
+    const x = await r.json(); if(!x.ok) throw new Error('error');
+    const j2 = jorLeer(); if(j2) { j2.enviado = ts; jorGuardar(j2); jorPintar(); }
+    return true;
+  } catch(e) { return false; }
+}
+function jorAjustar() {
+  if(typeof esModoDueno === 'function' && !esModoDueno()) { alert('Solo el administrador puede ajustar la jornada.'); return; }
+  const j = jorLeer() || { fecha: hoyLocal(), inicio: 0, fin: 0, trabajos: [] };
+  const aHHMM = ms => { if(!ms) return ''; const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  const ov = document.createElement('div'); ov.id = 'jor-ov';
+  ov.style.cssText = 'position:fixed;inset:0;background:#000c;z-index:100005;overflow:auto;padding:12px';
+  ov.innerHTML = '<div class="card" style="max-width:420px;margin:30px auto"><div class="card-title">Ajustar jornada de hoy</div>'
+    + '<div style="font-size:12px;color:#b0c4d8;margin-bottom:10px">Úsalo solo si se olvidó iniciar el cronómetro al llegar con el primer cliente, o si el último cobro quedó mal.</div>'
+    + '<label>Llegada con el primer cliente</label><input type="time" id="jor-ini" value="' + aHHMM(j.inicio) + '" style="margin-bottom:8px">'
+    + '<label>Cobro del último trabajo</label><input type="time" id="jor-fin" value="' + aHHMM(j.fin) + '" style="margin-bottom:12px">'
+    + '<div class="btn-row"><button class="btn btn-primary" id="jor-ok">Guardar</button><button class="btn" onclick="document.getElementById(\'jor-ov\').remove()">Cancelar</button></div></div>';
+  document.body.appendChild(ov);
+  document.getElementById('jor-ok').onclick = () => {
+    const base = new Date(); const aMs = v => { if(!v) return 0; const [h, m] = v.split(':').map(Number); const d = new Date(base); d.setHours(h, m, 0, 0); return d.getTime(); };
+    const ini = aMs(document.getElementById('jor-ini').value), fin = aMs(document.getElementById('jor-fin').value);
+    if(!ini) { alert('Escribe la hora de llegada con el primer cliente.'); return; }
+    if(fin && fin <= ini) { alert('La hora del último cobro debe ser después de la llegada.'); return; }
+    j.fecha = hoyLocal(); j.inicio = ini; if(fin) j.fin = fin; j.ajustado = true; j.sinInicio = false;
+    jorGuardar(j); ov.remove(); jorPintar(); if(j.fin) jorSubir();
+  };
+}
+function jorPintar() {
+  const el = document.getElementById('jornada-campo'); if(!el) return;
+  const j = jorLeer();
+  if(!j || !j.inicio) { el.innerHTML = ''; return; }
+  const h = jorHoras(j), abierta = !j.fin;
+  el.innerHTML = '<div class="card" style="border-left:4px solid #1F5EA8">'
+    + '<div class="card-title" style="display:flex;justify-content:space-between;align-items:center">Jornada del ayudante — hoy <span style="font-size:12px;color:' + (j.enviado ? '#1D9E75' : '#b0c4d8') + '">' + (j.enviado ? '✓ En la computadora' : (abierta ? 'En curso' : 'Pendiente de enviar')) + '</span></div>'
+    + '<div style="display:flex;gap:10px;flex-wrap:wrap;font-size:13px">'
+    + '<div style="flex:1;min-width:110px"><div style="font-size:11px;color:#b0c4d8">Llegada al primer cliente</div><b>' + jorHora(j.inicio) + '</b></div>'
+    + '<div style="flex:1;min-width:110px"><div style="font-size:11px;color:#b0c4d8">' + (abierta ? 'Hora actual' : 'Cobro del último trabajo') + '</div><b>' + jorHora(j.fin || Date.now()) + '</b></div>'
+    + '<div style="flex:1;min-width:110px"><div style="font-size:11px;color:#b0c4d8">Tiempo a pagar</div><b style="font-size:16px;color:#7ab8d8">' + jorDuracion(h) + '</b></div></div>'
+    + '<div style="font-size:12px;color:#b0c4d8;margin-top:6px">Trabajos cobrados hoy: ' + (j.trabajos || []).length + (j.sinInicio ? ' · ⚠ No se inició el cronómetro al llegar; se tomó la hora del cobro. Ajústala.' : '') + (j.ajustado ? ' · Ajustada a mano' : '') + '</div>'
+    + '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">'
+    + (typeof esModoDueno !== 'function' || esModoDueno() ? '<button class="btn btn-sm" onclick="jorAjustar()">Ajustar horas</button>' : '')
+    + (!abierta && !j.enviado ? '<button class="btn btn-sm" onclick="jorSubir().then(ok=>{toastV(ok?\'✓ Enviado\':\'Sin conexión\')})">Enviar a la computadora</button>' : '')
+    + '</div></div>';
+}
+setInterval(() => { try { const j = jorLeer(); if(j && j.inicio && !j.fin) jorPintar(); } catch(e) {} }, 60000);
+
+// ----- Computadora: horas de jornada por trabajo -----
+function jornadaDeTrabajo(cotId, d) {
+  d = d || getData();
+  return (d.jornadas || []).find(j => (j.trabajos || []).some(t => t.cotId === cotId)) || null;
+}
+// Reparte las horas de la jornada entre los trabajos del día (según el tiempo de cada uno)
+function horasAyudanteTrabajo(c, d) {
+  d = d || getData();
+  const j = jornadaDeTrabajo(c.id, d);
+  if(!j || !(+j.horas > 0)) return { horas: +c.horasTrabajadas || 0, deJornada: false };
+  const lista = (j.trabajos || []).map(t => { const cc = (d.cots || []).find(x => x.id === t.cotId); return { id: t.cotId, h: +(cc && cc.horasTrabajadas) || +t.horas || 0 }; });
+  const suma = lista.reduce((s, x) => s + x.h, 0);
+  const mio = lista.find(x => x.id === c.id) || { h: 0 };
+  const parte = suma > 0 ? j.horas * (mio.h / suma) : j.horas / (lista.length || 1);
+  return { horas: Math.round(parte * 100) / 100, deJornada: true, jornada: j };
+}
+function importarJornada(meta, id) {
+  const d = getData(); if(!d.jornadas) d.jornadas = [];
+  const prev = d.jornadas.find(j => j.fecha === meta.fecha);
+  if(!prev || (+meta.ts || 0) >= (+prev.ts || 0)) {
+    const nueva = { fecha: meta.fecha, inicio: +meta.inicio || 0, fin: +meta.fin || 0, horas: +meta.horas || 0, trabajos: meta.trabajos || [], ajustado: !!meta.ajustado, sinInicio: !!meta.sinInicio, ts: +meta.ts || Date.now() };
+    if(prev) Object.assign(prev, nueva); else d.jornadas.push(nueva);
+  }
+  if(!d.campoImportados.includes(id)) d.campoImportados.push(id);
+  saveData(d);
+  try { renderAyPendientes(); renderJornadas(); } catch(e) {}
+}
+function renderJornadas() {
+  const el = document.getElementById('ay-jornadas'); if(!el) return;
+  const d = getData(); const tarifa = getCfg().tarifaAyudanteHr || 22.50;
+  const ls = (d.jornadas || []).slice().sort((a, b) => a.fecha < b.fecha ? 1 : -1).slice(0, 21);
+  if(!ls.length) { el.innerHTML = ''; return; }
+  const filas = ls.map(j => {
+    const sumTrab = (j.trabajos || []).reduce((s, t) => { const c = (d.cots || []).find(x => x.id === t.cotId); return s + (+(c && c.horasTrabajadas) || +t.horas || 0); }, 0);
+    const entre = Math.max(0, (+j.horas || 0) - sumTrab);
+    const ayud = Array.from(new Set((j.trabajos || []).map(t => { const c = (d.cots || []).find(x => x.id === t.cotId); return c && c.nombreAyudante ? c.nombreAyudante : ''; }).filter(Boolean))).join(', ');
+    return '<tr><td>' + escH(j.fecha) + '</td><td>' + jorHora(j.inicio) + ' – ' + jorHora(j.fin) + (j.ajustado ? ' <span title="Ajustada a mano">*</span>' : '') + '</td>'
+      + '<td><b>' + jorDuracion(j.horas) + '</b></td><td>' + (j.trabajos || []).map(t => escH(t.cotId)).join(', ') + '</td><td>' + escH(ayud || '—') + '</td>'
+      + '<td>' + (sumTrab > 0 ? jorDuracion(entre) : '—') + '</td><td style="color:#1D9E75;font-weight:700">$' + ((+j.horas || 0) * tarifa).toFixed(2) + '</td></tr>';
+  }).join('');
+  el.innerHTML = '<div class="card" style="border-left:4px solid #1F5EA8"><div class="card-title">Jornadas del ayudante (reloj general)</div>'
+    + '<div style="font-size:12px;color:#b0c4d8;margin-bottom:10px">Desde la llegada con el primer cliente hasta el cobro del último trabajo del día, incluidos los traslados. En "Pendientes de pago", las horas de cada trabajo ya vienen repartidas de esta jornada, así que la suma del día es exacta. No incluye bonos ni propinas.</div>'
+    + '<div style="overflow-x:auto"><table class="data-table" style="font-size:12px"><thead><tr><th>Fecha</th><th>Horario</th><th>Total</th><th>Trabajos</th><th>Ayudante</th><th>Entre trabajos</th><th>Pago base (' + '$' + tarifa.toFixed(2) + '/h)</th></tr></thead><tbody>'
+    + filas + '</tbody></table></div></div>';
+}
+
 // v13.26: el mismo recibo sirve para la computadora y para la app de campo
 function construirReciboPDF(c, idioma) {
   idioma = idioma || 'es';
@@ -7070,11 +7710,11 @@ function construirReciboPDF(c, idioma) {
       pago_sec: 'COMPROBANTE DE PAGO', cobrado: 'MONTO COBRADO',
       forma: 'Forma de pago', ref: 'Referencia de pago',
       propina: 'Propina recibida', total_prop: 'Total con propina',
-      obs: 'Observaciones', firma_tit: 'FIRMA DEL CLIENTE — CONFORMIDAD CON EL SERVICIO',
-      gracias: '¡GRACIAS POR SU PREFERENCIA!',
-      social: '¿Te gustó nuestro servicio?',
-      social2: '¡Regálanos un like, déjanos un comentario o síguenos! Haz clic en un ícono para visitarnos.',
-      legal: 'Este recibo es el comprobante oficial del servicio prestado por Mudanzas Express LA. El pago realizado acredita el pago total del servicio descrito. Cualquier disputa o reclamo por daños debe ser notificado el mismo día del servicio antes del retiro del equipo de trabajo. Artículos no declarados previamente quedan fuera de la responsabilidad de la empresa.',
+      obs: 'Observaciones', firma_tit: 'CONFORMIDAD DEL CLIENTE CON EL SERVICIO RECIBIDO',
+      gracias: 'GRACIAS POR CONFIAR EN MUDANZAS EXPRESS LA',
+      social: 'Su opinión es muy importante para nosotros',
+      social2: 'Compártanos su experiencia en nuestras redes. Toque un ícono para visitarnos.',
+      legal: 'Este documento constituye el comprobante oficial del servicio prestado por Mudanzas Express LA y acredita el pago total del servicio aquí descrito. Toda reclamación por daños deberá notificarse el mismo día del servicio, antes de que nuestro personal se retire, para su registro y atención. La responsabilidad de la empresa se limita a los artículos declarados en este documento.',
       ayudante: 'Con ayudante adicional', escaleras: 'Escaleras', armar: 'Armar/Desarmar muebles',
       embalaje: 'Material de embalaje', piano: 'Piano/objeto especial',
       millas: 'millas', locales: 'Mudanza local', foranea: 'Mudanza foránea'
@@ -7089,11 +7729,11 @@ function construirReciboPDF(c, idioma) {
       pago_sec: 'PAYMENT RECEIPT', cobrado: 'AMOUNT CHARGED',
       forma: 'Payment method', ref: 'Payment reference',
       propina: 'Tip received', total_prop: 'Total with tip',
-      obs: 'Notes', firma_tit: 'CUSTOMER SIGNATURE — SERVICE ACCEPTANCE',
-      gracias: 'THANK YOU FOR YOUR BUSINESS!',
-      social: 'Did you enjoy our service?',
-      social2: 'Leave us a review, a comment, or follow us! Click an icon to visit our page.',
-      legal: 'This receipt is the official proof of service provided by Mudanzas Express LA. Payment received acknowledges full payment for the described service. Any damage claims must be reported the same day of service before the work crew departs. Items not previously declared are outside the company\'s liability.',
+      obs: 'Notes', firma_tit: 'CUSTOMER ACKNOWLEDGMENT OF SERVICE RECEIVED',
+      gracias: 'THANK YOU FOR TRUSTING MUDANZAS EXPRESS LA',
+      social: 'Your feedback matters to us',
+      social2: 'Share your experience on our social media. Tap an icon to visit us.',
+      legal: 'This document is the official proof of service provided by Mudanzas Express LA and confirms full payment for the service described herein. Any damage claim must be reported on the day of service, before our crew departs, so it can be recorded and addressed. The company\'s liability is limited to the items declared in this document.',
       ayudante: 'With additional helper', escaleras: 'Stairs', armar: 'Furniture assembly/disassembly',
       embalaje: 'Packing materials', piano: 'Piano/special item',
       millas: 'miles', locales: 'Local move', foranea: 'Long distance move'
@@ -7213,7 +7853,7 @@ function construirReciboPDF(c, idioma) {
     filaItem(idioma==='en' ? 'Additional address' : 'Dirección adicional', dl, 1, '$'+(+x.monto).toFixed(2), '$'+(+x.monto).toFixed(2));
   });
   if((c.propina||0) > 0) {
-    filaItem(L.propina, doc.splitTextToSize(idioma==='en'?'Voluntary tip from the customer.':'Propina voluntaria del cliente.', 110), 1, '$'+Number(c.propina).toFixed(2), '$'+Number(c.propina).toFixed(2));
+    filaItem(L.propina, doc.splitTextToSize(idioma==='en'?'Gratuity voluntarily provided by the customer.':'Propina otorgada voluntariamente por el cliente.', 110), 1, '$'+Number(c.propina).toFixed(2), '$'+Number(c.propina).toFixed(2));
   }
   y += 3;
 
@@ -7261,14 +7901,36 @@ function construirReciboPDF(c, idioma) {
     doc.text(invLines, 16, y+2); y += invLines.length*4+8;
   }
 
+  // ── v13.49: INCIDENCIAS REGISTRADAS DURANTE EL SERVICIO ──
+  const _dnRec = (c.danos || []).filter(x => x && x.articulo);
+  if(_dnRec.length) {
+    const enR = idioma === 'en';
+    const bloques = _dnRec.map(x => {
+      const est = x.entrega ? (enR ? 'Resolved on ' + x.entrega.fecha + ' (signed acknowledgment).' : 'Resuelta el ' + x.entrega.fecha + ' (constancia firmada).') : (enR ? 'In progress.' : 'En proceso de atención.');
+      const t1 = (enR ? 'Affected item: ' : 'Artículo afectado: ') + x.articulo + '. ' + (x.descripcion || '');
+      const t2 = (enR ? 'Commitment of Mudanzas Express LA: ' : 'Compromiso de Mudanzas Express LA: ') + danoSolucionTxt(x, enR) + (enR ? ', at no cost to the customer. Status: ' : ', sin costo para el cliente. Estado: ') + est;
+      return doc.splitTextToSize('• ' + t1, 176).concat(doc.splitTextToSize('   ' + t2, 176));
+    });
+    const altoDn = 10 + bloques.reduce((s, b) => s + b.length * 3.9 + 2, 0);
+    if(y + altoDn > 268) { doc.addPage(); y = 20; }
+    doc.setFillColor(176, 104, 16); doc.rect(12, y - 4, 186, 8, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setTextColor(255, 255, 255); doc.setFontSize(8.5);
+    doc.text(enR ? 'INCIDENT RECORDED DURING THE SERVICE' : 'INCIDENCIA REGISTRADA DURANTE EL SERVICIO', 16, y + 0.5); y += 6;
+    doc.setFillColor(253, 246, 231); doc.rect(12, y - 2, 186, altoDn - 8, 'F');
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(70, 52, 20);
+    bloques.forEach(b => { doc.text(b, 16, y + 2.5); y += b.length * 3.9 + 2; });
+    y += 6; doc.setTextColor(30, 30, 30);
+  }
+
   // ── NOTAS & TÉRMINOS (izquierda) + TOTALES (derecha) ──
   const totalPagado = monto + (Number(c.propina)||0);
   const notasPartes = [];
   if(c.notas) notasPartes.push((idioma==='en'?'Job notes: ':'Notas del trabajo: ') + c.notas);
   if(c.obsFinales) notasPartes.push((idioma==='en'?'Final notes: ':'Observaciones: ') + c.obsFinales);
+  const _danos = (c.danos || []).filter(x => x && x.articulo);
   notasPartes.push(idioma==='en'
-    ? 'Thank you for your preference. Payment received in full via ' + (c.pagoFinal||'—') + '. All goods were transported and delivered in conformity.'
-    : 'Gracias por su preferencia. Pago recibido en su totalidad mediante ' + (c.pagoFinal||'—') + '. Todos los bienes fueron transportados y entregados con conformidad.');
+    ? 'We appreciate your trust. Payment received in full via ' + (c.pagoFinal||'—') + '. ' + (_danos.length ? 'Your belongings were transported and delivered as agreed, except for the incident recorded in this receipt, which Mudanzas Express LA will resolve as described.' : 'Your belongings were transported and delivered as agreed.')
+    : 'Agradecemos su confianza. Pago recibido en su totalidad mediante ' + (c.pagoFinal||'—') + '. ' + (_danos.length ? 'Sus pertenencias fueron transportadas y entregadas conforme a lo acordado, con excepción de la incidencia registrada en este recibo, que Mudanzas Express LA atenderá según lo descrito.' : 'Sus pertenencias fueron transportadas y entregadas conforme a lo acordado.'));
   let notasLines = [];
   notasPartes.forEach(t => { notasLines = notasLines.concat(doc.splitTextToSize(t, 90)); });
 
@@ -7375,7 +8037,7 @@ function construirReciboPDF(c, idioma) {
   doc.setFillColor(20,63,116);
   doc.roundedRect ? doc.roundedRect(12,y-4,186,10,2,2,'F') : doc.rect(12,y-4,186,10,'F');
   doc.setFontSize(11); doc.setFont('helvetica','bold'); doc.setTextColor(255,255,255);
-  doc.text(idioma==='en' ? 'Did you enjoy our service? Please leave us a review!' : '¿Te gustó el servicio? ¡Déjanos una reseña!', 105, y+4, {align:'center'}); y+=14;
+  doc.text(idioma==='en' ? 'Your feedback matters to us — please share your experience' : 'Su opinión es muy importante para nosotros — compártanos su experiencia', 105, y+4, {align:'center'}); y+=14;
 
   const iconY = y+2; const iconR = 10;
   [{x:52, color:[56,98,179],   label:'f', url:'https://facebook.com/MudanzasExpressLA', sub:'Facebook', sub2:'MudanzasExpressLA'},
@@ -7399,7 +8061,7 @@ function construirReciboPDF(c, idioma) {
   doc.setDrawColor(170,190,215); doc.setLineWidth(0.3);
   for(let px = 14; px < 196; px += 3) doc.line(px, 279, px+1.4, 279);
   doc.setFontSize(8); doc.setTextColor(31,94,168); doc.setFont('helvetica','normal');
-  doc.text(idioma==='en' ? 'Thank you for trusting Mudanzas Express LA! • Official Proof of Payment' : '¡Gracias por confiar en Mudanzas Express LA! • Comprobante Oficial de Pago', 105, 285, {align:'center'});
+  doc.text(idioma==='en' ? 'Mudanzas Express LA • Official Proof of Service and Payment' : 'Mudanzas Express LA • Comprobante Oficial de Servicio y Pago', 105, 285, {align:'center'});
   doc.setFontSize(7); doc.setTextColor(120,128,138);
   doc.text('Mudanzas Express LA · (323) 946-2008 · mudanzasexpressla@gmail.com · mudanzasexpressla.com · facebook.com/MudanzasExpressLA', 105, 291, {align:'center'});
 
@@ -7609,7 +8271,7 @@ function generarComprobanteAyudante(nombre, semanaLabel, registros, rango) {
   doc.setDrawColor(170,190,215); doc.setLineWidth(0.3);
   for(let px=14; px<196; px+=3) doc.line(px,279,px+1.4,279);
   doc.setFontSize(7.5); doc.setTextColor(BRAND[0],BRAND[1],BRAND[2]); doc.setFont('helvetica','bold');
-  doc.text('¡Gracias por tu trabajo! — Mudanzas Express LA', 105, 285, {align:'center'});
+  doc.text('Gracias por su colaboración — Mudanzas Express LA', 105, 285, {align:'center'});
   doc.setFontSize(7); doc.setTextColor(120,128,138); doc.setFont('helvetica','normal');
   doc.text('Mudanzas Express LA · (323) 946-2008 · mudanzasexpressla@gmail.com · facebook.com/MudanzasExpressLA', 105, 291, {align:'center'});
 
@@ -7816,6 +8478,17 @@ function exportarExcel(tipo) {
         const wstp = XLSX.utils.aoa_to_sheet([['Tarjeta personal','Gastos del negocio cargados','Pagado desde el negocio','PENDIENTE','# gastos'], ...filasTp, [], ['Fecha','Tarjeta','Tipo','Detalle','Monto'], ...movs, [], ['Nota: el pago a la tarjeta desde la cuenta del negocio NO es gasto ni retiro; reembolsa gastos del negocio pagados con tarjeta personal.']]);
         wstp['!cols'] = [{wch:12},{wch:28},{wch:22},{wch:40},{wch:12}];
         XLSX.utils.book_append_sheet(wb, wstp, 'Tarjetas personales');
+      }
+    } catch(e) {}
+    // v13.49: daños y reclamaciones
+    try {
+      const dns = (d.danos || []);
+      if(dns.length) {
+        const filasD = dns.map(x => [x.fecha, x.cotId, x.cliente, x.articulo, x.descripcion, x.solucion, danoEstimado(x), +x.costoReal || 0, danoEstadoInfo(x).txt.replace(/^\S+\s/, ''), x.entrega ? (x.entrega.fecha + ' · ' + (x.entrega.nombreRecibe || '')) : '', x.reportadoPor || '']);
+        const totD = dns.reduce((s, x) => s + (+x.costoReal || 0), 0);
+        const wsd = XLSX.utils.aoa_to_sheet([['Fecha','Trabajo','Cliente','Artículo','Qué pasó','Solución','Costo estimado','Costo real $','Estado','Entregado (fecha · recibió)','Reportó'], ...filasD, [], ['','','','','','','TOTAL PERDIDO:', +totD.toFixed(2)]]);
+        wsd['!cols'] = [{wch:11},{wch:10},{wch:22},{wch:26},{wch:40},{wch:22},{wch:16},{wch:12},{wch:30},{wch:26},{wch:14}];
+        XLSX.utils.book_append_sheet(wb, wsd, 'Daños');
       }
     } catch(e) {}
   }
@@ -8344,7 +9017,7 @@ function renderCalcCosto(precioCliente) {
     else if((r.tamano === 'r3' || r.tamano === 'r4') && (r.veh === 'ford' || r.veh === 'tacoma')) t = '⚠️ Para 3 o más recámaras la caja de 14 ft se queda corta: considera un U-Haul de 20 o 26 ft o 2 viajes.';
     else if((r.tamano === 'r3' || r.tamano === 'r4') && r.ayud < 2) t = '💡 Con 3 o más recámaras considera 2 ayudantes (pon 2 en Ayudantes para ver el costo).';
     else if((r.tamano === 'r1' || r.tamano === 'r2') && r.veh === 'tacoma') t = '⚠️ En la Tacoma no cabe una recámara completa: usa la Ford o calcula varios viajes.';
-    if(r.veh2) t = (t ? t + '<br>' : '') + '⚠️ Dos vehículos = dos choferes con licencia. Gelacio ya no maneja.';
+    if(r.veh2) t = (t ? t + '<br>' : '') + '⚠️ Dos vehículos requieren dos choferes con licencia. El ayudante no maneja vehículos de la póliza.';
     hint.innerHTML = t ? '<span style="color:#EF9F27">' + t + '</span>' : '';
   }
 
@@ -8355,7 +9028,7 @@ function renderCalcCosto(precioCliente) {
 
   let html = '';
   const txtHoras = r.viajes > 1 ? r.horasViaje + ' h × ' + r.viajes + ' viajes' : r.horas + ' h';
-  html += fila('👷 Ayudante' + (r.ayud !== 1 ? 's (' + r.ayud + ')' : ''), $(r.ayudante),
+  html += fila('Ayudante' + (r.ayud !== 1 ? 's (' + r.ayud + ')' : ''), $(r.ayudante),
                r.ayud + ' × ' + txtHoras + ' × $' + k.ayudanteHr + (r.dificil ? ' + bono $' + k.bonoDificil + (r.ayud > 1 ? ' c/u' : '') : ''));
   const txtMillas = r.millas + ' mi' + (r.viajes > 1 ? ' (' + r.viajes + ' viajes)' : '');
   html += fila('⛽ Gasolina ' + r.vehLabel, $(r.gasolina),
@@ -8368,7 +9041,7 @@ function renderCalcCosto(precioCliente) {
   }
   html += fila('🏢 Gastos fijos', $(r.fijos), $0(F.total) + '/mes ÷ ' + F.trabajos + ' trabajos');
   html += '<div class="total-row" style="font-weight:700;color:#E24B4A"><span>Puro gasto</span><span>' + $(r.puroGasto) + '</span></div>';
-  html += fila('🙋 Tu pago', $(r.tuPago), txtHoras + ' × $' + k.miPagoHr);
+  html += fila('Tu pago', $(r.tuPago), txtHoras + ' × $' + k.miPagoHr);
 
   html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">'
        +   '<div style="background:rgba(239,159,39,.12);border:1px solid #EF9F27;border-radius:10px;padding:10px;text-align:center">'
@@ -8634,7 +9307,7 @@ async function calcularMillasGoogleMaps() {
 
     calcTotal();
 
-    statusEl.innerHTML = `<span style="color:#1D9E75;font-weight:700">✅ ¡Calculado!</span>`;
+    statusEl.innerHTML = `<span style="color:#1D9E75;font-weight:700">✓ Cálculo completado</span>`;
     document.getElementById('millas-display').innerHTML =
       `🗺️ <strong>${millas1.toFixed(1)} mi</strong> origen→destino${txtCasa} &nbsp;|&nbsp; Duración aprox: <strong>${elem1.duration.text}</strong>`;
 
@@ -8822,7 +9495,7 @@ function renderVehiculos() {
           '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">'+
             '<span style="font-size:13px;font-weight:700">🔧 Control de mantenimiento</span>'+
             '<span style="font-size:13px;font-weight:700;color:'+alertaColor+'">'+
-              (millasParaSrv > 0 ? 'Faltan '+millasParaSrv.toLocaleString()+' mi' : '⚠️ ¡Ya tocó servicio!')+
+              (millasParaSrv > 0 ? 'Faltan '+millasParaSrv.toLocaleString()+' mi' : '⚠️ Servicio vencido')+
             '</span>'+
           '</div>'+
           '<div class="progress-bar"><div class="progress-fill" style="width:'+Math.min(100,(millasActuales/proximoSrv)*100).toFixed(0)+'%;background:'+alertaColor+'"></div></div>'+
@@ -9181,7 +9854,7 @@ async function sincronizarRegistrosCampoSilencioso() {
     const notif = document.createElement('div');
     notif.style.cssText = 'position:fixed;bottom:20px;right:20px;background:#143F74;color:#fff;padding:12px 18px;border-radius:12px;font-size:13px;font-weight:700;z-index:9999;box-shadow:0 4px 16px #0005';
     const nU = nImp.filter(r => String(r.id).indexOf('USR-') === 0).length, nG = nImp.filter(r => String(r.id).indexOf('GASTO-') === 0).length, nV = nImp.filter(r => String(r.id).indexOf('VIAJE-') === 0).length;
-    notif.textContent = nU ? '👥 ' + nU + ' persona(s) pidieron acceso — revisa 👥 Equipo' : nG ? '🧾 ' + nG + ' gasto(s) nuevo(s) del celular — complétalos en Gastos' : nV ? '🚗 Llegaron los viajes del día desde el celular' : '📸 ' + nImp.length + ' registro(s) nuevo(s) de campo sincronizado(s)';
+    notif.textContent = nU ? '' + nU + ' persona(s) pidieron acceso — revisa Equipo' : nG ? '🧾 ' + nG + ' gasto(s) nuevo(s) del celular — complétalos en Gastos' : nV ? '🚗 Llegaron los viajes del día desde el celular' : '📸 ' + nImp.length + ' registro(s) nuevo(s) de campo sincronizado(s)';
     document.body.appendChild(notif);
     setTimeout(() => notif.remove(), 5000);
   } catch(e) { /* sin conexión, se reintenta en el siguiente ciclo */ }
@@ -9224,6 +9897,7 @@ async function verificarTerminadosCampo() {
           horasTrabajadas: t.horasTrabajadas || 0,
           huboDificultad:  t.huboDificultad  || false,
           horaInicio: t.horaInicio || '', horaFin: t.horaFin || '',
+          ultimaVuelta: t.ultimaVuelta || null,
           fechaTerminado:  t.fechaTerminado  || new Date().toISOString()
         };
         cambioLocal = true;
@@ -9265,6 +9939,7 @@ async function verificarTerminadosCampo() {
             horasTrabajadas: t.horasTrabajadas || 0,
             huboDificultad:  t.huboDificultad  || false,
           horaInicio: t.horaInicio || '', horaFin: t.horaFin || '',
+          ultimaVuelta: t.ultimaVuelta || null,
             fechaTerminado:  t.fechaTerminado  || new Date().toISOString()
           };
           saveData(dx);
@@ -9330,7 +10005,7 @@ async function importarRegistroDesdeScript(id) {
   var data = await res.json();
   if(!data.ok||!data.registro) throw new Error(data.error||'No encontrado');
   var reg = data.registro;
-  if(/^(GASTO|VIAJE|COMP|VJLOCK|VJDONE|USR|EQREV|EQRST|EQPIN|EQCFG|TERM|DIR)-/.test(String(reg.id || id))) { await importarRegistroEspecial(reg, String(reg.id || id)); return; }
+  if(/^(GASTO|VIAJE|COMP|VJLOCK|VJDONE|USR|EQREV|EQRST|EQPIN|EQCFG|TERM|DIR|DANO|DANOENT|JORNADA)-/.test(String(reg.id || id))) { await importarRegistroEspecial(reg, String(reg.id || id)); return; }
   var d = getData();
   var registro = { id:reg.id, fecha:reg.fecha||new Date().toISOString(), nombre:reg.nombre||'', tel:reg.tel||'', cotId:reg.cotId||'', direccion:reg.direccion||'', notas:reg.notas||'', fotosTrabajo:reg.fotosTrabajo||[], fotosDanado:reg.fotosDanado||[] };
   var idx = d.campo.findIndex(function(r){ return r.id===registro.id; });
@@ -9501,7 +10176,7 @@ initDarkMode();
       <input type="file" id="cg-foto" accept="image/*" capture="environment" style="display:none" onchange="cgFotoElegida(this)">
       <button class="btn btn-primary" style="width:100%;padding:16px;font-size:16px;margin-bottom:10px" onclick="document.getElementById('cg-foto').click()">📷 Tomar foto del recibo / bomba</button>
       <div id="cg-fotos" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px"></div>
-      <label>Monto (opcional, lo puedes poner después en la computadora)</label>
+      <label>Monto (opcional; se puede completar en la computadora)</label>
       <input type="number" id="cg-monto" step="0.01" inputmode="decimal" placeholder="$0.00" style="margin-bottom:8px">
       <label>Nota (opcional)</label>
       <input type="text" id="cg-nota" placeholder="Ej: lleno, correas, agua para el trabajo..." style="margin-bottom:8px">
@@ -9519,9 +10194,9 @@ initDarkMode();
     <details class="card" style="padding:12px 16px">
       <summary style="font-weight:700;cursor:pointer">⚙️ Mis direcciones</summary>
       <div style="margin-top:10px">
-        <label>🏡 Mi casa</label><input id="vj-cfg-casa" placeholder="Tu dirección" style="margin-bottom:8px">
-        <label>🧑 Casa de Gelacio</label><input id="vj-cfg-gelacio" placeholder="Dirección de Gelacio" style="margin-bottom:8px">
-        <label>🅿️ Base (donde guardas la Ford)</label><input id="vj-cfg-base" placeholder="Dirección de la base" style="margin-bottom:8px">
+        <label>🏡 Domicilio del propietario</label><input id="vj-cfg-casa" placeholder="Tu dirección" style="margin-bottom:8px">
+        <label>Domicilio del ayudante</label><input id="vj-cfg-gelacio" placeholder="Dirección del ayudante" style="margin-bottom:8px">
+        <label>🅿️ Base de operaciones (donde se guarda la Ford)</label><input id="vj-cfg-base" placeholder="Dirección de la base" style="margin-bottom:8px">
         <label style="display:flex;gap:8px;align-items:center;font-size:13px;margin:6px 0 10px"><input type="checkbox" id="vj-cfg-maps" style="width:18px;height:18px"> Abrir Google Maps al iniciar cada viaje</label>
         <button class="btn btn-primary" style="width:100%" onclick="vjGuardarCfg()">💾 Guardar direcciones</button>
       </div>
@@ -9530,6 +10205,8 @@ initDarkMode();
 
   <!-- ===================== TAB ASIGNADO ===================== -->
   <div id="tab-asignado" class="hidden">
+    <div id="jornada-campo"></div>
+    <div id="danos-pend-campo"></div>
     <div id="sin-trabajo" class="card" style="text-align:center;padding:30px;color:#b0c4d8">
       <div style="font-size:40px;margin-bottom:10px">📭</div>
       <div style="font-weight:600;margin-bottom:6px">No hay trabajo asignado</div>
@@ -9547,7 +10224,7 @@ initDarkMode();
         <div class="card-title">📋 Detalles del trabajo</div>
         <div id="campo-cotid" style="font-size:11px;color:#b0c4d8;margin-bottom:8px"></div>
         <div id="campo-equipo" style="display:none;margin-bottom:8px;background:#143F7425;border-radius:8px;padding:8px;font-size:13px"></div>
-        <div style="margin-bottom:8px"><span style="font-weight:700;color:#7ab8d8">👤 Cliente:</span> <span id="campo-nombre"></span></div>
+        <div style="margin-bottom:8px"><span style="font-weight:700;color:#7ab8d8">Cliente:</span> <span id="campo-nombre"></span></div>
         <div style="margin-bottom:8px"><span style="font-weight:700;color:#7ab8d8">📞 Teléfono:</span> <span id="campo-tel"></span></div>
         <div style="margin-bottom:8px"><span style="font-weight:700;color:#7ab8d8">📦 Origen:</span> <span id="campo-origen"></span></div>
         <div id="campo-paradas" style="display:none;margin-bottom:8px"></div>
@@ -9575,7 +10252,7 @@ initDarkMode();
       <!-- Fotos del trabajo — se toman aquí mismo sin salir del trabajo -->
       <div class="card">
         <div class="card-title">📸 Fotos del trabajo (evidencia)</div>
-        <div class="notice notice-amber" style="font-size:11px;margin-bottom:10px">⚠️ Toma fotos de muebles YA DAÑADOS <strong>antes</strong> de tocarlos — son tu protección si el cliente reclama.</div>
+        <div class="notice notice-amber" style="font-size:11px;margin-bottom:10px">⚠️ Fotografíe los muebles con daños previos <strong>antes</strong> de manipularlos: son el respaldo de la empresa ante cualquier reclama.</div>
         <div style="font-size:12px;font-weight:700;color:#7ab8d8;margin-bottom:6px">📷 Fotos del trabajo</div>
         <div class="photo-grid" id="grid-trabajo-inline">
           <div class="photo-slot" onclick="tomarFoto('trabajo')">📷</div>
@@ -9588,14 +10265,23 @@ initDarkMode();
         <button class="btn btn-primary" style="margin-top:10px" onclick="guardarFotosDelTrabajo()">☁️ Subir fotos al sistema</button>
       </div>
 
+      <!-- v13.49: Incidencias / daños durante el servicio -->
+      <div class="card" id="campo-danos-card">
+        <div class="card-title">⚠️ Incidencias del servicio</div>
+        <div style="font-size:12px;color:#b0c4d8;margin-bottom:8px">Si algo se dañó, regístralo aquí con foto <b>en ese momento</b>. Aparece en el recibo del cliente y llega a la computadora como costo pendiente.</div>
+        <div id="campo-danos-lista"></div>
+        <button class="btn" style="width:100%;margin-top:8px;border-color:#EF9F27;color:#fcd34d" onclick="danoAbrirForm()">➕ Reportar un daño</button>
+      </div>
+
       <!-- v13: Lista de salida (la marca el ayudante antes de irse) -->
       <div class="card" id="checklist-salida-card">
         <div id="checklist-head" onclick="toggleChecklistSalida()" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none">
-          <div class="card-title" style="margin:0">🧰 Lista de salida <span id="checklist-progreso" style="font-size:12px;font-weight:700;color:#EF9F27"></span></div>
+          <div class="card-title" style="margin:0">🔄 Última vuelta <span id="checklist-progreso" style="font-size:12px;font-weight:700;color:#EF9F27"></span></div>
           <span id="checklist-flecha" style="font-size:16px;color:#7ab8d8">▼</span>
         </div>
         <div id="checklist-body" style="display:none;margin-top:10px">
-          <div class="notice notice-amber" style="font-size:11px">Mientras se cobra al cliente, revisa que TODO el equipo esté en el camión. Marca cada cosa.</div>
+          <div class="notice notice-amber" style="font-size:11px">Responsabilidad del ayudante <b>mientras el chofer realiza el cobro</b>: contar el equipo y recorrer TODO el domicilio antes de abordar el camión.</div>
+          <div id="checklist-conteo"></div>
           <div id="checklist-items"></div>
           <div id="checklist-status" style="display:none;padding:10px;border-radius:8px;font-size:12px;margin:8px 0;font-weight:700"></div>
           <button class="btn btn-primary" id="btn-checklist" onclick="confirmarChecklistSalida()" style="background:#1D9E75">✅ Todo está en el camión</button>
@@ -9614,7 +10300,7 @@ initDarkMode();
     </div>
 
     <div class="card">
-      <div class="card-title">👤 Datos del cliente</div>
+      <div class="card-title">Datos del cliente</div>
       <label>Nombre del cliente *</label>
       <input id="m-nombre" type="text" placeholder="Juan García">
       <label>Teléfono</label>
@@ -9639,8 +10325,8 @@ initDarkMode();
         </div>
       </div>
       <div class="photo-section">
-        <div class="photo-section-title" style="color:#E24B4A">⚠️ Fotos de muebles YA DAÑADOS (evidencia)</div>
-        <div class="notice notice-amber">Toma estas fotos ANTES de tocar el mueble. Sirven como prueba si el cliente reclama después.</div>
+        <div class="photo-section-title" style="color:#E24B4A">⚠️ Fotos de muebles con daños previos (evidencia)</div>
+        <div class="notice notice-amber">Tome estas fotos ANTES de manipular el mueble. Sirven como evidencia ante una reclamación posterior.</div>
         <div class="photo-grid" id="grid-danado">
           <div class="photo-slot" onclick="tomarFoto('danado')">📷</div>
         </div>
@@ -9663,13 +10349,13 @@ initDarkMode();
       📋 FASE 1 — Cobro al cliente
     </div>
     <div class="notice notice-green" style="margin-bottom:12px;font-size:12px">
-      ✅ Aquí cobras al cliente y generas su recibo. La administración completa los costos internos después.
+      ✅ En esta sección se realiza el cobro al cliente y se genera su recibo. La administración completa los costos internos posteriormente.
     </div>
 
     <!-- Cronómetro -->
     <div class="card">
-      <div class="card-title">⏱️ Cronómetro del trabajo</div>
-      <div class="notice notice-blue" style="font-size:12px">Base: 3 hrs incluidas. Hora extra: $35/hr al cliente · tarifa config/hr al ayudante + $15 bono si hubo escaleras.</div>
+      <div class="card-title">⏱️ Tiempo del servicio</div>
+      <div class="notice notice-blue" style="font-size:12px">Inicie el cronómetro al llegar con el cliente y deténgalo al terminar. Con el primer trabajo del día también inicia la jornada del ayudante, que termina con el cobro del último trabajo.</div>
       <div style="display:flex;align-items:center;gap:12px;margin:10px 0;flex-wrap:wrap">
         <button type="button" class="btn btn-primary" style="width:auto;padding:10px 16px;margin-bottom:0;font-size:14px" onclick="campoCronoIniciar()">▶️ Inicio</button>
         <button type="button" class="btn btn-secondary" style="width:auto;padding:10px 16px;margin-bottom:0;font-size:14px" onclick="campoCronoDetener()">⏹️ Fin</button>
@@ -9680,7 +10366,7 @@ initDarkMode();
       <input id="campo-crono-horas" type="number" placeholder="3.0" step="0.1" min="0" style="margin-bottom:6px">
       <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#b0c4d8;cursor:pointer;margin-bottom:0">
         <input type="checkbox" id="campo-crono-dificil" style="width:18px;height:18px;accent-color:#1F5EA8">
-        🪜 Hubo escaleras o muebles pesados (bono +$15 al ayudante)
+        🪜 Hubo escaleras o muebles pesados (bono de $15 al ayudante)
       </label>
     </div>
 
@@ -9769,8 +10455,8 @@ initDarkMode();
 
     <!-- Firma del cliente -->
     <div class="card">
-      <div class="card-title">✍️ Firma del cliente (opcional pero recomendada)</div>
-      <div class="notice notice-amber">Pídele al cliente que firme aquí como comprobante de conformidad antes de irte.</div>
+      <div class="card-title">✍️ Conformidad del cliente</div>
+      <div class="notice notice-amber">Al firmar, el cliente confirma que el servicio se realizó conforme a lo acordado. Si hubo alguna incidencia, quedó registrada en su recibo y Mudanzas Express LA dará seguimiento hasta resolverla.</div>
       <canvas id="firma-canvas" width="440" height="160"></canvas>
       <div class="firma-row">
         <button onclick="limpiarFirma()">🗑️ Limpiar firma</button>
@@ -9842,7 +10528,7 @@ function confirmarEntradaAyudante(){
   if(!localStorage.getItem('campo_usuario')) enviarSolicitudAcceso(nombre, tel, true);
   entrarComoAyudante(nombre);
 }
-// v13.16: el ayudante pide su acceso; le llega al administrador en 👥 Equipo
+// v13.16: el ayudante pide su acceso; le llega al administrador en Equipo
 function campoUsuario(){ try { return JSON.parse(localStorage.getItem('campo_usuario')||'null'); } catch(e) { return null; } }
 function enviarSolicitudAcceso(nombre, tel, silencioso){
   var url = (typeof CAMPO_APPS_URL!=='undefined') ? CAMPO_APPS_URL : '';
@@ -10018,7 +10704,7 @@ async function guardarFotosDelTrabajo() {
   mostrarEstado('guardar-fotos-status', '✅ Guardado. Subiendo...', 'info');
   const ok = await subirRegistroAlScript(registro.id);
   if(ok) {
-    mostrarEstado('guardar-fotos-status', '✅ ¡Fotos subidas al sistema! ✓', 'ok');
+    mostrarEstado('guardar-fotos-status', '✓ Fotos registradas en el sistema', 'ok');
     fotosTrabajo = []; fotosDanado = []; renderFotos();
   } else {
     mostrarEstado('guardar-fotos-status', '⚠️ Guardado en el celular. Ve a "Cola" para reintentar.', 'error');
@@ -10074,6 +10760,7 @@ function campoCronoActualizarDisplay() {
 
 function campoCronoIniciar() {
   if (campoCronoRunning) return;
+  try { jorIniciar(); } catch(e) {}
   try { if(!localStorage.getItem('crono_primerInicio')) localStorage.setItem('crono_primerInicio', String(Date.now())); localStorage.removeItem('crono_fin'); } catch(e) {}
   campoCronoStartTime = Date.now() - campoCronoElapsedMs;
   campoCronoRunning = true;
@@ -10155,7 +10842,7 @@ async function guardarYSubir() {
   document.getElementById('btn-guardar').disabled = false;
 
   if(ok) {
-    mostrarEstado('guardar-status', '✅ ¡Subido al sistema! ✓', 'ok');
+    mostrarEstado('guardar-status', '✓ Registro guardado en el sistema', 'ok');
   } else {
     mostrarEstado('guardar-status', '⚠️ Guardado en este celular. No se pudo subir ahora (sin internet o URL no configurada). Ve a "Cola" para reintentar.', 'error');
   }
@@ -10545,6 +11232,7 @@ async function cargarTrabajoCampo() {
     return;
   }
 
+  try { danoRenderPendientes(); jorPintar(); } catch(e) {}
   // 1) Mostrar al instante lo que ya estaba guardado en el celular
   const cache = campoCacheLeer();
   const dentroDeTrabajo = () => document.getElementById('con-trabajo').style.display !== 'none';
@@ -10569,6 +11257,7 @@ async function cargarTrabajoCampo() {
     const trabajos = trabajosRaw.filter(t => !trabajoYaTerminado(t.cotId) && !trabajoCerradoEnCompu(t) && trabajoEsMio(t)).map(aplicarDirOverride);
     campoCacheGuardar(trabajos);
     campoAviso('');
+    try { danoRenderPendientes(); danoReintentarEnvios(); jorPintar(); const _j = jorLeer(); if(_j && _j.fin && !_j.enviado) jorSubir(); } catch(e) {}
     try { vjPrecargarGeo(trabajos); } catch(e) {}
     if(!trabajos.length) { trabajosCola = []; if(!(usoCache && dentroDeTrabajo())) { trabajoActivo = null; campoSinTrabajo(); } return; }
     if(usoCache && dentroDeTrabajo() && trabajoActivo) {
@@ -10656,7 +11345,7 @@ function mostrarTrabajo(t, pendientes) {
     badgePend.style.display = 'none';
   }
   document.getElementById('campo-cotid').textContent = t.cotId ? 'Cotización: ' + t.cotId : '';
-  { const ce = document.getElementById('campo-equipo'); const partes = []; if(t.choferNombre) partes.push('🚚 Chofer: <b>' + escH(t.choferNombre) + '</b>'); if((t.acompanantes||[]).length) partes.push('👷 Acompaña: <b>' + t.acompanantes.map(a => escH(a.nombre)).join(', ') + '</b>'); if(ce) { ce.style.display = partes.length ? '' : 'none'; ce.innerHTML = '👥 ' + partes.join('<br>'); } }
+  { const ce = document.getElementById('campo-equipo'); const partes = []; if(t.choferNombre) partes.push('🚚 Chofer: <b>' + escH(t.choferNombre) + '</b>'); if((t.acompanantes||[]).length) partes.push('Acompaña: <b>' + t.acompanantes.map(a => escH(a.nombre)).join(', ') + '</b>'); if(ce) { ce.style.display = partes.length ? '' : 'none'; ce.innerHTML = '' + partes.join('<br>'); } }
   document.getElementById('campo-nombre').textContent = t.nombre || '—';
   document.getElementById('campo-tel').textContent = t.tel || '—';
   document.getElementById('campo-origen').textContent = t.origen || '—';
@@ -10681,6 +11370,7 @@ function mostrarTrabajo(t, pendientes) {
   try { rsPintarCampo(t); } catch(e) {}
 
   try { campoPintarMuebles(t); } catch(e) {}
+  try { campoPintarDanos(t); } catch(e) {}
   if(t.notas) {
     document.getElementById('campo-notas-wrap').style.display = '';
     document.getElementById('campo-notas').textContent = t.notas;
@@ -10903,7 +11593,10 @@ async function enviarTerminado() {
   }
 
   try {
-    if(!checklistCompleto(cotId) && !confirm('🧰 Todavía no se marcó la LISTA DE SALIDA (diablito, correas, mantas...).\n\n¿Ya revisaron que todo esté en el camión? Presiona Aceptar para finalizar de todos modos.')) return;
+    if(!checklistCompleto(cotId)) {
+      try { toggleChecklistSalida(true); document.getElementById('checklist-salida-card').scrollIntoView({ behavior:'smooth', block:'start' }); } catch(e) {}
+      if(!confirm('🔄 Falta la ÚLTIMA VUELTA: contar playo, cobijas, correas y diablitos, y revisar toda la casa.\n\nPresiona CANCELAR para hacerla ahora (ya te la abrí).\n\nAceptar = terminar SIN revisar (quedará anotado en el trabajo).')) return;
+    }
   } catch(e) {}
   document.getElementById('btn-terminar').disabled = true;
   mostrarEstado('terminar-status', '⏳ Enviando...', 'info');
@@ -10931,6 +11624,7 @@ async function enviarTerminado() {
   const payload = {
     action: 'terminarTrabajo',
     cotId,
+    ultimaVuelta: (function(){ try { return resumenUltimaVuelta(cotId); } catch(e) { return null; } })(),
     montoFinal: monto,
     propina: propina,
     formaPago: formaPagoCompleta,
@@ -10990,6 +11684,7 @@ async function enviarTerminado() {
           refPago2:       ref2,
           observaciones:  obsCampoFinal(),
           descuentoFinal: descuentoCampo(),
+          ultimaVuelta:   payload.ultimaVuelta || null,
           detallesTrabajo: leerDetalles('campo-detalles'),
           firmaCliente:   obtenerFirmaBase64(),
           horasTrabajadas,
@@ -11059,7 +11754,8 @@ async function enviarTerminado() {
   document.getElementById('btn-terminar').disabled = false;
 
   if(ok) {
-    mostrarEstado('terminar-status', '✅ ¡Trabajo marcado como terminado! Buscando tu siguiente trabajo...', 'ok');
+    try { jorTrabajoCobrado(cotId, horasTrabajadas); } catch(e) {}
+    mostrarEstado('terminar-status', '✅ Trabajo terminado. Buscando el siguiente trabajo...', 'ok');
     borrarBorradorCampo();
     document.getElementById('badge-terminar').style.display = '';
     // Limpiar trabajo activo localmente
@@ -11117,18 +11813,18 @@ function imprimirRecibo(idioma) {
       titulo: 'RECIBO OFICIAL DE SERVICIO', folio: 'Folio', fecha: 'Fecha', cliente: 'Cliente',
       origen: 'Origen', destino: 'Destino', cobrado: 'MONTO COBRADO', pago: 'Forma de pago',
       ref: 'Referencia', propina: 'Propina recibida', total: 'TOTAL CON PROPINA',
-      firma_title: '✍️ Firma del cliente — Conformidad con el servicio',
-      obs_label: 'Observaciones', legal: 'Este recibo es comprobante oficial del servicio prestado por Mudanzas Express LA. El pago realizado acredita el total del servicio. Cualquier reclamo por daños debe notificarse el mismo día del servicio.',
-      social: '¿Te gustó nuestro servicio?', social2: '¡Regálanos un like o síguenos!',
+      firma_title: '✍️ Conformidad del cliente con el servicio recibido',
+      obs_label: 'Observaciones', legal: 'Este documento constituye el comprobante oficial del servicio prestado por Mudanzas Express LA y acredita el pago total del servicio. Toda reclamación por daños deberá notificarse el mismo día del servicio.',
+      social: 'Su opinión es muy importante para nosotros', social2: 'Compártanos su experiencia en nuestras redes.',
       imprimir: '🖨️ Imprimir / Guardar PDF', cambiar: '🇺🇸 English version'
     },
     en: {
       titulo: 'OFFICIAL SERVICE RECEIPT', folio: 'Receipt #', fecha: 'Date', cliente: 'Customer',
       origen: 'From', destino: 'To', cobrado: 'AMOUNT CHARGED', pago: 'Payment method',
       ref: 'Reference', propina: 'Tip received', total: 'TOTAL WITH TIP',
-      firma_title: '✍️ Customer Signature — Service Acceptance',
-      obs_label: 'Notes', legal: 'This receipt is the official proof of service provided by Mudanzas Express LA. Payment received acknowledges the total service. Any damage claims must be reported the same day of service.',
-      social: 'Did you enjoy our service?', social2: 'Leave us a review or follow us!',
+      firma_title: '✍️ Customer acknowledgment of service received',
+      obs_label: 'Notes', legal: 'This document is the official proof of service provided by Mudanzas Express LA and confirms full payment for the service. Any damage claim must be reported on the day of service.',
+      social: 'Your feedback matters to us', social2: 'Share your experience on our social media.',
       imprimir: '🖨️ Print / Save PDF', cambiar: '🇲🇽 Versión en español'
     }
   };
@@ -11322,7 +12018,7 @@ function imprimirRecibo(idioma) {
   ${obs?'<div class="notas-box" style="border-left-color:#2F74C0;background:#EAF2FC"><strong>'+t2('Observaciones:','Notes:')+'</strong> '+obs+'</div>':''}
 
   <div class="firma-section">
-    <div class="firma-title">${t2('Firma del cliente — Conformidad con el servicio','Customer signature — Service acceptance')}</div>
+    <div class="firma-title">${t2('Conformidad del cliente con el servicio recibido','Customer acknowledgment of service received')}</div>
     <div class="firma-cols">
       <div class="firma-box">
         ${firma?'<img src="'+firma+'" alt="Firma">':'<div class="firma-line"></div>'}
@@ -11336,14 +12032,15 @@ function imprimirRecibo(idioma) {
     </div>
   </div>
 
-  <div class="legal">${t2('Este recibo es el comprobante oficial del servicio prestado por Mudanzas Express LA. El pago realizado acredita el pago total del servicio descrito. Cualquier disputa o reclamo por daños debe ser notificado el mismo día del servicio antes del retiro del equipo de trabajo. Artículos no declarados previamente quedan fuera de la responsabilidad de la empresa.', T.legal)}</div>
+  ${(function(){ try { const dl = danosDeTrabajo((trabajoActivo||{}).cotId); if(!dl.length) return ''; return '<div class="notas-box" style="border-left-color:#B06810;background:#FDF6E7"><strong>' + t2('⚠️ Incidencia registrada durante el servicio','⚠️ Incident recorded during the service') + '</strong><br>' + dl.map(x => '• ' + escH(x.articulo) + ': ' + escH(x.descripcion||'') + '<br><em>' + t2('Compromiso de Mudanzas Express LA: ','Commitment of Mudanzas Express LA: ') + escH(danoSolucionTxt(x, E)) + t2(', sin costo para el cliente.',', at no cost to the customer.') + '</em>').join('<br>') + '</div>'; } catch(e) { return ''; } })()}
+  <div class="legal">${t2('Este documento constituye el comprobante oficial del servicio prestado por Mudanzas Express LA y acredita el pago total del servicio aquí descrito. Toda reclamación por daños deberá notificarse el mismo día del servicio, antes de que nuestro personal se retire, para su registro y atención. La responsabilidad de la empresa se limita a los artículos declarados en este documento.','This document is the official proof of service provided by Mudanzas Express LA and confirms full payment for the service described herein. Any damage claim must be reported on the day of service, before our crew departs, so it can be recorded and addressed. The company\'s liability is limited to the items declared in this document.')}</div>
 
-  <div style="font-size:12px;font-weight:800;color:#1F5EA8;text-align:center;margin:14px 0 4px">${t2('¡GRACIAS POR SU PREFERENCIA!','THANK YOU FOR YOUR BUSINESS!')}</div>
+  <div style="font-size:12px;font-weight:800;color:#1F5EA8;text-align:center;margin:14px 0 4px">${t2('GRACIAS POR CONFIAR EN MUDANZAS EXPRESS LA','THANK YOU FOR TRUSTING MUDANZAS EXPRESS LA')}</div>
   <div style="font-size:10px;color:#646C76;text-align:center">Mudanzas Express LA · (323) 946-2008 · mudanzasexpressla@gmail.com</div>
 
   <div class="social">
     <div class="social-title">${T.social}</div>
-    <div class="social-sub">${t2('¡Regálanos un like, déjanos un comentario o síguenos! Haz clic en un ícono para visitarnos.','Leave us a review, a comment, or follow us! Tap an icon to visit us.')}</div>
+    <div class="social-sub">${t2('Compártanos su experiencia en nuestras redes. Toque un ícono para visitarnos.','Share your experience on our social media. Tap an icon to visit us.')}</div>
     <div class="social-icons">
       <a href="https://facebook.com/MudanzasExpressLA" target="_blank" class="social-icon-wrap">
         <div class="social-circle" style="background:#1877F2">f</div>
@@ -11361,7 +12058,7 @@ function imprimirRecibo(idioma) {
   </div>
 
   <div class="footer-line"></div>
-  <div class="footer-txt">${t2('¡Gracias por confiar en Mudanzas Express LA! • Comprobante Oficial de Pago','Thank you for trusting Mudanzas Express LA! • Official Proof of Payment')}<br>
+  <div class="footer-txt">${t2('Mudanzas Express LA • Comprobante Oficial de Servicio y Pago','Thank you for trusting Mudanzas Express LA! • Official Proof of Payment')}<br>
   Mudanzas Express LA · (323) 946-2008 · mudanzasexpressla@gmail.com · facebook.com/MudanzasExpressLA · ${t2('Pagos: Efectivo · Zelle','Payments: Cash · Zelle')}</div>
 
   <div class="no-print">
@@ -11432,7 +12129,8 @@ async function reciboCampoPDF(idioma) {
     pagoFinal: p2 ? pago + ' + ' + g('t-pago2') : pago, refPago: g('t-ref'),
     formaPago1: p2 ? pago : '', formaPago2: p2 ? g('t-pago2') : '', montoPago1: p2 ? (parseFloat(g('t-monto-pago1')) || 0) : 0, montoPago2: p2 ? (parseFloat(g('t-monto-pago2')) || 0) : 0,
     descuentoFinal: descuentoCampo(), firmaCliente: obtenerFirmaBase64(),
-    horasTrabajadas: parseFloat(g('campo-crono-horas')) || 0
+    horasTrabajadas: parseFloat(g('campo-crono-horas')) || 0,
+    danos: (function(){ try { return danosDeTrabajo(t.cotId); } catch(e) { return []; } })()
   };
   Object.assign(c, campoHorario());
   try { guardarBorradorCampo(); } catch(e) {}
@@ -11703,7 +12401,7 @@ function abrirEditarDirecciones() {
   m.innerHTML = '<div style="background:#1a2535;border-radius:14px;padding:18px;width:100%;max-width:460px;color:#e8edf2;margin-top:20px">'
     + '<div style="font-size:16px;font-weight:800;margin-bottom:4px">✏️ Corregir cliente y direcciones</div>'
     + '<div style="font-size:12px;color:#b0c4d8;margin-bottom:6px">' + escH(t.cotId) + '. Escribe la dirección exacta y elige la sugerencia de Google.</div>'
-    + campo('dir-nombre', '👤 Nombre del cliente', t.nombre, 'Nombre completo')
+    + campo('dir-nombre', 'Nombre del cliente', t.nombre, 'Nombre completo')
     + campo('dir-tel', '📞 Teléfono', t.tel, '(323) 000-0000')
     + campo('dir-origen', '📦 Origen (donde se recoge)', t.origen, 'Dirección de origen')
     + campo('dir-p1', '📍 Parada 2 (opcional)', ps[0], 'Otra dirección para recoger o entregar')
@@ -11716,7 +12414,7 @@ function abrirEditarDirecciones() {
         + '<div id="dx-box" style="display:none;background:#0d1520;border:1px solid #EF9F27;border-radius:10px;padding:12px;margin-top:8px">'
         + '<div style="font-size:12px;color:#b0c4d8;margin-bottom:8px">Escribe la dirección nueva arriba (Parada 2 o 3). El cargo se calcula solo.</div>'
         + '<input type="hidden" id="dx-milla" value="' + tf.milla + '"><input type="hidden" id="dx-yo" value="' + tf.yo + '"><input type="hidden" id="dx-ayud" value="' + tf.ayud + '"><input type="hidden" id="dx-minparada" value="15">'
-        + '<label style="display:flex;align-items:center;gap:8px;font-size:13px"><input type="checkbox" id="dx-conay"' + (conAy ? ' checked' : '') + ' onchange="dxCalcular()" style="width:18px;height:18px"> 👷 Va ayudante</label>'
+        + '<label style="display:flex;align-items:center;gap:8px;font-size:13px"><input type="checkbox" id="dx-conay"' + (conAy ? ' checked' : '') + ' onchange="dxCalcular()" style="width:18px;height:18px"> Va ayudante</label>'
         + '<div id="dx-res" style="margin-top:8px"></div></div>'; })()
     + '<div id="dir-err" style="color:#E24B4A;font-size:12px;min-height:16px;margin-top:8px"></div>'
     + '<div style="display:flex;gap:8px;margin-top:8px"><button id="dir-guardar" onclick="guardarDireccionesCampo()" style="flex:2;padding:14px;border:none;border-radius:10px;background:#1D9E75;color:#fff;font-size:15px;font-weight:700">💾 Guardar</button>'
@@ -11831,7 +12529,7 @@ function aplicarRolCampo() {
   if(!dueno) { const e = document.getElementById('tab-gasto'); if(e && !e.classList.contains('hidden')) switchTab('asignado'); }
   const badge = document.getElementById('campo-rol-badge');
   const _u = campoUsuario();
-  if(badge) badge.textContent = dueno ? '👔 Modo administrador — ves todo' : (_u ? ((_u.rol === 'chofer' ? '🚚 Chofer: ' : '👷 ') + _u.nombre) : '👷 Modo ayudante') + (!dueno && cobra ? ' — puedes cobrar este trabajo' : '');
+  if(badge) badge.textContent = dueno ? '👔 Modo administrador — ves todo' : (_u ? ((_u.rol === 'chofer' ? '🚚 Chofer: ' : '') + _u.nombre) : 'Modo ayudante') + (!dueno && cobra ? ' — puedes cobrar este trabajo' : '');
   const bp = document.getElementById('btn-pedir-acceso'); if(bp) { bp.style.display = (dueno || _u) ? 'none' : 'block'; bp.textContent = localStorage.getItem('campo_acceso_pedido') ? '📝 Volver a pedir mi acceso' : '📝 Pedir mi acceso personal'; }
   // si está en Terminar sin permiso, regresar
   const tt = document.getElementById('tab-terminar');
@@ -11862,21 +12560,46 @@ async function toggleModoDueno() {
   try { cargarTrabajoCampo(); } catch(e) { if(trabajoActivo) mostrarTrabajo(trabajoActivo, Math.max(0, trabajosCola.length - 1)); }
 }
 
-// ===================== v13: LISTA DE SALIDA =====================
-const CHECKLIST_SALIDA = [
-  '🛒 Diablito(s)',
-  '🔒 Candado (de la caja donde se guardan los diablitos)',
-  '🧵 Correas / straps',
-  '🟫 Mantas dobladas y guardadas',
-  '📦 Playo / stretch wrap',
-  '🛝 Rampa',
-  '🧰 Herramientas (desarmadores, llaves, taladro)',
-  '🏠 No quedó nada del cliente en el camión',
-  '🚪 Puertas del camión cerradas y aseguradas'
+// ===================== v13: LISTA DE SALIDA → v13.48: ÚLTIMA VUELTA (con conteo de equipo) =====================
+// Equipo que se cuenta: sale X, debe regresar X
+const CHECK_CONTEO = [
+  { k: 'playo',     txt: '📦 Playo / stretch wrap', def: 2 },
+  { k: 'mantas',    txt: '🟫 Cobijas / mantas',     def: 12 },
+  { k: 'correas',   txt: '🧵 Correas',              def: 6 },
+  { k: 'diablitos', txt: '🛒 Diablito(s)',          def: 1 }
 ];
-function checklistKey(cotId) { return 'checklist_salida_' + (cotId || ''); }
+const CHECKLIST_SALIDA = [
+  '🚶 Di la ÚLTIMA VUELTA por toda la casa: cuartos, closets, baño, cocina, patio y garaje',
+  '🟫 Cobijas dobladas y acomodadas en su lugar',
+  '🧰 Herramientas en su bolsa (desarmadores, llaves, taladro)',
+  '🛝 Rampa guardada',
+  '🔒 Candado de la caja de los diablitos',
+  '🏠 No quedó nada del cliente en el camión',
+  '🚪 Camión cerrado y asegurado'
+];
+function equipoCantidades() {
+  let c = {}; try { c = JSON.parse(localStorage.getItem('equipo_cantidades') || '{}'); } catch(e) {}
+  const r = {}; CHECK_CONTEO.forEach(x => r[x.k] = (c[x.k] !== undefined && c[x.k] !== '') ? +c[x.k] : x.def); return r;
+}
+function cambiarCantidadesEquipo() {
+  if(!esModoDueno()) { alert('Solo el administrador puede cambiar cuánto equipo sale en el camión.'); return; }
+  const c = equipoCantidades();
+  for(const x of CHECK_CONTEO) {
+    const v = prompt('¿Cuántos ' + x.txt.replace(/^\S+\s/, '') + ' salen en el camión?', c[x.k]);
+    if(v === null) return;
+    if(v.trim() !== '' && !isNaN(+v)) c[x.k] = Math.max(0, Math.round(+v));
+  }
+  localStorage.setItem('equipo_cantidades', JSON.stringify(c));
+  renderChecklistSalida();
+}
+function checklistKey(cotId) { return 'checklist_salida2_' + (cotId || ''); }
 function leerChecklist(cotId) { try { return JSON.parse(localStorage.getItem(checklistKey(cotId)) || '{}'); } catch(e) { return {}; } }
 function checklistCompleto(cotId) { const c = leerChecklist(cotId); return !!c.completo; }
+function checklistFaltantes(c) {
+  const esp = equipoCantidades(), cnt = (c && c.conteo) || {}, f = [];
+  CHECK_CONTEO.forEach(x => { const v = cnt[x.k]; if(v !== undefined && v !== '' && +v < esp[x.k]) f.push((esp[x.k] - v) + ' ' + x.txt.replace(/^\S+\s/, '')); });
+  return f;
+}
 // v13.27: la lista se abre y se cierra con un toque (ahorra espacio)
 function toggleChecklistSalida(abrir) {
   const b = document.getElementById('checklist-body'), f = document.getElementById('checklist-flecha'); if(!b) return;
@@ -11888,17 +12611,41 @@ function renderChecklistSalida() {
   if(!el) return;
   const cotId = trabajoActivo ? trabajoActivo.cotId : '';
   const c = leerChecklist(cotId);
-  const marcas = c.marcas || [];
+  const marcas = c.marcas || [], cnt = c.conteo || {}, esp = equipoCantidades();
+  const total = CHECKLIST_SALIDA.length + CHECK_CONTEO.length;
+  const hechos = CHECKLIST_SALIDA.filter((_, i) => marcas[i]).length + CHECK_CONTEO.filter(x => cnt[x.k] !== undefined && cnt[x.k] !== '').length;
   const pr = document.getElementById('checklist-progreso');
-  if(pr) { const n = CHECKLIST_SALIDA.filter((_, i) => marcas[i]).length; pr.textContent = c.completo ? '✅ Revisado' : '(' + n + '/' + CHECKLIST_SALIDA.length + ')'; pr.style.color = c.completo ? '#1D9E75' : '#EF9F27'; }
+  if(pr) { pr.textContent = c.completo ? (c.faltantes && c.faltantes.length ? '⚠️ Faltó equipo' : '✅ Revisado') : '(' + hechos + '/' + total + ')'; pr.style.color = c.completo && !(c.faltantes && c.faltantes.length) ? '#1D9E75' : '#EF9F27'; }
+  const ce = document.getElementById('checklist-conteo');
+  if(ce) ce.innerHTML = '<div style="font-size:12px;font-weight:700;color:#7ab8d8;margin:8px 0 2px">1) Cuenta el equipo que está en el camión'
+    + (esModoDueno() ? ' <a href="#" onclick="cambiarCantidadesEquipo();return false" style="font-weight:400;color:#7ab8d8;margin-left:6px">⚙️ cambiar cantidades</a>' : '') + '</div>'
+    + CHECK_CONTEO.map(x => {
+      const v = cnt[x.k], lleno = v !== undefined && v !== '', falta = lleno && +v < esp[x.k];
+      return '<div style="display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid #26344A;font-size:14px">'
+        + '<span style="flex:1">' + x.txt + ' <span style="color:#b0c4d8;font-size:12px">· salieron ' + esp[x.k] + '</span>'
+        + (falta ? '<br><b style="color:#E24B4A;font-size:12px">⚠️ Falta ' + (esp[x.k] - v) + ' — regresa a buscarlo</b>' : (lleno ? '<br><b style="color:#1D9E75;font-size:12px">✓ completo</b>' : '')) + '</span>'
+        + '<input type="number" inputmode="numeric" min="0" placeholder="¿?" value="' + (lleno ? v : '') + '" onchange="contarEquipo(\'' + x.k + '\', this.value)" style="width:64px;padding:8px;font-size:16px;text-align:center;border-radius:8px;' + (falta ? 'border:2px solid #E24B4A' : '') + '"></div>';
+    }).join('')
+    + '<div style="font-size:12px;font-weight:700;color:#7ab8d8;margin:12px 0 2px">2) Revisa y marca</div>';
   el.innerHTML = CHECKLIST_SALIDA.map((txt, i) =>
     '<label style="display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #26344A;font-size:14px;cursor:pointer">'
     + '<input type="checkbox" style="width:22px;height:22px;accent-color:#1D9E75" ' + (marcas[i] ? 'checked' : '') + ' onchange="marcarChecklist(' + i + ', this.checked)"> ' + txt + '</label>').join('');
   const st = document.getElementById('checklist-status');
   if(st) {
-    if(c.completo) { st.style.display = 'block'; st.style.background = '#0D3A2B'; st.style.color = '#6ee7b7'; st.textContent = '✅ Revisado ' + (c.hora || '') + (c.nombre ? ' por ' + c.nombre : '') + '. Todo el equipo está en el camión.'; }
-    else st.style.display = 'none';
+    if(c.completo) {
+      const f = c.faltantes || [];
+      st.style.display = 'block'; st.style.background = f.length ? '#3A2A0D' : '#0D3A2B'; st.style.color = f.length ? '#fcd34d' : '#6ee7b7';
+      st.textContent = (f.length ? '⚠️ Se fueron sin: ' + f.join(', ') + '. ' : '✅ Todo el equipo está en el camión. ') + 'Revisado ' + (c.hora || '') + (c.nombre ? ' por ' + c.nombre : '') + '.';
+    } else st.style.display = 'none';
   }
+}
+function contarEquipo(k, v) {
+  const cotId = trabajoActivo ? trabajoActivo.cotId : ''; if(!cotId) return;
+  const c = leerChecklist(cotId); c.conteo = c.conteo || {};
+  c.conteo[k] = (v === '' || isNaN(+v)) ? '' : Math.max(0, Math.round(+v));
+  c.completo = false;
+  localStorage.setItem(checklistKey(cotId), JSON.stringify(c));
+  renderChecklistSalida();
 }
 function marcarChecklist(i, val) {
   const cotId = trabajoActivo ? trabajoActivo.cotId : '';
@@ -11914,11 +12661,14 @@ async function confirmarChecklistSalida() {
   const cotId = trabajoActivo ? trabajoActivo.cotId : '';
   if(!cotId) { alert('No hay trabajo activo.'); return; }
   const c = leerChecklist(cotId);
-  const marcas = c.marcas || [];
+  const marcas = c.marcas || [], cnt = c.conteo || {};
+  const sinContar = CHECK_CONTEO.filter(x => cnt[x.k] === undefined || cnt[x.k] === '').map(x => x.txt);
   const faltan = CHECKLIST_SALIDA.filter((_, i) => !marcas[i]);
-  if(faltan.length) { alert('⚠️ Todavía falta revisar:\n\n' + faltan.join('\n')); return; }
-  const nombre = localStorage.getItem('campo_ayudante_nombre') || '';
-  c.completo = true;
+  if(sinContar.length || faltan.length) { alert('⚠️ Todavía falta:\n\n' + sinContar.map(t => 'Contar: ' + t).concat(faltan).join('\n')); return; }
+  const fal = checklistFaltantes(c);
+  if(fal.length && !confirm('⚠️ FALTA EQUIPO:\n\n' + fal.join('\n') + '\n\nRegresen a buscarlo antes de irse.\n\n¿Ya lo buscaron y de verdad no está? (Aceptar = irse así, quedará anotado)')) return;
+  const nombre = localStorage.getItem('campo_ayudante_nombre') || ((campoUsuario() || {}).nombre) || '';
+  c.completo = true; c.faltantes = fal;
   c.hora = new Date().toLocaleTimeString('es-US', { hour:'numeric', minute:'2-digit' });
   c.nombre = nombre;
   localStorage.setItem(checklistKey(cotId), JSON.stringify(c));
@@ -11929,10 +12679,14 @@ async function confirmarChecklistSalida() {
     if(CAMPO_APPS_URL && !CAMPO_APPS_URL.includes('PEGA_AQUI')) {
       await fetch(CAMPO_APPS_URL, { method:'POST', body: JSON.stringify({
         action:'subirRegistro', id:'SALIDA-' + cotId + '-' + Date.now(), nombre: nombre || 'Ayudante', tel:'', cotId,
-        direccion:'', notas:'✅ LISTA DE SALIDA COMPLETA — todo el equipo en el camión (' + c.hora + ')',
+        direccion:'', notas: (fal.length ? '⚠️ LISTA DE SALIDA CON FALTANTES: ' + fal.join(', ') : '✅ LISTA DE SALIDA COMPLETA — todo el equipo en el camión') + ' (' + c.hora + (nombre ? ', ' + nombre : '') + ')',
         fecha: new Date().toISOString(), totalFotosTrabajo:0, totalFotosDanado:0 }) });
     }
   } catch(e) {}
+}
+function resumenUltimaVuelta(cotId) {
+  const c = leerChecklist(cotId);
+  return { completo: !!c.completo, faltantes: c.faltantes || [], conteo: c.conteo || {}, hora: c.hora || '', nombre: c.nombre || '' };
 }
 
 </script>
@@ -12089,7 +12843,7 @@ function renderGaleria(){
   if(!galSubiendo) renderGaleriaEstado();
   if(!lista.length){ grid.innerHTML=''; if(empty) empty.style.display=''; return; }
   if(empty) empty.style.display='none';
-  const catLabel = {camion:'🚛 Camión',tacoma:'🛻 Tacoma',antes:'📦 Antes',despues:'✅ Después',equipo:'👷 Equipo'};
+  const catLabel = {camion:'🚛 Camión',tacoma:'🛻 Tacoma',antes:'📦 Antes',despues:'✅ Después',equipo:'Equipo'};
   grid.innerHTML = lista.map(f=>`
     <div style="background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08)">
       <div style="position:relative;padding-top:75%;overflow:hidden;cursor:pointer" onclick="abrirAdminLB('${f.id}')">
@@ -12136,22 +12890,22 @@ function eliminarFotoGal(id){
 <!-- ═══════════════ EQUIPO (v13.16) ═══════════════ -->
 <div id="tab-equipo" class="tab-content">
   <div class="section-header">
-    <div class="section-title">👥 Equipo</div>
+    <div class="section-title">Equipo</div>
     <button class="btn btn-sm" onclick="revisarSolicitudesEquipo()">🔄 Revisar solicitudes</button>
   </div>
   <div class="notice notice-blue">
     <strong>🚚 Chofer:</strong> tiene su enlace, en su celular ve <u>solo sus trabajos</u> y es el único que puede cobrar.<br>
-    <strong>👷 Ayudante:</strong> acompaña. Queda anotado en el trabajo para su pago. Si le mandas enlace, ve los trabajos donde va, sin precios.<br>
-    Para asignar: en <strong>Agenda</strong> o <strong>Trabajos</strong> toca <strong>👥 Equipo</strong> en cada trabajo. Los trabajos sin equipo asignado los siguen viendo todos.
+    <strong>Ayudante:</strong> acompaña. Queda anotado en el trabajo para su pago. Si le mandas enlace, ve los trabajos donde va, sin precios.<br>
+    Para asignar: en <strong>Agenda</strong> o <strong>Trabajos</strong> toca <strong>Equipo</strong> en cada trabajo. Los trabajos sin equipo asignado los siguen viendo todos.
   </div>
   <div class="card">
     <div class="card-title">➕ Agregar persona</div>
     <div class="form-row">
-      <div><label>Nombre completo *</label><input type="text" id="eq-nombre" placeholder="Gelacio Huerta López" style="text-transform:uppercase"></div>
+      <div><label>Nombre completo *</label><input type="text" id="eq-nombre" placeholder="Nombre completo" style="text-transform:uppercase"></div>
       <div><label>Teléfono / WhatsApp</label><input type="tel" id="eq-tel" placeholder="(323) 000-0000"></div>
     </div>
     <div class="form-row">
-      <div><label>Rol</label><select id="eq-rol"><option value="chofer">🚚 Chofer — ve sus trabajos y cobra</option><option value="ayudante">👷 Ayudante — acompaña, no cobra</option></select></div>
+      <div><label>Rol</label><select id="eq-rol"><option value="chofer">🚚 Chofer — ve sus trabajos y cobra</option><option value="ayudante">Ayudante — acompaña, no cobra</option></select></div>
       <div style="display:flex;align-items:flex-end"><button class="btn btn-primary" onclick="guardarMiembroForm()">💾 Agregar al equipo</button></div>
     </div>
     <div style="font-size:11.5px;color:#b0c4d8">También pueden pedir acceso ellos mismos desde la app de campo ("Soy Ayudante" → nombre y teléfono). Te aparecen aquí para aprobarlos.</div>
@@ -12181,11 +12935,11 @@ function eliminarFotoGal(id){
       <option value="tacoma">🛻 Tacoma</option>
       <option value="antes">📦 Antes</option>
       <option value="despues">✅ Después</option>
-      <option value="equipo">👷 Equipo</option>
+      <option value="equipo">Equipo</option>
     </select>
   </div>
   <div id="gal-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-bottom:20px"></div>
-  <p id="gal-empty" style="color:var(--ink-faint,#888);text-align:center;padding:40px;display:none">No hay fotos todavía. ¡Agrega la primera!</p>
+  <p id="gal-empty" style="color:var(--ink-faint,#888);text-align:center;padding:40px;display:none">Aún no hay fotos registradas.</p>
 </div>
 
 <!-- MODAL FOTO -->
@@ -12194,11 +12948,11 @@ function eliminarFotoGal(id){
     <div class="modal-title">📸 Agregar Fotos</div>
     <div class="form-row full"><label>Descripción del trabajo</label><textarea id="gf-desc" rows="3" placeholder="Ej: Mudanza en Bell Gardens, 2 recamaras..."></textarea></div>
     <div class="form-row">
-      <div><label>Categoría</label><select id="gf-cat"><option value="camion">🚛 Camión</option><option value="tacoma">🛻 Tacoma</option><option value="antes">📦 Antes</option><option value="despues">✅ Después</option><option value="equipo">👷 Equipo</option></select></div>
+      <div><label>Categoría</label><select id="gf-cat"><option value="camion">🚛 Camión</option><option value="tacoma">🛻 Tacoma</option><option value="antes">📦 Antes</option><option value="despues">✅ Después</option><option value="equipo">Equipo</option></select></div>
       <div><label>Fecha</label><input type="date" id="gf-fecha"></div>
     </div>
     <div class="form-row full">
-      <label>Fotos (puedes seleccionar varias)</label>
+      <label>Fotos (se pueden seleccionar varias)</label>
       <label style="display:flex;align-items:center;gap:10px;background:var(--bg,#111c27);border:2px dashed var(--brand,#1F5EA8);border-radius:10px;padding:16px;cursor:pointer;font-weight:600;color:var(--brand,#1F5EA8)">
         📷 Seleccionar fotos
         <input type="file" id="gf-files" accept="image/*" multiple style="display:none" onchange="previsualizarFotos(event)">
@@ -12733,7 +13487,7 @@ function tpRegistrarPago() {
   if(!k) { alert('Elige la tarjeta.'); return; }
   if(!(monto > 0)) { alert('Escribe el monto.'); return; }
   const T = tpCalcular().porTarjeta[k]; const pend = T ? +((ci && T.ciclos[ci]) ? T.ciclos[ci].gastos - T.ciclos[ci].pagado : T.cargos - T.pagos).toFixed(2) : 0;
-  if(monto > pend + 0.009 && !confirm('Lo que falta de ese pago es $' + pend.toFixed(2) + ' y vas a registrar $' + monto.toFixed(2) + '.\n\nSi desde la cuenta del negocio pagaste también compras PERSONALES, los $' + (monto - pend).toFixed(2) + ' de diferencia regístralos como Retiro en 🧑‍💼 Sueldos / Retiros.\n\n¿Guardar este pago de todos modos?')) return;
+  if(monto > pend + 0.009 && !confirm('Lo que falta de ese pago es $' + pend.toFixed(2) + ' y vas a registrar $' + monto.toFixed(2) + '.\n\nSi desde la cuenta del negocio pagaste también compras PERSONALES, los $' + (monto - pend).toFixed(2) + ' de diferencia regístralos como Retiro en Sueldos / Retiros.\n\n¿Guardar este pago de todos modos?')) return;
   const d = getData(); if(!d.pagosTarjeta) d.pagosTarjeta = [];
   d.pagosTarjeta.push({ id: 'PT-' + Date.now(), tarjeta: k, ciclo: ci, fecha: document.getElementById('tp-fecha').value || hoyLocal(), monto: +monto.toFixed(2), nota: document.getElementById('tp-nota').value.trim() });
   saveData(d); document.getElementById('tp-monto').value = ''; document.getElementById('tp-nota').value = '';
@@ -12745,7 +13499,7 @@ function tpBorrarPago(id) { if(!confirm('¿Borrar este pago a la tarjeta?')) ret
 // ===================== v13.41: HORA DE SALIDA (pasando por el ayudante) =====================
 // Se calcula en la compu con el tráfico previsto para ese día y hora; se guarda en el trabajo (cot.recogida)
 // y viaja a la app de campo: el chofer ve a qué hora salir y el ayudante ve a qué hora pasan por él.
-function rsCfg() { const c = getCfg(); return Object.assign({ base: c.dirBase || c.dirCasa || '', nombre: 'GELACIO', dir: '', tel: '', espera: 5, antes: 10, pasar: true }, c.recogidaCfg || {}); }
+function rsCfg() { const c = getCfg(); return Object.assign({ base: c.dirBase || c.dirCasa || '', nombre: 'AYUDANTE', dir: '', tel: '', espera: 5, antes: 10, pasar: true }, c.recogidaCfg || {}); }
 function rsMin(hhmm) { const p = String(hhmm || '').split(':').map(Number); return (p[0] || 0) * 60 + (p[1] || 0); }
 function rsHHMM(min) { min = ((Math.round(min) % 1440) + 1440) % 1440; return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0'); }
 function rsFecha(fecha, min) { const p = String(fecha).slice(0, 10).split('-').map(Number); return new Date(p[0], p[1] - 1, p[2], 0, Math.round(min)); }
@@ -12806,7 +13560,7 @@ function rsLinea(c) {
   const r = c.recogida; if(!r) return '';
   if(!rsVigente(r, c.fechaAgendada, c.horaAgendada)) return '<div class="list-item-detail" style="color:#EF9F27">🕐 Cambió la fecha u hora — vuelve a calcular la hora de salida</div>';
   if(r.desdeAnterior) return '<div class="list-item-detail" style="color:#1D9E75;font-weight:700">🕐 Salir del trabajo de ' + escH(r.desdeAnterior) + ' a las ' + hora12(r.salida) + ' (ya van juntos)</div>';
-  return '<div class="list-item-detail" style="color:#1D9E75;font-weight:700">🕐 Salir de la base ' + hora12(r.salida) + (r.pasar ? ' · 🧑 Pasar por ' + escH(r.nombre) + ' ' + hora12(r.recoger) : '') + '</div>';
+  return '<div class="list-item-detail" style="color:#1D9E75;font-weight:700">🕐 Salir de la base ' + hora12(r.salida) + (r.pasar ? ' · Pasar por ' + escH(r.nombre) + ' ' + hora12(r.recoger) : '') + '</div>';
 }
 function rsFechaTxt(f) { const p = String(f).slice(0, 10).split('-').map(Number); const d = new Date(p[0], p[1] - 1, p[2]); const hoy = new Date(); hoy.setHours(0, 0, 0, 0); const dif = Math.round((d - hoy) / 86400000); const dias = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']; return (dif === 0 ? 'hoy ' : dif === 1 ? 'mañana ' : 'el ') + dias[d.getDay()] + ' ' + p[2] + ' de ' + ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'][p[1] - 1]; }
 function rsCiudad(dir) { const p = String(dir || '').split(','); return (p.length >= 3 ? p[p.length - 3] : p.length === 2 ? p[1] : '').trim().replace(/\s+[A-Z]{2}\s*\d*$/, ''); }
@@ -12823,15 +13577,15 @@ function rsAbrir(cotId) {
   const prev = document.getElementById('rs-ov'); if(prev) prev.remove();
   const m = document.createElement('div'); m.id = 'rs-ov';
   m.style.cssText = 'position:fixed;inset:0;background:#000a;z-index:100005;display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto';
-  m.innerHTML = '<div class="card" style="width:100%;max-width:480px;margin-top:24px"><div class="card-title">🕐 ¿A qué hora salgo?</div>'
+  m.innerHTML = '<div class="card" style="width:100%;max-width:480px;margin-top:24px"><div class="card-title">🕐 Hora de salida</div>'
     + '<div style="font-size:12.5px;color:var(--ink-soft);margin-bottom:10px">' + escH(c.id + ' — ' + ((c.cliente || {}).nombre || '')) + '<br>📅 ' + escH(c.fechaAgendada || '—') + ' ⏰ ' + escH(hora12(c.horaAgendada) || '—') + '<br>📦 ' + escH(c.origen || '—') + '</div>'
-    + '<label style="font-size:12px">🅿️ Salgo de (mi base)</label><input id="rs-base" style="' + inp + '" value="' + escH(cfg.base) + '" placeholder="Dirección de la base">'
+    + '<label style="font-size:12px">🅿️ Punto de salida (base)</label><input id="rs-base" style="' + inp + '" value="' + escH(cfg.base) + '" placeholder="Dirección de la base">'
     + '<label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px"><input type="checkbox" id="rs-pasar" style="width:auto"' + (cfg.pasar ? ' checked' : '') + '> Paso por mi ayudante</label>'
     + '<div id="rs-ay" style="' + (cfg.pasar ? '' : 'display:none') + '">'
-    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label style="font-size:12px">🧑 Nombre</label><input id="rs-nombre" style="' + inp + '" value="' + escH(cfg.nombre) + '"></div><div><label style="font-size:12px">📱 WhatsApp</label><input id="rs-tel" style="' + inp + '" value="' + escH(cfg.tel) + '" placeholder="323..."></div></div>'
+    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label style="font-size:12px">Nombre</label><input id="rs-nombre" style="' + inp + '" value="' + escH(cfg.nombre) + '"></div><div><label style="font-size:12px">📱 WhatsApp</label><input id="rs-tel" style="' + inp + '" value="' + escH(cfg.tel) + '" placeholder="323..."></div></div>'
     + '<label style="font-size:12px">🏠 Dirección del ayudante</label><input id="rs-dir" style="' + inp + '" value="' + escH(cfg.dir) + '" placeholder="Calle, ciudad">'
-    + '<label style="font-size:12px">Minutos esperándolo</label><input id="rs-espera" type="number" min="0" style="' + inp + '" value="' + cfg.espera + '"></div>'
-    + '<label style="font-size:12px">Llegar con el cliente estos minutos antes</label><input id="rs-antes" type="number" min="0" style="' + inp + '" value="' + cfg.antes + '">'
+    + '<label style="font-size:12px">Minutos de espera</label><input id="rs-espera" type="number" min="0" style="' + inp + '" value="' + cfg.espera + '"></div>'
+    + '<label style="font-size:12px">Minutos de anticipación al llegar con el cliente</label><input id="rs-antes" type="number" min="0" style="' + inp + '" value="' + cfg.antes + '">'
     + '<div id="rs-res" style="margin-top:12px"></div>'
     + '<div class="btn-row" style="margin-top:12px"><button class="btn btn-primary" id="rs-calc">🕐 Calcular con tráfico</button><button class="btn btn-sm" id="rs-wa" style="display:none;background:#25D366;color:#fff">📲 Mandarle la hora por WhatsApp</button><button class="btn btn-sm" onclick="document.getElementById(\'rs-ov\').remove()">Cerrar</button></div></div>';
   document.body.appendChild(m);
@@ -12841,7 +13595,7 @@ function rsAbrir(cotId) {
     const p = '<div style="background:var(--bg);border:1px solid #1D9E75;border-radius:12px;padding:12px;font-size:14px;line-height:1.7">'
       + '<div style="font-size:12px;color:var(--ink-soft)">' + escH(rsFechaTxt(r.fecha)) + '</div>'
       + '<div>' + (r.desdeAnterior ? '🚚 Sal del trabajo de ' + escH(r.desdeAnterior) + ' (ya van juntos): ' : '🅿️ Sal de la base: ') + '<b style="font-size:20px;color:#1D9E75">' + hora12(r.salida) + '</b>' + (r.pasar ? ' <span style="font-size:11px;color:var(--ink-faint)">(' + r.min1 + ' min de camino + ' + r.espera + ' de espera)</span>' : '') + '</div>'
-      + (r.pasar ? '<div>🧑 Pasa por ' + escH(r.nombre) + ': <b style="font-size:18px">' + hora12(r.recoger) + '</b></div>' : '')
+      + (r.pasar ? '<div>Pasa por ' + escH(r.nombre) + ': <b style="font-size:18px">' + hora12(r.recoger) + '</b></div>' : '')
       + '<div>📦 Llegas con el cliente: <b>' + hora12(r.llegar) + '</b> <span style="font-size:11px;color:var(--ink-faint)">(' + (r.pasar ? r.min2 : r.min1) + ' min · el trabajo es a las ' + hora12(r.hora) + ')</span></div>'
       + '<div style="font-size:11px;color:var(--ink-faint);margin-top:4px">' + (r.trafico ? '🚦 Con el tráfico que Google calcula para ese día y hora.' : '⚠️ Sin tráfico (la hora ya pasó o Google no lo dio). Sal un poco antes.') + ' ' + r.mi + ' millas hasta el cliente.</div></div>';
     $('rs-res').innerHTML = p;
@@ -12882,9 +13636,9 @@ function rsCampoHtml(t, corto) {
   }
   if(esAyudante) return '';
   if(r.desdeAnterior) return corto ? '🕐 Salir del trabajo anterior ' + hora12(r.salida) : '<div>🚚 Sal del trabajo de ' + escH(r.desdeAnterior) + ': <b style="font-size:20px;color:#1D9E75">' + hora12(r.salida) + '</b></div><div>📦 Llegas con el cliente: <b>' + hora12(r.llegar) + '</b></div>';
-  if(corto) return '🕐 Salir ' + hora12(r.salida) + (r.pasar ? ' · 🧑 ' + escH(r.nombre) + ' ' + hora12(r.recoger) : '');
+  if(corto) return '🕐 Salir ' + hora12(r.salida) + (r.pasar ? ' · ' + escH(r.nombre) + ' ' + hora12(r.recoger) : '');
   return '<div>🅿️ Sal de la base: <b style="font-size:20px;color:#1D9E75">' + hora12(r.salida) + '</b></div>'
-    + (r.pasar ? '<div>🧑 Pasa por ' + escH(r.nombre) + ': <b style="font-size:17px">' + hora12(r.recoger) + '</b></div>' : '')
+    + (r.pasar ? '<div>Pasa por ' + escH(r.nombre) + ': <b style="font-size:17px">' + hora12(r.recoger) + '</b></div>' : '')
     + '<div>📦 Llegas con el cliente: <b>' + hora12(r.llegar) + '</b></div>'
     + '<div style="font-size:11px;color:#b0c4d8">' + (r.trafico ? '🚦 Calculado con tráfico.' : '⚠️ Calculado sin tráfico; sal un poco antes.') + '</div>';
 }
