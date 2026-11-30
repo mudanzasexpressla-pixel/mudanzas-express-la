@@ -203,7 +203,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
   <div class="logo">ME</div>
   <div>
     <div class="app-title">Mudanzas Express LA</div>
-    <div class="app-subtitle">Sistema de Gestión Profesional · v13.54</div>
+    <div class="app-subtitle">Sistema de Gestión Profesional · v13.57</div>
   </div>
   <div style="display:flex;align-items:center;gap:12px;margin-left:auto">
     <button onclick="toggleDarkMode()" id="btn-dark" title="Modo oscuro" style="background:none;border:none;font-size:20px;cursor:pointer;padding:4px">🌙</button>
@@ -7646,10 +7646,29 @@ function jorHora(ms) { if(!ms) return '—'; const d = new Date(ms); let h = d.g
 function jorDuracion(h) { const tm = Math.round((+h || 0) * 60); return Math.floor(tm / 60) + ' h ' + String(tm % 60).padStart(2, '0') + ' min'; }
 function jorLeer() { try { const j = JSON.parse(localStorage.getItem(JOR_KEY) || 'null'); if(j && j.fecha === hoyLocal()) return j; } catch(e) {} return null; }
 function jorGuardar(j) { try { localStorage.setItem(JOR_KEY, JSON.stringify(j)); } catch(e) {} }
-function jorHoras(j) { if(!j || !j.inicio) return 0; const fin = j.fin || Date.now(); return Math.max(0, Math.round((fin - j.inicio) / 36000) / 100); }
+// v13.57: descansos sin pago (comida, tiempo libre entre trabajos)
+function jorPausaAbierta(j) { const p = (j && j.pausas) || []; return p.length && !p[p.length - 1].fin ? p[p.length - 1] : null; }
+function jorDescansoMs(j, hasta) {
+  if(!j || !j.inicio) return 0;
+  return (j.pausas || []).reduce((s, p) => { const a = Math.max(p.ini, j.inicio), b = Math.min(p.fin || Date.now(), hasta); return s + Math.max(0, b - a); }, 0);
+}
+function jorHoras(j) { if(!j || !j.inicio) return 0; const fin = j.fin || Date.now(); return Math.max(0, Math.round((fin - j.inicio - jorDescansoMs(j, fin)) / 36000) / 100); }
+function jorPausar() {
+  const j = jorLeer(); if(!j || !j.inicio) { alert('La jornada todavía no ha empezado.'); return; }
+  if(jorPausaAbierta(j)) return;
+  j.pausas = (j.pausas || []).concat([{ ini: Date.now(), fin: 0 }]);
+  jorGuardar(j); jorPintar();
+}
+function jorReanudar(silencioso) {
+  const j = jorLeer(); const p = jorPausaAbierta(j); if(!p) return;
+  p.fin = Date.now();
+  if(p.fin - p.ini < 60000) j.pausas = j.pausas.filter(x => x !== p); // menos de 1 minuto: se ignora
+  jorGuardar(j); jorPintar();
+  if(j.fin && !silencioso) jorSubir();
+}
 function jorIniciar() {
   let j = jorLeer();
-  if(j && j.inicio) return j;
+  if(j && j.inicio) { if(jorPausaAbierta(j)) jorReanudar(true); return j; }
   j = { fecha: hoyLocal(), inicio: Date.now(), fin: 0, trabajos: [] };
   jorGuardar(j); jorPintar(); return j;
 }
@@ -7659,6 +7678,7 @@ function jorTrabajoCobrado(cotId, horas) {
     const ini = +localStorage.getItem('crono_primerInicio') || 0;
     j = { fecha: hoyLocal(), inicio: ini || Date.now(), fin: 0, trabajos: [], sinInicio: !ini };
   }
+  { const p = jorPausaAbierta(j); if(p) p.fin = Date.now(); }
   j.fin = Date.now();
   const k = (j.trabajos || []).find(x => x.cotId === cotId);
   if(k) k.horas = +horas || k.horas || 0; else j.trabajos = (j.trabajos || []).concat([{ cotId, horas: +horas || 0 }]);
@@ -7668,7 +7688,7 @@ async function jorSubir() {
   const j = jorLeer(); if(!j || !j.inicio || !j.fin) return false;
   if(typeof CAMPO_APPS_URL === 'undefined' || !CAMPO_APPS_URL || CAMPO_APPS_URL.includes('PEGA_AQUI')) return false;
   const ts = Date.now();
-  const meta = { fecha: j.fecha, inicio: j.inicio, fin: j.fin, horas: jorHoras(j), trabajos: j.trabajos || [], ajustado: !!j.ajustado, sinInicio: !!j.sinInicio, ts };
+  const meta = { fecha: j.fecha, inicio: j.inicio, fin: j.fin, horas: jorHoras(j), descansoMin: Math.round(jorDescansoMs(j, j.fin) / 60000), pausas: (j.pausas || []).filter(p => p.fin), trabajos: j.trabajos || [], ajustado: !!j.ajustado, sinInicio: !!j.sinInicio, ts };
   try {
     const r = await fetch(CAMPO_APPS_URL, { method: 'POST', body: JSON.stringify({ action: 'subirRegistro', id: 'JORNADA-' + j.fecha + '-' + ts, nombre: 'JORNADA', tel: '', cotId: (j.trabajos || []).map(x => x.cotId).join(','), direccion: '', notas: 'JORNADA::' + JSON.stringify(meta), fecha: new Date(ts).toISOString(), totalFotosTrabajo: 0, totalFotosDanado: 0 }) });
     const x = await r.json(); if(!x.ok) throw new Error('error');
@@ -7691,7 +7711,9 @@ function jorAjustar() {
   ov.innerHTML = '<div class="card" style="max-width:420px;margin:30px auto"><div class="card-title">Ajustar jornada de hoy</div>'
     + '<div style="font-size:12px;color:#b0c4d8;margin-bottom:10px">Úsalo solo si se olvidó iniciar el cronómetro al llegar con el primer cliente, o si el último cobro quedó mal.</div>'
     + '<label>Llegada con el primer cliente</label><input type="time" id="jor-ini" value="' + aHHMM(j.inicio) + '" style="margin-bottom:8px">'
-    + '<label>Cobro del último trabajo</label><input type="time" id="jor-fin" value="' + aHHMM(j.fin) + '" style="margin-bottom:12px">'
+    + '<label>Cobro del último trabajo</label><input type="time" id="jor-fin" value="' + aHHMM(j.fin) + '" style="margin-bottom:8px">'
+    + '<label>Agregar un descanso que no se marcó (opcional)</label><div style="display:flex;gap:8px;margin-bottom:12px"><input type="time" id="jor-dini" placeholder="desde"><input type="time" id="jor-dfin" placeholder="hasta"></div>'
+    + ((j.pausas || []).filter(p => p.fin).length ? '<div style="font-size:12px;color:#b0c4d8;margin:-6px 0 12px">Descansos ya marcados: ' + j.pausas.filter(p => p.fin).map(p => jorHora(p.ini) + '–' + jorHora(p.fin)).join(', ') + ' <a href="#" onclick="if(confirm(\'¿Borrar los descansos marcados?\')){const jj=jorLeer();jj.pausas=[];jorGuardar(jj);document.getElementById(\'jor-ov\').remove();jorPintar();}return false">borrar</a></div>' : '')
     + '<div class="btn-row"><button class="btn btn-primary" id="jor-ok">Guardar</button><button class="btn" onclick="document.getElementById(\'jor-ov\').remove()">Cancelar</button></div></div>';
   document.body.appendChild(ov);
   document.getElementById('jor-ok').onclick = () => {
@@ -7699,6 +7721,9 @@ function jorAjustar() {
     const ini = aMs(document.getElementById('jor-ini').value), fin = aMs(document.getElementById('jor-fin').value);
     if(!ini) { alert('Escribe la hora de llegada con el primer cliente.'); return; }
     if(fin && fin <= ini) { alert('La hora del último cobro debe ser después de la llegada.'); return; }
+    const dIni = aMs(document.getElementById('jor-dini').value), dFin = aMs(document.getElementById('jor-dfin').value);
+    if((dIni || dFin) && !(dIni && dFin && dFin > dIni)) { alert('Para el descanso escribe la hora de inicio y la de fin.'); return; }
+    if(dIni && dFin) j.pausas = (j.pausas || []).concat([{ ini: dIni, fin: dFin, manual: true }]);
     j.fecha = hoyLocal(); j.inicio = ini; if(fin) j.fin = fin; j.ajustado = true; j.sinInicio = false;
     jorGuardar(j); ov.remove(); jorPintar(); if(j.fin) jorSubir();
   };
@@ -7708,11 +7733,16 @@ function jorPintarMini() {
   const j = jorLeer();
   if(!j || !j.inicio) { el.innerHTML = '<div style="font-size:11px;color:#b0c4d8">JORNADA DEL AYUDANTE (todo el día)</div><div style="font-size:13px;color:#7a8ea6;margin-top:2px">Sin iniciar. Arranca sola al darle Inicio en el primer trabajo del día.</div>'; return; }
   const abierta = !j.fin;
-  el.innerHTML = '<div style="font-size:11px;color:#b0c4d8">JORNADA DEL AYUDANTE (todo el día)</div>'
+  const pausa = jorPausaAbierta(j), desc = jorDescansoMs(j, j.fin || Date.now());
+  el.innerHTML = '<div style="font-size:11px;color:#b0c4d8">JORNADA DEL AYUDANTE (todo el día)' + (pausa ? ' · <b style="color:#fcd34d">EN DESCANSO desde ' + jorHora(pausa.ini) + '</b>' : '') + '</div>'
     + '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap">'
     + '<div style="font-size:22px;font-weight:900;color:#7ab8d8;letter-spacing:1px">' + jorDuracion(jorHoras(j)) + '</div>'
     + '<div style="font-size:12px;color:#b0c4d8">desde ' + jorHora(j.inicio) + (abierta ? ' · corriendo' : ' · hasta el último cobro (' + jorHora(j.fin) + '). Si hay otro trabajo, se extiende al cobrarlo.') + '</div></div>'
-    + '<div style="font-size:11px;color:#7a8ea6;margin-top:2px">No se detiene entre trabajos. Se actualiza cada vez que cobras.' + (!(j.trabajos || []).length ? ' Si fue prueba, presiona Reset.' : '') + '</div>';
+    + (desc >= 60000 ? '<div style="font-size:12px;color:#fcd34d">Descansos (no se pagan): ' + jorDuracion(desc / 3600000) + '</div>' : '')
+    + '<div style="display:flex;gap:6px;margin-top:6px">' + (pausa
+        ? '<button type="button" class="btn btn-sm" style="border-color:#1D9E75;color:#6ee7b7" onclick="jorReanudar()">▶ Reanudar jornada</button>'
+        : '<button type="button" class="btn btn-sm" style="border-color:#EF9F27;color:#fcd34d" onclick="jorPausar()">⏸ Descanso / comida</button>') + '</div>'
+    + '<div style="font-size:11px;color:#7a8ea6;margin-top:4px">' + (pausa ? 'Reanuda al salir hacia el siguiente trabajo. Si se te olvida, se reanuda sola al darle Inicio.' : 'No se detiene entre trabajos. Usa Descanso para la comida o el tiempo libre que no se paga.') + (!(j.trabajos || []).length ? ' Si fue prueba, presiona Reset.' : '') + '</div>';
 }
 function jorPintar() {
   try { jorPintarMini(); } catch(e) {}
@@ -7726,8 +7756,10 @@ function jorPintar() {
     + '<div style="flex:1;min-width:110px"><div style="font-size:11px;color:#b0c4d8">Llegada al primer cliente</div><b>' + jorHora(j.inicio) + '</b></div>'
     + '<div style="flex:1;min-width:110px"><div style="font-size:11px;color:#b0c4d8">' + (abierta ? 'Hora actual' : 'Cobro del último trabajo') + '</div><b>' + jorHora(j.fin || Date.now()) + '</b></div>'
     + '<div style="flex:1;min-width:110px"><div style="font-size:11px;color:#b0c4d8">Tiempo a pagar</div><b style="font-size:16px;color:#7ab8d8">' + jorDuracion(h) + '</b></div></div>'
+    + (jorDescansoMs(j, j.fin || Date.now()) >= 60000 ? '<div style="font-size:12px;color:#fcd34d;margin-top:4px">Descansos (no se pagan): ' + jorDuracion(jorDescansoMs(j, j.fin || Date.now()) / 3600000) + (jorPausaAbierta(j) ? ' · en descanso ahora' : '') + '</div>' : '')
     + '<div style="font-size:12px;color:#b0c4d8;margin-top:6px">Trabajos cobrados hoy: ' + (j.trabajos || []).length + (j.sinInicio ? ' · ⚠ No se inició el cronómetro al llegar; se tomó la hora del cobro. Ajústala.' : '') + (j.ajustado ? ' · Ajustada a mano' : '') + '</div>'
     + '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">'
+    + (jorPausaAbierta(j) ? '<button class="btn btn-sm" onclick="jorReanudar()">▶ Reanudar jornada</button>' : '<button class="btn btn-sm" onclick="jorPausar()">⏸ Descanso / comida</button>')
     + (typeof esModoDueno !== 'function' || esModoDueno() ? '<button class="btn btn-sm" onclick="jorAjustar()">Ajustar horas</button><button class="btn btn-sm" onclick="jorBorrar()">Borrar jornada</button>' : '')
     + (!abierta && !j.enviado ? '<button class="btn btn-sm" onclick="jorSubir().then(ok=>{toastV(ok?\'✓ Enviado\':\'Sin conexión\')})">Enviar a la computadora</button>' : '')
     + '</div></div>';
@@ -7755,7 +7787,7 @@ function importarJornada(meta, id) {
   const d = getData(); if(!d.jornadas) d.jornadas = [];
   const prev = d.jornadas.find(j => j.fecha === meta.fecha);
   if(!prev || (+meta.ts || 0) >= (+prev.ts || 0)) {
-    const nueva = { fecha: meta.fecha, inicio: +meta.inicio || 0, fin: +meta.fin || 0, horas: +meta.horas || 0, trabajos: meta.trabajos || [], ajustado: !!meta.ajustado, sinInicio: !!meta.sinInicio, ts: +meta.ts || Date.now() };
+    const nueva = { fecha: meta.fecha, inicio: +meta.inicio || 0, fin: +meta.fin || 0, horas: +meta.horas || 0, descansoMin: +meta.descansoMin || 0, pausas: meta.pausas || [], trabajos: meta.trabajos || [], ajustado: !!meta.ajustado, sinInicio: !!meta.sinInicio, ts: +meta.ts || Date.now() };
     if(prev) Object.assign(prev, nueva); else d.jornadas.push(nueva);
   }
   if(!d.campoImportados.includes(id)) d.campoImportados.push(id);
@@ -7770,14 +7802,15 @@ function renderJornadas() {
   const filas = ls.map(j => {
     const sumTrab = (j.trabajos || []).reduce((s, t) => { const c = (d.cots || []).find(x => x.id === t.cotId); return s + (+(c && c.horasTrabajadas) || +t.horas || 0); }, 0);
     const entre = Math.max(0, (+j.horas || 0) - sumTrab);
+    const descTxt = (+j.descansoMin || 0) > 0 ? jorDuracion(j.descansoMin / 60) : '—';
     const ayud = Array.from(new Set((j.trabajos || []).map(t => { const c = (d.cots || []).find(x => x.id === t.cotId); return c && c.nombreAyudante ? c.nombreAyudante : ''; }).filter(Boolean))).join(', ');
     return '<tr><td>' + escH(j.fecha) + '</td><td>' + jorHora(j.inicio) + ' – ' + jorHora(j.fin) + (j.ajustado ? ' <span title="Ajustada a mano">*</span>' : '') + '</td>'
       + '<td><b>' + jorDuracion(j.horas) + '</b></td><td>' + (j.trabajos || []).map(t => escH(t.cotId)).join(', ') + '</td><td>' + escH(ayud || '—') + '</td>'
-      + '<td>' + (sumTrab > 0 ? jorDuracion(entre) : '—') + '</td><td style="color:#1D9E75;font-weight:700">$' + ((+j.horas || 0) * tarifa).toFixed(2) + '</td></tr>';
+      + '<td>' + descTxt + '</td><td>' + (sumTrab > 0 ? jorDuracion(entre) : '—') + '</td><td style="color:#1D9E75;font-weight:700">$' + ((+j.horas || 0) * tarifa).toFixed(2) + '</td></tr>';
   }).join('');
   el.innerHTML = '<div class="card" style="border-left:4px solid #1F5EA8"><div class="card-title">Jornadas del ayudante (reloj general)</div>'
-    + '<div style="font-size:12px;color:#b0c4d8;margin-bottom:10px">Desde la llegada con el primer cliente hasta el cobro del último trabajo del día, incluidos los traslados. En "Pendientes de pago", las horas de cada trabajo ya vienen repartidas de esta jornada, así que la suma del día es exacta. No incluye bonos ni propinas.</div>'
-    + '<div style="overflow-x:auto"><table class="data-table" style="font-size:12px"><thead><tr><th>Fecha</th><th>Horario</th><th>Total</th><th>Trabajos</th><th>Ayudante</th><th>Entre trabajos</th><th>Pago base (' + '$' + tarifa.toFixed(2) + '/h)</th></tr></thead><tbody>'
+    + '<div style="font-size:12px;color:#b0c4d8;margin-bottom:10px">Desde la llegada con el primer cliente hasta el cobro del último trabajo del día, incluidos los traslados y sin contar los descansos marcados. En "Pendientes de pago", las horas de cada trabajo ya vienen repartidas de esta jornada, así que la suma del día es exacta. No incluye bonos ni propinas.</div>'
+    + '<div style="overflow-x:auto"><table class="data-table" style="font-size:12px"><thead><tr><th>Fecha</th><th>Horario</th><th>Total</th><th>Trabajos</th><th>Ayudante</th><th>Descansos (sin pago)</th><th>Entre trabajos (pagado)</th><th>Pago base (' + '$' + tarifa.toFixed(2) + '/h)</th></tr></thead><tbody>'
     + filas + '</tbody></table></div></div>';
 }
 
@@ -8223,10 +8256,9 @@ function generarComprobanteAyudante(nombre, semanaLabel, registros, rango) {
   doc.setTextColor(255,255,255); doc.setFont('helvetica','bold'); doc.setFontSize(8);
   doc.text('Fecha', 16, y);
   doc.text('Horario', 50, y);
-  doc.text('Horas', 98, y, {align:'center'});
-  doc.text('Tarifa/hr', 122, y, {align:'center'});
-  doc.text('Base', 150, y, {align:'right'});
-  doc.text('Extras', 172, y, {align:'right'});
+  doc.text('Horas pagadas', 108, y, {align:'center'});
+  doc.text('Tarifa/hr', 138, y, {align:'center'});
+  doc.text('Extras', 168, y, {align:'right'});
   doc.text('Total', 193, y, {align:'right'});
   y += 8;
 
@@ -8234,13 +8266,16 @@ function generarComprobanteAyudante(nombre, semanaLabel, registros, rango) {
   const _porDia = {};
   registros.forEach(r => {
     const k = claveFechaOrden(r.fecha).slice(0, 10);
-    if(!_porDia[k]) _porDia[k] = { fecha: r.fecha || k, horas: 0, base: 0, extra: 0, total: 0, tarifas: [], notas: [], trabajos: [] };
+    if(!_porDia[k]) _porDia[k] = { fecha: r.fecha || k, horas: 0, horasPag: 0, pagoHoras: 0, bono: 0, propina: 0, extra: 0, total: 0, tarifas: [], trabajos: [] };
     const g = _porDia[k];
-    const horas = +r.horas || 0, tarifa = +r.tarifaHr || getCfg().tarifaAyudanteHr || 22.50;
-    g.horas += horas; g.base += horas * tarifa; g.extra += (+r.bono || 0) + (+r.propina || 0); g.total += +r.monto || 0;
-    if(horas > 0 && g.tarifas.indexOf(tarifa) < 0) g.tarifas.push(tarifa);
-    if(r.bonoNota) g.notas.push(r.bonoNota);
-    if((+r.propina || 0) > 0) g.notas.push('propina $' + (+r.propina).toFixed(2));
+    const horas = +r.horas || 0, tarifa = +r.tarifaHr || +r.tarifa || getCfg().tarifaAyudanteHr || 22.50;
+    const bono = +r.bono || 0, propina = +r.propina || 0, total = +r.monto || 0;
+    // v13.55: lo que de verdad se pagó manda. "Pago por horas" = total − extras, y las horas pagadas salen de ahí,
+    // así cada renglón cuadra: pago por horas + extras = total.
+    const pagoHoras = Math.max(0, total - bono - propina);
+    g.horas += horas; g.horasPag += tarifa > 0 ? pagoHoras / tarifa : horas; g.pagoHoras += pagoHoras;
+    g.bono += bono; g.propina += propina; g.extra += bono + propina; g.total += total;
+    if(g.tarifas.indexOf(tarifa) < 0) g.tarifas.push(tarifa);
     if(r.trabajo) g.trabajos.push(r.trabajo);
   });
   let totalHoras = 0, totalBase = 0, totalBono = 0, totalGeneral = 0;
@@ -8248,24 +8283,23 @@ function generarComprobanteAyudante(nombre, semanaLabel, registros, rango) {
     const g = _porDia[k];
     const jor = (_dGen.jornadas || []).find(j => (j.trabajos || []).some(t => g.trabajos.indexOf(t.cotId) >= 0));
     const horario = jor && jor.inicio && jor.fin ? jorHora(jor.inicio) + ' – ' + jorHora(jor.fin) : '—';
-    totalHoras += g.horas; totalBase += g.base; totalBono += g.extra; totalGeneral += g.total;
+    totalHoras += g.horasPag; totalBase += g.pagoHoras; totalBono += g.extra; totalGeneral += g.total;
     if(y > 262) { doc.addPage(); y = 20; }
     if(i%2===0) { doc.setFillColor(246,249,252); doc.rect(12,y-4,186,10,'F'); }
     doc.setTextColor(25,30,38); doc.setFont('helvetica','bold'); doc.setFontSize(8.5);
     doc.text(k, 16, y);
     doc.setFont('helvetica','normal');
     doc.text(horario, 50, y);
-    doc.text(g.horas > 0 ? jorDuracion(g.horas).replace(' min', 'm') : '—', 98, y, {align:'center'});
-    doc.text(g.tarifas.length === 1 ? '$' + g.tarifas[0].toFixed(2) : (g.tarifas.length ? 'varias' : '—'), 122, y, {align:'center'});
-    doc.text(g.base > 0 ? '$' + g.base.toFixed(2) : '—', 150, y, {align:'right'});
-    if(g.extra > 0) { doc.setTextColor(GREEN[0],GREEN[1],GREEN[2]); doc.text('+$' + g.extra.toFixed(2), 172, y, {align:'right'}); doc.setTextColor(25,30,38); }
-    else doc.text('—', 172, y, {align:'right'});
+    doc.text(g.horasPag > 0 ? jorDuracion(g.horasPag).replace(' min', 'm') : '—', 108, y, {align:'center'});
+    doc.text(g.tarifas.length === 1 ? '$' + g.tarifas[0].toFixed(2) : (g.tarifas.length ? 'varias' : '—'), 138, y, {align:'center'});
+    if(g.extra > 0) { doc.setTextColor(GREEN[0],GREEN[1],GREEN[2]); doc.text('+$' + g.extra.toFixed(2), 168, y, {align:'right'}); doc.setTextColor(25,30,38); }
+    else doc.text('—', 168, y, {align:'right'});
     doc.setFont('helvetica','bold');
     doc.text('$' + g.total.toFixed(2), 193, y, {align:'right'});
-    const _nota = Array.from(new Set(g.notas)).join(' · ');
+    const _nota = [g.bono > 0 ? 'Bono $' + g.bono.toFixed(2) : '', g.propina > 0 ? 'Propina $' + g.propina.toFixed(2) : ''].filter(Boolean).join(' · ');
     if(_nota) {
       doc.setFont('helvetica','italic'); doc.setFontSize(7); doc.setTextColor(GRIS[0],GRIS[1],GRIS[2]);
-      doc.text(doc.splitTextToSize('Extras: ' + _nota, 120)[0], 50, y+4);
+      doc.text('Extras: ' + _nota, 50, y+4);
       y += 4;
     }
     doc.setDrawColor(226,232,240); doc.setLineWidth(0.2); doc.line(12,y+5,198,y+5);
@@ -8278,10 +8312,9 @@ function generarComprobanteAyudante(nombre, semanaLabel, registros, rango) {
   doc.setFillColor(NAVY[0],NAVY[1],NAVY[2]); doc.rect(12,y-4,186,13,'F');
   doc.setTextColor(255,255,255); doc.setFont('helvetica','bold'); doc.setFontSize(8);
   doc.text('TOTALES', 16, y+4);
-  doc.text(jorDuracion(totalHoras).replace(' min', 'm'), 98, y+4, {align:'center'});
-  doc.text('$'+totalBase.toFixed(2), 150, y+4, {align:'right'});
+  doc.text(jorDuracion(totalHoras).replace(' min', 'm'), 108, y+4, {align:'center'});
   doc.setTextColor(150,255,200);
-  doc.text(totalBono > 0 ? '+$'+totalBono.toFixed(2) : '—', 172, y+4, {align:'right'});
+  doc.text(totalBono > 0 ? '+$'+totalBono.toFixed(2) : '—', 168, y+4, {align:'right'});
   doc.setTextColor(255,255,255); doc.setFontSize(11);
   doc.text('$'+totalGeneral.toFixed(2), 193, y+4, {align:'right'});
   y += 22;
@@ -8330,7 +8363,7 @@ function generarComprobanteAyudante(nombre, semanaLabel, registros, rango) {
   // ── NOTA INFORMATIVA ──
   doc.setFillColor(237,243,251); RR(12,y-4,186,14,'F');
   doc.setTextColor(NAVY[0],NAVY[1],NAVY[2]); doc.setFont('helvetica','normal'); doc.setFontSize(8);
-  const nota = 'Este comprobante muestra las horas trabajadas por día: desde la llegada con el primer cliente hasta el cobro del último servicio, incluidos los traslados. Los extras incluyen bonos y propinas. El pago se realiza cada fin de semana vía Zelle o efectivo.';
+  const nota = 'Horas pagadas por día: desde la llegada con el primer cliente hasta el cobro del último servicio, incluidos los traslados. Total del día = horas × tarifa + extras (bonos y propinas). El pago se realiza cada fin de semana vía Zelle o efectivo.';
   const notaLines = doc.splitTextToSize(nota, 178);
   doc.text(notaLines, 16, y+2);
   y += Math.max(14, notaLines.length*4+6) + 8;
@@ -10848,8 +10881,8 @@ function campoCronoActualizarDisplay() {
 }
 
 function campoCronoIniciar() {
-  if (campoCronoRunning) return;
   try { jorIniciar(); } catch(e) {}
+  if (campoCronoRunning) return;
   try { if(!localStorage.getItem('crono_primerInicio')) localStorage.setItem('crono_primerInicio', String(Date.now())); localStorage.removeItem('crono_fin'); } catch(e) {}
   campoCronoStartTime = Date.now() - campoCronoElapsedMs;
   campoCronoRunning = true;
