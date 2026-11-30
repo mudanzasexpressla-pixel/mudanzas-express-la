@@ -203,7 +203,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
   <div class="logo">ME</div>
   <div>
     <div class="app-title">Mudanzas Express LA</div>
-    <div class="app-subtitle">Sistema de Gestión Profesional · v13.57</div>
+    <div class="app-subtitle">Sistema de Gestión Profesional · v13.59</div>
   </div>
   <div style="display:flex;align-items:center;gap:12px;margin-left:auto">
     <button onclick="toggleDarkMode()" id="btn-dark" title="Modo oscuro" style="background:none;border:none;font-size:20px;cursor:pointer;padding:4px">🌙</button>
@@ -4579,7 +4579,7 @@ function renderGastos() {
         ayHtml+='<div style="border-top:1px solid var(--line,#2a3a4a);padding:10px 16px;display:flex;justify-content:space-between;align-items:center;background:var(--bg2,#162030)">';
         ayHtml+='<strong style="color:var(--ink,#e8edf2)">'+getWkLabel(semana)+' <span style="color:#b0c4d8;font-size:11px;font-weight:400">('+its.length+' trab.)</span></strong>';
         ayHtml+='<span style="display:flex;align-items:center;gap:8px"><strong style="color:#1D9E75">$'+tSem.toFixed(2)+'</strong>';
-        ayHtml+='<button onclick="event.stopPropagation();imprimirComprobanteHistorico2(&quot;'+wkId+'&quot;)" style="padding:5px 12px;background:#1F5EA8;color:#fff;border:none;border-radius:7px;font-size:11px;cursor:pointer;font-weight:600">🖨️ PDF</button></span></div>';
+        ayHtml+='<button onclick="event.stopPropagation();imprimirComprobanteHistorico2(&quot;'+wkId+'&quot;)" title="Comprobante para el ayudante (sin clientes)" style="padding:5px 12px;background:#1F5EA8;color:#fff;border:none;border-radius:7px;font-size:11px;cursor:pointer;font-weight:600">🖨️ Para el ayudante</button> <button onclick="event.stopPropagation();imprimirComprobanteHistorico2(&quot;'+wkId+'&quot;,true)" title="Detalle con clientes, solo para ti" style="padding:5px 12px;background:transparent;color:#b0c4d8;border:1px solid #2a3a4a;border-radius:7px;font-size:11px;cursor:pointer;font-weight:600">📋 Interno</button></span></div>';
         ayHtml+='<div style="overflow-x:auto"><table class="data-table" style="font-size:12px"><thead><tr><th>Trabajo</th><th>Cliente</th><th>Fecha</th><th>Horas</th><th>Pagado</th></tr></thead><tbody>';
         its.forEach(function(c){
           var cli=c.cliente&&c.cliente.nombre?c.cliente.nombre:(c.cliente||'--');
@@ -12816,7 +12816,28 @@ function resumenUltimaVuelta(cotId) {
 
 <script>
 function toggleAy(id){var el=document.getElementById(id);var ar=document.getElementById("arr_"+id);if(!el)return;var op=el.style.display!=="none";el.style.display=op?"none":"block";if(ar)ar.innerHTML=op?"&#9660;":"&#9650;";}
-function imprimirComprobanteHistorico2(wkId){var data;try{data=JSON.parse(localStorage.getItem("wk2_"+wkId));}catch(e){}if(!data||!data.items){alert("Recarga la pagina.");return;}var nombre=data.nombre,semana=data.semana,items=data.items,total=data.total;var filas=items.map(function(c){var cli=c.cliente&&c.cliente.nombre?c.cliente.nombre:(c.cliente||"--");return "<tr><td>"+(c.id||"--")+"</td><td>"+cli+"</td><td>"+(c.fechaTerminadoISO||c.fechaAgendada||"--")+"</td><td>"+(c.horasTrabajadas?c.horasTrabajadas.toFixed(1)+"h":"--")+"</td><td>$"+(c.pagoAyudante||0).toFixed(2)+"</td></tr>";}).join("");var w=window.open("","_blank");w.document.write("<html><body><h3>MUDANZAS EXPRESS LA</h3><p>"+nombre+" | "+semana+"</p><table border=1 style=width:100%><tr><th>Folio</th><th>Cliente</th><th>Fecha</th><th>Horas</th><th>Pagado</th></tr>"+filas+"<tr><td colspan=4><b>TOTAL</b></td><td><b>$"+(total||0).toFixed(2)+"</b></td></tr></table><br><button onclick=window.print()>Imprimir</button></body></html>");w.document.close();}
+function imprimirComprobanteHistorico2(wkId, interno){
+  // v13.58: para el ayudante: sin clientes ni trabajos (comprobante por día). v13.59: "interno" = detalle con clientes, solo para el dueño
+  var data; try { data = JSON.parse(localStorage.getItem("wk2_" + wkId)); } catch(e) {}
+  if(!data || !data.nombre) { alert("Recarga la página."); return; }
+  if(interno) {
+    var filasI = (data.items || []).slice().sort(function(a, b){ return String(a.fechaTerminadoISO || a.fechaAgendada || '') < String(b.fechaTerminadoISO || b.fechaAgendada || '') ? -1 : 1; }).map(function(c){
+      var cli = c.cliente && c.cliente.nombre ? c.cliente.nombre : (c.cliente || "--");
+      var hj = horasAyudanteTrabajo(c);
+      return "<tr><td>" + escH(c.folioTerminado || c.id || "--") + "</td><td>" + escH(cli) + "</td><td>" + escH(String(c.fechaTerminadoISO || c.fechaAgendada || "--").slice(0, 10)) + "</td><td>" + (hj.horas ? jorDuracion(hj.horas) + (hj.deJornada ? " <small>(jornada)</small>" : "") : "--") + "</td><td>" + (c.horasTrabajadas ? jorDuracion(c.horasTrabajadas) : "--") + "</td><td>$" + (c.pagoAyudante || 0).toFixed(2) + "</td></tr>";
+    }).join("");
+    var wi = window.open("", "_blank");
+    wi.document.write("<html><head><title>Detalle interno</title></head><body style='font-family:Arial'><h3>MUDANZAS EXPRESS LA — DETALLE INTERNO</h3><p style='color:#a00;font-size:12px'>Uso interno: no entregar al ayudante (incluye datos de clientes).</p><p>" + escH(data.nombre) + " | Semana " + escH(data.semana) + "</p><table border=1 cellpadding=6 style='border-collapse:collapse;width:100%'><tr><th>Folio</th><th>Cliente</th><th>Fecha</th><th>Horas pagadas</th><th>Cronómetro del trabajo</th><th>Pagado</th></tr>" + filasI + "<tr><td colspan=5><b>TOTAL</b></td><td><b>$" + (data.total || 0).toFixed(2) + "</b></td></tr></table><br><button onclick=window.print()>Imprimir</button></body></html>");
+    wi.document.close();
+    return;
+  }
+  if(/^\d{4}-\d{2}-\d{2}$/.test(String(data.semana || ''))) { try { ayComprobanteSemana(data.nombre, data.semana); return; } catch(e) {} }
+  var porDia = {}; (data.items || []).forEach(function(c){ var f = String(c.fechaTerminadoISO || c.fechaAgendada || '--').slice(0, 10); if(!porDia[f]) porDia[f] = { h: 0, p: 0 }; porDia[f].h += horasAyudanteTrabajo(c).horas || 0; porDia[f].p += (c.pagoAyudante || 0); });
+  var filas = Object.keys(porDia).sort().map(function(f){ return "<tr><td>" + f + "</td><td>" + jorDuracion(porDia[f].h) + "</td><td>$" + porDia[f].p.toFixed(2) + "</td></tr>"; }).join("");
+  var w = window.open("", "_blank");
+  w.document.write("<html><head><title>Comprobante de pago</title></head><body style='font-family:Arial'><h3>MUDANZAS EXPRESS LA</h3><p>" + escH(data.nombre) + " | Semana " + escH(data.semana) + "</p><table border=1 cellpadding=6 style='border-collapse:collapse;width:100%'><tr><th>Fecha</th><th>Horas</th><th>Pagado</th></tr>" + filas + "<tr><td colspan=2><b>TOTAL</b></td><td><b>$" + (data.total || 0).toFixed(2) + "</b></td></tr></table><br><button onclick=window.print()>Imprimir</button></body></html>");
+  w.document.close();
+}
 function campoCronoRestaurar(){try{var r=localStorage.getItem("crono_running"),el=parseFloat(localStorage.getItem("crono_elapsed")||0),st=parseFloat(localStorage.getItem("crono_startTime")||0);if(r==="true"&&st){campoCronoElapsedMs=0;campoCronoStartTime=st;campoCronoRunning=true;campoCronoInterval=setInterval(function(){campoCronoActualizarDisplay();try{localStorage.setItem("crono_startTime",campoCronoStartTime);}catch(e){}},1000);campoCronoActualizarDisplay();}else if(r==="false"&&el>0){campoCronoElapsedMs=el;campoCronoActualizarDisplay();var he=document.getElementById("campo-crono-horas");if(he)he.value=(el/3600000).toFixed(2);}}catch(e){}}
 window.addEventListener("DOMContentLoaded",function(){setTimeout(campoCronoRestaurar,500);});
 
