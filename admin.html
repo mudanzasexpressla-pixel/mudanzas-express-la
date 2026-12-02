@@ -4,6 +4,225 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mudanzas Express LA</title>
+<script>
+// ===================== v13.61: MODO PRUEBA =====================
+// Todo lo que se hace en modo prueba vive en un espacio aparte ("PRB::" en localStorage y
+// bases "PRB__" en IndexedDB). Nada se manda al Apps Script ni a Google Drive: un servidor
+// simulado dentro del mismo navegador contesta en su lugar. Al salir o con "Borrar pruebas"
+// se elimina todo ese espacio. El registro real nunca se toca.
+(function(){
+  var LS = window.localStorage, SP = Storage.prototype;
+  var oGet = SP.getItem, oSet = SP.setItem, oDel = SP.removeItem;
+  var FLAG = 'mx_modo_prueba', PFX = 'PRB::', BORRADO = '\u0000PRB_BORRADO';
+  var activo = false;
+  try { activo = oGet.call(LS, FLAG) === '1'; } catch(e) {}
+  window.MODO_PRUEBA = activo;
+  // Solo estas claves de configuración se leen del lado real (sin escribir nunca en él),
+  // para que la app funcione igual: nombre, tarifas, acceso del celular, etc.
+  var LEER_REAL = ['mudanzas_express_la_v3_cfg', 'campo_ayudante_nombre', 'mudanzas_modo', 'campo_token', 'eq_srv', 'eq_pin_ok', 'eq_cache',
+    'campo_usuario', 'campo_rol', 'campo_dk', 'equipo_cantidades', 'darkMode', 'vj_geo_cache', 'campo_tarifas_extra', 'campo_acceso_pedido',
+    'vj_ultimo_veh', 'viajes_cfg_v1'];
+
+  window.prbIdPrefijo = function(id){ return activo ? 'PRUEBA-' + id : id; };
+
+  function salirLimpio(quedarse){
+    var borrar = [];
+    for(var i = 0; i < LS.length; i++){ var k = LS.key(i); if(k && k.indexOf(PFX) === 0) borrar.push(k); }
+    borrar.forEach(function(k){ oDel.call(LS, k); });
+    if(!quedarse) oDel.call(LS, FLAG);
+    var bases = ['PRB__mx_datos_img_v1', 'PRB__mudanzas_fotos_v1', 'PRB__srvfotos'];
+    var pend = bases.length;
+    function fin(){ if(--pend <= 0) location.reload(); }
+    var listo = false;
+    try {
+      if(indexedDB.databases) {
+        indexedDB.databases().then(function(l){
+          (l || []).forEach(function(x){ if(x.name && x.name.indexOf('PRB__') === 0 && bases.indexOf(x.name) < 0){ bases.push(x.name); pend++; } });
+          bases.forEach(function(n){ var r = window.__idbDel(n); r.onsuccess = r.onerror = r.onblocked = fin; });
+        }).catch(function(){ bases.forEach(function(n){ var r = window.__idbDel(n); r.onsuccess = r.onerror = r.onblocked = fin; }); });
+        listo = true;
+      }
+    } catch(e) {}
+    if(!listo) bases.forEach(function(n){ var r = window.__idbDel(n); r.onsuccess = r.onerror = r.onblocked = fin; });
+    setTimeout(function(){ location.reload(); }, 2500);
+  }
+  window.__idbDel = function(n){ try { return indexedDB.deleteDatabase(n); } catch(e) { return {}; } };
+  if(!activo) {
+    try {
+      var restos = []; for(var i = 0; i < LS.length; i++){ var k = LS.key(i); if(k && k.indexOf(PFX) === 0) restos.push(k); }
+      restos.forEach(function(k){ oDel.call(LS, k); });
+      if(restos.length && indexedDB.databases) indexedDB.databases().then(function(l){ (l || []).forEach(function(x){ if(x.name && x.name.indexOf('PRB__') === 0) window.__idbDel(x.name); }); }).catch(function(){});
+    } catch(e) {}
+  }
+  window.prbEntrar = function(){
+    if(activo) return;
+    if(!confirm('Entrar a MODO PRUEBA\n\nTodo lo que hagas (trabajos, incidencias, recibos) se guarda aparte y NO cuenta en tu registro real, ni en los totales, ni en los números COT/REC.\nNada se manda al servidor.\n\nAl salir, todo lo de prueba se borra.')) return;
+    oSet.call(LS, FLAG, '1'); location.reload();
+  };
+  window.prbSalir = function(){
+    if(!confirm('Salir del modo prueba.\n\nSe BORRA todo lo que creaste en modo prueba. Tu registro real queda igual.')) return;
+    salirLimpio(false);
+  };
+  window.prbBorrar = function(){
+    if(!confirm('Borrar todas las pruebas.\n\nSe elimina todo lo creado en modo prueba. Sigues en modo prueba.')) return;
+    salirLimpio(true);
+  };
+
+  if(activo){
+    // ---- localStorage separado ----
+    SP.getItem = function(k){
+      if(this !== LS || k === FLAG) return oGet.call(this, k);
+      var v = oGet.call(this, PFX + k);
+      if(v === BORRADO) return null;
+      if(v !== null) return v;
+      return LEER_REAL.indexOf(k) >= 0 ? oGet.call(this, k) : null;
+    };
+    SP.setItem = function(k, v){
+      if(this !== LS || k === FLAG) return oSet.call(this, k, v);
+      return oSet.call(this, PFX + k, String(v));
+    };
+    SP.removeItem = function(k){
+      if(this !== LS || k === FLAG) return oDel.call(this, k);
+      if(LEER_REAL.indexOf(k) >= 0) return oSet.call(this, PFX + k, BORRADO);
+      return oDel.call(this, PFX + k);
+    };
+    // ---- IndexedDB separado (fotos y firmas de prueba) ----
+    var oOpen = function(){ throw new Error('sin IndexedDB'); };
+    try {
+      var _idb = window.indexedDB, _oo = _idb.open.bind(_idb), _od = _idb.deleteDatabase.bind(_idb);
+      oOpen = _oo;
+      window.__idbDel = function(n){ try { return _od(n); } catch(e) { return {}; } };
+      _idb.open = function(n, v){
+        var req = v === undefined ? _oo('PRB__' + n) : _oo('PRB__' + n, v);
+        try { req.addEventListener('success', function(){ try { var db = req.result; db.onversionchange = function(){ db.close(); }; } catch(e) {} }); } catch(e) {}
+        return req;
+      };
+      _idb.deleteDatabase = function(n){ return window.__idbDel('PRB__' + n); };
+    } catch(e) {}
+
+    // ---- Servidor simulado: nada sale a Apps Script ni a Google Drive ----
+    var SRV = 'PRB::__servidor';
+    function srvLeer(){ try { return JSON.parse(oGet.call(LS, SRV)) || {}; } catch(e) { return {}; } }
+    function srvGuardar(s){ oSet.call(LS, SRV, JSON.stringify(s)); }
+    function fdb(){ return new Promise(function(res, rej){ var r = oOpen('PRB__srvfotos', 1); r.onupgradeneeded = function(){ r.result.createObjectStore('f'); }; r.onsuccess = function(){ var db = r.result; db.onversionchange = function(){ db.close(); }; res(db); }; r.onerror = function(){ rej(r.error); }; }); }
+    function fPut(k, v){ return fdb().then(function(db){ return new Promise(function(res){ var tx = db.transaction('f', 'readwrite'); tx.objectStore('f').put(v, k); tx.oncomplete = res; tx.onerror = res; }); }).catch(function(){}); }
+    function fGet(k){ return fdb().then(function(db){ return new Promise(function(res){ var q = db.transaction('f', 'readonly').objectStore('f').get(k); q.onsuccess = function(){ res(q.result || null); }; q.onerror = function(){ res(null); }; }); }).catch(function(){ return null; }); }
+    function resp(o){ return Promise.resolve(new Response(JSON.stringify(o), { status: 200, headers: { 'Content-Type': 'application/json' } })); }
+    // Solo lectura (no guardan datos del negocio): se dejan pasar para poder entrar al celular
+    var PASAN = ['campoEstado', 'estadoEquipo', 'campoLogin', 'verificarDueno', 'obtenerSolicitudesWeb'];
+    var oFetch = window.fetch.bind(window);
+    window.fetch = function(input, init){
+      var url = typeof input === 'string' ? input : (input && input.url) || '';
+      if(/googleapis\.com\/(drive|upload)/.test(url)) return Promise.reject(new Error('MODO PRUEBA: no se usa Google Drive'));
+      if(url.indexOf('script.google.com') < 0) return oFetch(input, init);
+      var body = {}, q = {};
+      try { q = Object.fromEntries(new URL(url).searchParams.entries()); } catch(e) {}
+      try { if(init && init.body) body = JSON.parse(init.body); } catch(e) {}
+      var accion = body.action || q.action || '';
+      if(PASAN.indexOf(accion) >= 0) return oFetch(input, init);
+      var s = srvLeer(); s.cola = s.cola || []; s.reg = s.reg || {}; s.term = s.term || {};
+      switch(accion){
+        case 'enviarTrabajoCampo': {
+          var t = Object.assign({}, body); delete t.action; t.enviado = t.enviado || new Date().toISOString();
+          s.cola = s.cola.filter(function(x){ return x.cotId !== t.cotId; }); s.cola.push(t); srvGuardar(s);
+          return resp({ ok: true, enCola: s.cola.length });
+        }
+        case 'obtenerTrabajoCampo': {
+          var c = s.cola.slice().sort(function(a, b){ var fa = (a.fecha || '9999') + ' ' + (a.hora || '99:99'), fb = (b.fecha || '9999') + ' ' + (b.hora || '99:99'); return fa < fb ? -1 : fa > fb ? 1 : 0; });
+          return resp({ ok: true, trabajo: c[0] || null, trabajos: c, pendientes: Math.max(0, c.length - 1) });
+        }
+        case 'quitarTrabajoCampo': {
+          var ids = body.cotIds || []; var antes = s.cola.length;
+          s.cola = s.cola.filter(function(x){ return ids.indexOf(x.cotId) < 0; }); srvGuardar(s);
+          return resp({ ok: true, quitados: antes - s.cola.length });
+        }
+        case 'terminarTrabajo': {
+          var d = Object.assign({}, body); delete d.action; d.fechaTerminado = d.fechaTerminado || new Date().toISOString();
+          s.term[d.cotId || Date.now()] = d; s.cola = s.cola.filter(function(x){ return x.cotId !== d.cotId; }); srvGuardar(s);
+          return resp({ ok: true });
+        }
+        case 'obtenerTerminado': return resp({ ok: true, terminado: s.term[q.cotId] || null });
+        case 'subirRegistro': {
+          var r = Object.assign({}, body); delete r.action; r._creado = new Date().toISOString();
+          s.reg[r.id] = r; srvGuardar(s); return resp({ ok: true, id: r.id });
+        }
+        case 'subirFoto': return fPut(body.nombre, body.base64).then(function(){ return resp({ ok: true }); }).then(function(x){ return x; });
+        case 'listarRegistros': {
+          var l = Object.keys(s.reg).map(function(id){ return { id: id, nombre: id + '_datos.json', fileId: 'prb', fecha: s.reg[id]._creado }; });
+          return resp({ ok: true, registros: l });
+        }
+        case 'descargarRegistro': {
+          var g = s.reg[q.id]; if(!g) return resp({ ok: false, error: 'No encontrado: ' + q.id });
+          var ft = [], fd = [], prom = [];
+          for(var i = 0; i < (g.totalFotosTrabajo || 0); i++) (function(i){ prom.push(fGet(q.id + '_trabajo_' + i + '.jpg').then(function(b){ if(b) ft[i] = b.indexOf('data:') === 0 ? b : 'data:image/jpeg;base64,' + b; })); })(i);
+          for(var j = 0; j < (g.totalFotosDanado || 0); j++) (function(j){ prom.push(fGet(q.id + '_DANADO_' + j + '.jpg').then(function(b){ if(b) fd[j] = b.indexOf('data:') === 0 ? b : 'data:image/jpeg;base64,' + b; })); })(j);
+          return Promise.all(prom).then(function(){ return resp({ ok: true, registro: Object.assign({}, g, { id: q.id, fotosTrabajo: ft.filter(Boolean), fotosDanado: fd.filter(Boolean) }) }); });
+        }
+        default: return resp({ ok: true, prueba: true });
+      }
+    };
+  }
+
+
+  if(activo){
+    var marcarPdf = function(){
+      try {
+        var J = window.jspdf && window.jspdf.jsPDF; if(!J || J.__prbHook) return;
+        var poner = function(doc){
+          if(doc.__prbMarca) return; doc.__prbMarca = 1;
+          try {
+            var n = doc.getNumberOfPages(); var cur = doc.getCurrentPageInfo ? doc.getCurrentPageInfo().pageNumber : n;
+            for(var i = 1; i <= n; i++){
+              doc.setPage(i);
+              var W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
+              var gs = false; try { if(doc.GState) { doc.saveGraphicsState(); doc.setGState(new doc.GState({ opacity: 0.16 })); gs = true; } } catch(e) {}
+              doc.setTextColor(200, 0, 0); doc.setFont('helvetica', 'bold'); doc.setFontSize(Math.round(W * 0.42));
+              doc.text('PRUEBA', W / 2 - W * 0.30, H / 2 + W * 0.22, { angle: 40 });
+              if(gs) doc.restoreGraphicsState();
+              doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(185, 28, 28);
+              doc.text('DOCUMENTO DE PRUEBA - NO VÁLIDO', W / 2, 8.5, { align: 'center' });
+            }
+            doc.setPage(cur);
+          } catch(e) {}
+        };
+        var Envuelto = function(){
+          var doc = new (Function.prototype.bind.apply(J, [null].concat(Array.prototype.slice.call(arguments))))();
+          var oSave = doc.save, oOut = doc.output;
+          doc.save = function(){ poner(doc); return oSave.apply(doc, arguments); };
+          doc.output = function(){ poner(doc); return oOut.apply(doc, arguments); };
+          return doc;
+        };
+        Object.keys(J).forEach(function(k){ try { Envuelto[k] = J[k]; } catch(e) {} });
+        Envuelto.API = J.API; Envuelto.__prbHook = 1;
+        window.jspdf.jsPDF = Envuelto;
+      } catch(e) {}
+    };
+    if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', marcarPdf); else marcarPdf();
+  }
+  // ---- Interruptor visible en toda la app + aviso ----
+  function pintar(){
+    if(document.getElementById('prb-ui')) return;
+    var st = document.createElement('style');
+    st.textContent = '#prb-banner{position:fixed;top:0;left:0;right:0;z-index:2147483000;background:repeating-linear-gradient(45deg,#b91c1c,#b91c1c 14px,#c2410c 14px,#c2410c 28px);color:#fff;font:700 13px/1.2 system-ui,Arial;padding:7px 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.35)}' +
+      '#prb-banner button{border:0;border-radius:6px;padding:5px 10px;font:700 12px system-ui,Arial;cursor:pointer}' +
+      'body.prb-on{padding-top:38px !important}' +
+      '#prb-toggle{position:fixed;left:8px;bottom:8px;z-index:2147483000;background:#fff;color:#7c2d12;border:1.5px solid #c2410c;border-radius:999px;padding:5px 11px;font:700 11px system-ui,Arial;cursor:pointer;opacity:.85;box-shadow:0 1px 4px rgba(0,0,0,.2)}' +
+      '@media print{#prb-banner,#prb-toggle{display:none}}';
+    document.head.appendChild(st);
+    var w = document.createElement('div'); w.id = 'prb-ui';
+    if(activo){
+      w.innerHTML = '<div id="prb-banner"><span>MODO PRUEBA - no se guarda</span>' +
+        '<button style="background:#fff;color:#b91c1c" onclick="prbBorrar()">Borrar pruebas</button>' +
+        '<button style="background:#111827;color:#fff" onclick="prbSalir()">Salir del modo prueba</button></div>';
+      document.body.classList.add('prb-on');
+    } else {
+      w.innerHTML = '<button id="prb-toggle" onclick="prbEntrar()" title="Probar la app sin guardar nada">Modo prueba</button>';
+    }
+    document.body.appendChild(w);
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pintar); else pintar();
+})();
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -203,7 +422,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
   <div class="logo">ME</div>
   <div>
     <div class="app-title">Mudanzas Express LA</div>
-    <div class="app-subtitle">Sistema de Gestión Profesional · v13.59</div>
+    <div class="app-subtitle">Sistema de Gestión Profesional · v13.61</div>
   </div>
   <div style="display:flex;align-items:center;gap:12px;margin-left:auto">
     <button onclick="toggleDarkMode()" id="btn-dark" title="Modo oscuro" style="background:none;border:none;font-size:20px;cursor:pointer;padding:4px">🌙</button>
@@ -222,6 +441,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
   <button class="nav-btn" data-tab="agenda" onclick="showTab('agenda')">📅 Agenda <span id="badge-ag" style="background:#2F74C0;color:#fff;border-radius:10px;padding:1px 6px;font-size:10px;margin-left:4px"></span></button>
   <button class="nav-btn" data-tab="trabajos" onclick="showTab('trabajos')">🚛 Trabajos <span id="badge-trab" style="background:#EF9F27;color:#fff;border-radius:10px;padding:1px 6px;font-size:10px;margin-left:4px"></span></button>
   <button class="nav-btn" data-tab="terminados" onclick="showTab('terminados')">✅ Terminados</button>
+  <button class="nav-btn" data-tab="incidencias" onclick="showTab('incidencias')">⚠️ Incidencias <span id="badge-inc" style="background:#EF9F27;color:#fff;border-radius:10px;padding:1px 6px;font-size:10px;margin-left:4px"></span></button>
   <button class="nav-btn" data-tab="cancelados" onclick="showTab('cancelados')">🗑️ Cancelados</button>
   <button class="nav-btn" data-tab="gastos" onclick="showTab('gastos')">💰 Gastos</button>
   <button class="nav-btn" data-tab="vehiculos" onclick="showTab('vehiculos')">🚛 Vehículos</button>
@@ -654,6 +874,41 @@ table.data-table tr:hover td{background:#1A2A42!important}
 </div>
 
 <!-- ======================== CANCELADOS ======================== -->
+<div id="tab-incidencias" class="tab-content">
+  <div class="card" style="border-left:4px solid #EF9F27">
+    <div class="card-title">⚠️ Incidencias</div>
+    <div style="font-size:12px;color:var(--ink-soft);line-height:1.6;margin-bottom:10px">Cada incidencia queda aparte de los trabajos, con su estado: <b>Abierta</b>, <b>En proceso</b> o <b>Resuelta</b>. El costo real se registra con la foto del recibo y se suma a Gastos generales como "Daños y reclamaciones a clientes". Si el cliente retuvo pago, aquí se cierra la garantía.</div>
+    <div id="danos-resumen"></div>
+    <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;color:var(--brand)">➕ Registrar una incidencia</summary>
+      <div class="form-row" style="margin-top:8px">
+        <div><label>Día del trabajo</label><input type="date" id="dnc-fecha" onchange="incPoblarTrabajos()"></div>
+        <div><label>Trabajo de ese día</label><select id="dnc-cot" onchange="incPoblarUbicaciones()"></select><label style="font-size:11px;font-weight:400;display:flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" id="dnc-todos" onchange="incPoblarTrabajos()"> ver todos los trabajos</label></div>
+      </div>
+      <div class="form-row">
+        <div><label>Fecha y hora exactas</label><input type="datetime-local" id="dnc-fh"></div>
+        <div><label>Ubicación (dirección del trabajo)</label><select id="dnc-ubi"></select><div style="font-size:11px;margin-top:4px"><button type="button" class="btn btn-sm" onclick="incGpsCompu()">📍 Agregar GPS</button> <span id="dnc-gps-txt"></span></div></div>
+      </div>
+      <div class="form-row">
+        <div><label>Tipo de daño</label><select id="dnc-tipo"></select></div>
+        <div><label>¿Qué se dañó? (detalle)</label><input id="dnc-art" placeholder="Ej: pared del pasillo"></div>
+      </div>
+      <label>Descripción</label><textarea id="dnc-desc" rows="2"></textarea>
+      <div class="form-row">
+        <div><label>Compromiso de la empresa</label><select id="dnc-sol"></select></div>
+        <div><label>Fecha límite</label><input type="date" id="dnc-lim"></div>
+      </div>
+      <div class="form-row">
+        <div><label>Costo estimado desde $</label><input type="number" id="dnc-min" step="0.01"></div>
+        <div><label>hasta $</label><input type="number" id="dnc-max" step="0.01"></div>
+        <div><label>Fotos (con fecha y hora)</label><input type="file" id="dnc-foto" accept="image/*" multiple></div>
+      </div>
+      <button class="btn btn-primary" onclick="danoGuardarCompu()">💾 Guardar incidencia</button>
+    </details>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;margin:4px 0 10px"><label style="margin:0">Mostrar</label><select id="inc-filtro" onchange="renderDanos()" style="max-width:220px"><option>Pendientes</option><option>Abierta</option><option>En proceso</option><option>Resuelta</option><option>Todas</option></select></div>
+  <div id="lista-danos"></div>
+</div>
+
 <div id="tab-cancelados" class="tab-content">
   <div class="section-header">
     <div class="section-title">🗑️ Cancelados</div>
@@ -687,34 +942,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
     <button class="tab-inner-btn" onclick="showGTab('sueldos',this)">Sueldos / Retiros</button>
     <button class="tab-inner-btn" onclick="showGTab('capital',this)">🏦 Capital aportado</button>
     <button class="tab-inner-btn" onclick="showGTab('tarjetas',this)">💳 Tarjetas personales</button>
-    <button class="tab-inner-btn" onclick="showGTab('danos',this)">⚠️ Daños</button>
     <button class="tab-inner-btn" onclick="showGTab('resumen',this)">📊 Resumen anual</button>
-  </div>
-
-  <div id="gt-danos" style="display:none">
-    <div class="card" style="border-left:4px solid #EF9F27">
-      <div class="card-title">⚠️ Daños y reclamaciones</div>
-      <div style="font-size:12px;color:var(--ink-soft);line-height:1.6;margin-bottom:10px">Cada daño queda aparte, con su <b>costo pendiente</b>. Cuando sepas cuánto costó, regístralo con la foto del recibo: en ese momento <b>se suma a Gastos generales</b> como "Daños y reclamaciones a clientes". Al entregar, el cliente firma y se genera la constancia de resolución.</div>
-      <div id="danos-resumen"></div>
-      <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;color:var(--brand)">➕ Registrar un daño desde la computadora</summary>
-        <div class="form-row" style="margin-top:8px">
-          <div><label>Trabajo</label><select id="dnc-cot"></select></div>
-          <div><label>Fecha</label><input type="date" id="dnc-fecha"></div>
-        </div>
-        <div class="form-row">
-          <div><label>Artículo dañado</label><input id="dnc-art" placeholder="Ej: Estufa (vidrio del horno)"></div>
-          <div><label>Solución</label><select id="dnc-sol"></select></div>
-        </div>
-        <label>¿Qué pasó?</label><textarea id="dnc-desc" rows="2"></textarea>
-        <div class="form-row">
-          <div><label>Costo estimado desde $</label><input type="number" id="dnc-min" step="0.01"></div>
-          <div><label>hasta $</label><input type="number" id="dnc-max" step="0.01"></div>
-          <div><label>Fotos del daño</label><input type="file" id="dnc-foto" accept="image/*" multiple></div>
-        </div>
-        <button class="btn btn-primary" onclick="danoGuardarCompu()">💾 Guardar daño</button>
-      </details>
-    </div>
-    <div id="lista-danos"></div>
   </div>
 
   <div id="gt-tarjetas" style="display:none">
@@ -1322,6 +1550,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
       <div><label>Forma de pago</label><select id="tm-pago"><option>Efectivo</option><option>Zelle</option><option>Tarjeta</option><option>Cheque</option></select></div>
       <div><label>🔖 Referencia Zelle / cheque</label><input type="text" id="tm-ref" placeholder="Ej: ZL2024-789456"></div>
     </div>
+    <div id="tm-pe-slot"></div>
 
     <hr class="divider">
 
@@ -1536,7 +1765,7 @@ function asignarFolioTerminado(d, cot) {
   if(!cot) return '';
   if(cot.folioTerminado) return cot.folioTerminado;
   if(!d.counterTerminado) d.counterTerminado = 1;
-  cot.folioTerminado = 'REC-' + String(d.counterTerminado).padStart(3, '0');
+  cot.folioTerminado = prbIdPrefijo('REC-' + String(d.counterTerminado).padStart(3, '0'));
   d.counterTerminado++;
   return cot.folioTerminado;
 }
@@ -1621,6 +1850,7 @@ function showTab(t) {
   if(t==='trabajos') { renderTrabajos(); verificarTerminadosCampo(); }
   if(t==='terminados') renderTerminados();
   if(t==='cancelados') renderCancelados();
+  if(t==='incidencias') { try { renderDanos(); } catch(e) { console.error(e); } }
   if(t==='gastos') renderGastos();
   if(t==='dashboard') renderDash();
   if(t==='config') { try { const _tl=document.getElementById('cfg-tarifa-labor'); if(_tl) _tl.value = getCfg().tarifaLaborHr || 90; const _lm=document.getElementById('cfg-labor-min'); if(_lm) _lm.value = getCfg().laborPrecioMin || 190; const _lh=document.getElementById('cfg-labor-horas'); if(_lh) _lh.value = getCfg().laborHorasIncl || 2; } catch(e) {} }
@@ -1634,6 +1864,7 @@ function showTab(t) {
 }
 
 function updateBadges() {
+  try { const _bi = document.getElementById('badge-inc'); if(_bi) _bi.textContent = (typeof danosPendientesN === 'function' && danosPendientesN()) || ''; } catch(e) {}
   const d = getData();
   const nc = d.cots.filter(c=>c.estatus==='cotizacion').length;
   const na = d.cots.filter(c=>c.estatus==='agendado').length;
@@ -1872,7 +2103,7 @@ function calcTotal() {
     `📍 Recorrido cliente: <strong>${millas.toFixed(1)} mi</strong> — Costo viaje: <strong>$${costoViaje.toFixed(2)}</strong>` +
     (millasX > 0 ? ` <span style="color:#b0c4d8;font-size:11px">(+ ${millasX.toFixed(1)} mi traslado interno · tarifa ajustada a $${tarMilla}/mi)</span>` : '');
   const d = getData();
-  const nextId = 'COT-' + String(d.counter).padStart(3,'0');
+  const nextId = prbIdPrefijo('COT-' + String(d.counter).padStart(3,'0'));
   document.getElementById('cot-id-preview').textContent = 'N° ' + nextId;
 }
 
@@ -2080,7 +2311,7 @@ function guardarCotizacion() {
     else showTab('cotizaciones');
   } else {
     // Modo creación: nueva cotización con ID nuevo
-    const id = 'COT-' + String(d.counter).padStart(3,'0');
+    const id = prbIdPrefijo('COT-' + String(d.counter).padStart(3,'0'));
     d.counter++;
     const cot = Object.assign({
       id, fecha: new Date().toISOString(),
@@ -2650,13 +2881,36 @@ async function importarRegistroEspecial(reg, id) {
     let dn = d.danos.find(x => x.id === id);
     if(!dn) {
       dn = { id, regId: id, cotId: meta.cotId || reg.cotId || '', cliente: meta.cliente || '', tel: meta.tel || '', fecha: meta.fecha || fechaLocal(new Date(reg.fecha || Date.now())), articulo: meta.articulo || '', descripcion: meta.descripcion || '', solucion: meta.solucion || 'Por definir', costoMin: +meta.costoMin || 0, costoMax: +meta.costoMax || 0, informado: !!meta.informado, reportadoPor: meta.reportadoPor || '', fotosDano: fotoIds, fotosDanoUrls: fotoUrls, estado: 'pendiente', origen: 'celular', costos: [] };
+      // v13.61: datos nuevos de la incidencia
+      ['tipo', 'fechaHora', 'ubicacion', 'gps', 'fechaLimite', 'fotosTs', 'firmaReconoce', 'estadoInc', 'compromiso'].forEach(k => { if(meta[k] != null && meta[k] !== '') dn[k] = meta[k]; });
       const c = (d.cots || []).find(x => x.id === dn.cotId); if(c && !dn.cliente) dn.cliente = (c.cliente && c.cliente.nombre) || '';
       d.danos.push(dn);
     } else if(!(dn.fotosDano || []).length && !(dn.fotosDanoUrls || []).length) { dn.fotosDano = fotoIds; dn.fotosDanoUrls = fotoUrls; }
     if(!d.campoImportados.includes(id)) d.campoImportados.push(id);
     saveData(d);
     try { renderDanos(); } catch(e) {}
-    try { toastV('⚠️ Daño reportado desde el celular: ' + dn.articulo + ' (' + dn.cotId + ') — revisa Gastos → Daños', '#EF9F27'); } catch(e) {}
+    try { toastV('⚠️ Daño reportado desde el celular: ' + dn.articulo + ' (' + dn.cotId + ') — revisa Incidencias', '#EF9F27'); } catch(e) {}
+    return;
+  }
+  if(id.indexOf('DANOCOSTO-') === 0) {
+    const d0 = getData(); const dn0 = (d0.danos || []).find(x => x.id === meta.danoId);
+    if(!dn0) return; // todavía no llega el reporte del daño: se reintenta
+    if((dn0.costos || []).some(k => k.id === meta.costoId)) { if(!d0.campoImportados.includes(id)) { d0.campoImportados.push(id); saveData(d0); } return; }
+    const fotoIds = [], fotoUrls = [];
+    for(const f of (reg.fotosTrabajo || [])) { if(String(f).indexOf('data:') === 0) { const fid = 'FOTO-' + id + '-0'; try { await fotoPut(fid, f); fotoIds.push(fid); } catch(e) { fotoUrls.push(f); } } }
+    const d = getData(); const dn = (d.danos || []).find(x => x.id === meta.danoId); if(!dn) return;
+    const monto = Math.round((+meta.monto || 0) * 100) / 100;
+    if(!d.gg) d.gg = [];
+    d.gg.push({ fecha: meta.fecha || hoyLocal(), hora: horaLocal(reg.fecha || new Date().toISOString()), cat: DANO_CAT, desc: 'Daño en servicio ' + dn.cotId + ': ' + dn.articulo + ' — ' + (meta.concepto || ''), monto, recibo: '', tarjeta: '', fotoIds, fotoUrls, danoId: dn.id, danoCostoId: meta.costoId, desdeCampo: true });
+    dn.costos = (dn.costos || []).concat([{ id: meta.costoId, fecha: meta.fecha, monto, concepto: meta.concepto || '', tarjeta: '', recibo: '', origen: 'celular' }]);
+    dn.fotosRecibo = (dn.fotosRecibo || []).concat(fotoIds);
+    if(fotoUrls.length) dn.fotosDanoUrls = (dn.fotosDanoUrls || []).concat(fotoUrls);
+    dn.costoReal = +dn.costos.reduce((s, k) => s + (+k.monto || 0), 0).toFixed(2);
+    dn.fechaCosto = meta.fecha; dn.estado = dn.entrega ? 'cerrado' : 'costo';
+    if(!d.campoImportados.includes(id)) d.campoImportados.push(id);
+    saveData(d);
+    try { renderDanos(); renderGastos(); } catch(e) {}
+    try { toastV('💲 Costo de daño desde el celular: ' + danoMoneda(monto) + ' (' + dn.articulo + ') — sumado a Gastos generales. Revisa con qué se pagó.', '#EF9F27'); } catch(e) {}
     return;
   }
   if(id.indexOf('DANOCIERRE-') === 0) {
@@ -2669,6 +2923,15 @@ async function importarRegistroEspecial(reg, id) {
     saveData(d);
     try { renderDanos(); } catch(e) {}
     try { toastV('✓ Incidencia cerrada desde el celular: ' + (dn.articulo || ''), '#1D9E75'); } catch(e) {}
+    return;
+  }
+  if(id.indexOf('DANOFIRMA-') === 0) {
+    const d = getData(); const dn = (d.danos || []).find(x => x.id === meta.danoId);
+    if(!dn) return; // todavía no llega la incidencia: se reintenta
+    if(!dn.firmaReconoce) dn.firmaReconoce = meta.firmaReconoce;
+    if(!d.campoImportados.includes(id)) d.campoImportados.push(id);
+    saveData(d);
+    try { renderDanos(); } catch(e) {}
     return;
   }
   if(id.indexOf('DANOENT-') === 0) {
@@ -2721,7 +2984,7 @@ function htmlViajesEscritorio() {
   // trabajos terminados por vehículo (todos y este mes)
   const term = (d.cots || []).filter(c => c.estatus === 'terminado');
   const trabVeh = {};
-  term.forEach(c => { const k = vehClavePorId(c.vehiculoId) || 'sin'; const f = fechaLocal(c.fechaTerminadoISO || ayParseFecha(c.fechaTerminado) || c.fecha); if(!trabVeh[k]) trabVeh[k] = { total: 0, mes: 0, cobrado: 0 }; trabVeh[k].total++; if(f.slice(0, 7) === mes) { trabVeh[k].mes++; trabVeh[k].cobrado += (c.montoFinal || c.total || 0) + (c.propina || 0); } });
+  term.forEach(c => { const k = vehClavePorId(c.vehiculoId) || 'sin'; const f = fechaLocal(c.fechaTerminadoISO || ayParseFecha(c.fechaTerminado) || c.fecha); if(!trabVeh[k]) trabVeh[k] = { total: 0, mes: 0, cobrado: 0 }; trabVeh[k].total++; if(f.slice(0, 7) === mes) { trabVeh[k].mes++; trabVeh[k].cobrado += (c.montoFinal || c.total || 0) - noCobrado(c) + (c.propina || 0); } });
   let h = '<div class="card" style="border-left:4px solid #1D9E75"><div class="card-title">🚗 Millas y trabajos por vehículo (este mes)</div>'
     + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">'
     + ['tacoma', 'ford'].map(k => '<div class="stat-card"><div style="font-weight:800;margin-bottom:4px">' + GAS_VEH[k] + '</div>'
@@ -4035,7 +4298,7 @@ function guardarAgendaRapida() {
   const nombre = document.getElementById('ar-nombre').value.trim();
   if (!fecha || !nombre) { alert('⚠️ Falta la fecha o el nombre del cliente.'); return; }
   const d = getData();
-  const id = 'COT-' + String(d.counter).padStart(3,'0');
+  const id = prbIdPrefijo('COT-' + String(d.counter).padStart(3,'0'));
   d.counter++;
   const cot = {
     id, fecha: new Date().toISOString(), estatus: 'agendado',
@@ -4209,7 +4472,7 @@ function renderTerminados() {
   const listaCompleta = d.cots.filter(c => c.estatus === 'terminado').sort((a,b) => { const x = _kT(a), y = _kT(b); return x < y ? 1 : x > y ? -1 : numId(b.id) - numId(a.id); });
   const lista = filtrarPorBusqueda(listaCompleta, 'buscar-terminados');
   const el = document.getElementById('lista-terminados');
-  const totalIngresos = listaCompleta.reduce((a,c) => a + (c.montoFinal||c.total||0) + (c.propina||0), 0);
+  const totalIngresos = listaCompleta.reduce((a,c) => a + (c.montoFinal||c.total||0) - noCobrado(c) + (c.propina||0), 0);
   document.getElementById('term-total').textContent = listaCompleta.length + ' trabajos · Total: $' + totalIngresos.toFixed(2);
 
   // ── Resumen por canal (arriba de la lista) ──
@@ -4218,7 +4481,7 @@ function renderTerminados() {
     const k = c.canal ? (canalLabel(c.canal) + (c.canalNombre && c.canal !== 'referido' ? ' · ' + c.canalNombre : '')) : 'Sin canal';
     if(!resumenCanal[k]) resumenCanal[k] = { count:0, total:0, label: k };
     resumenCanal[k].count++;
-    resumenCanal[k].total += (c.montoFinal||c.total||0) + (c.propina||0);
+    resumenCanal[k].total += (c.montoFinal||c.total||0) - noCobrado(c) + (c.propina||0);
   });
   const canales = Object.values(resumenCanal).sort((a,b) => b.total - a.total);
   const resumenHTML = canales.length > 1 ? `
@@ -4242,7 +4505,7 @@ function renderTerminados() {
     const propina = c.propina||0;
     const pagoAy = c.pagoAyudante||0;
     const rentaCosto = c.rentaCosto||0;
-    const totalCobrado = (c.montoFinal||c.total||0) + propina;
+    const totalCobrado = (c.montoFinal||c.total||0) - noCobrado(c) + propina;
     const ganancia = totalCobrado - pagoAy - rentaCosto;
     const tieneDescuentos = pagoAy > 0 || rentaCosto > 0;
     const canalBadge = c.canal ? `<span style="background:#0d1e2d;color:#7ab8d8;border-radius:12px;padding:2px 10px;font-size:11px;font-weight:700;margin-left:6px">${canalLabel(c.canal)}${c.canalNombre?' · '+c.canalNombre:''}</span>` : '';
@@ -4264,6 +4527,7 @@ function renderTerminados() {
           <span class="badge badge-green">✅ Terminado</span>
           <div style="font-size:20px;font-weight:700;color:#1D9E75;margin-top:6px">$${totalCobrado.toFixed(2)}</div>
           ${tieneDescuentos?'<div style="font-size:12px;color:#1D9E75;font-weight:700">Neto: $'+ganancia.toFixed(2)+'</div>':''}
+          ${pagoEstadoBadge(c)}
         </div>
       </div>
       <div class="btn-row">
@@ -5190,7 +5454,7 @@ function estadoMetaMes(d) {
 
   const trabajos = (d.cots||[]).filter(c => c.estatus === 'terminado' && claveMes(c.fechaTerminadoISO || parseFechaTerminadoOrdenable(c)) === mesKey);
   const idsMes = new Set(trabajos.map(c => c.id));
-  const ingresos = trabajos.reduce((a,c) => a + (c.montoFinal||c.total||0) + (c.propina||0), 0)
+  const ingresos = trabajos.reduce((a,c) => a + (c.montoFinal||c.total||0) - noCobrado(c) + (c.propina||0), 0)
                  + (d.gigs||[]).filter(g => claveMes(g.fecha) === mesKey).reduce((a,g) => a + (g.total||0), 0);
   const ayudantes = trabajos.reduce((a,c) => a + costoAyudanteTrabajo(c, tarifa), 0)
                   + (d.ay||[]).filter(a => !a.esAutoComprobante && claveMes(a.fecha) === mesKey && (a.adicional || !(a.trabajo && idsMes.has((a.trabajo||'').trim()))))
@@ -5215,7 +5479,7 @@ function estadoMetaMes(d) {
   let promedio = trabajos.length ? ganancia / trabajos.length : 0;
   if(!(promedio > 0)) {
     const todos = (d.cots||[]).filter(c => c.estatus === 'terminado');
-    const sum = todos.reduce((a,c) => a + (c.montoFinal||c.total||0) + (c.propina||0) - (c.pagoAyudante||0) - (c.rentaCosto||0), 0);
+    const sum = todos.reduce((a,c) => a + (c.montoFinal||c.total||0) - noCobrado(c) + (c.propina||0) - (c.pagoAyudante||0) - (c.rentaCosto||0), 0);
     promedio = todos.length ? sum / todos.length : 0;
   }
   const falta = Math.max(0, totalFijos - ganancia);
@@ -5394,7 +5658,7 @@ function ayLigarPagoExistente(cotId) {
   c.formaPagoAyudante = elegido.formaPago || '';
   c.fechaPagoAyudante = elegido.fecha || '';
   if(!(c.horasTrabajadas > 0) && elegido.horas > 0) c.horasTrabajadas = elegido.horas;
-  c.gananciaReal = (c.montoFinal||0) + (c.propina||0) - monto - (c.rentaCosto||0);
+  c.gananciaReal = (c.montoFinal||0) - noCobrado(c) + (c.propina||0) - monto - (c.rentaCosto||0);
   d.ay = (d.ay||[]).filter(a => a !== elegido); // el pago ahora vive en el trabajo (una sola vez)
   saveData(d);
   renderGastos(); renderAyHistorial(); renderAyPendientes();
@@ -5472,7 +5736,7 @@ function limpiarRentasDuplicadas() {
 function renderResumen() {
   const d = getData();
   const terminados = d.cots.filter(c=>c.estatus==='terminado');
-  const ingresos = terminados.reduce((a,c)=>a+(c.montoFinal||0)+(c.propina||0),0);
+  const ingresos = terminados.reduce((a,c)=>a+(c.montoFinal||0)-noCobrado(c)+(c.propina||0),0);
   const gasGas = (d.gas||[]).reduce((a,g)=>a+(g.monto||0),0);
   const gasGen = (d.gg||[]).reduce((a,g)=>a+(g.monto||0),0);
   const gasAy = ayGastoTotal(d);
@@ -5533,7 +5797,7 @@ function renderDash() {
   const agendados = d.cots.filter(c=>c.estatus==='agendado');
   const enProceso = d.cots.filter(c=>c.estatus==='en_trabajo');
   const cotPend = d.cots.filter(c=>c.estatus==='cotizacion');
-  const ingresos = terminados.reduce((a,c)=>a+(c.montoFinal||0),0);
+  const ingresos = terminados.reduce((a,c)=>a+(c.montoFinal||0)-noCobrado(c),0);
   const propinas = terminados.reduce((a,c)=>a+(c.propina||0),0);
   const ingresosGigs = (d.gigs||[]).reduce((a,g)=>a+(g.total||0),0);
   const ingresosTotal = ingresos + propinas + ingresosGigs;
@@ -5734,6 +5998,7 @@ function abrirTerminar(id) {
       datosBanner.innerHTML = '✅ <strong>Fase 1 recibida desde la app de campo.</strong><br>'
         + '💵 Cobrado: <strong>$'+dc.montoFinal.toFixed(2)+'</strong>'
         + (dc.propina > 0 ? ' + Propina $'+dc.propina.toFixed(2) : '')
+        + (dc.pagoEstado && dc.pagoEstado !== 'Pagado' ? ' · <strong style="color:#B06810">' + escH(dc.pagoEstado) + (dc.retencion ? ' $' + (+dc.retencion.monto).toFixed(2) : '') + '</strong>' : '')
         + ' · Pago: <strong>'+(dc.formaPago1||dc.formaPago)+'</strong>'+pago2txt+refTxt+'<br>'
         + (dc.horasTrabajadas > 0 ? '⏱️ Horas del cronómetro: <strong>'+dc.horasTrabajadas.toFixed(2)+' hrs</strong><br>' : '⚠️ Sin horas de cronómetro — ajusta abajo si trabajó con ayudante.<br>')
         + '<button type="button" class="btn btn-sm" style="margin:6px 0" onclick="corregirPagoFase1()">💳 Corregir forma de pago</button><br>'
@@ -5765,6 +6030,7 @@ function abrirTerminar(id) {
   cronoReset();
   if(horasEl) horasEl.value = _hrsGuardadas;
   if(dificilEl) dificilEl.checked = _dificilGuardado;
+  try { pagoEstadoPoner('tm', dc && dc.pagoEstado ? dc : null); } catch(e) {}
   abrir('m-terminar');
   // Auto-calcular pago al abrir el modal
   setTimeout(calcResumenTerminar, 100);
@@ -6014,6 +6280,15 @@ function confirmarTerminar() {
   const ref     = (document.getElementById('tm-ref').value||'').trim() || (dc ? (dc.refPago||'') : '');
 
   if(!monto) { alert('Ingresa el monto cobrado'); return; }
+  // v13.61: estado de pago (Pagado / Pendiente / Parcial / Retenido en garantía)
+  const _pe = leerPagoEstado('tm', monto);
+  if(!_pe.ok) { alert('⚠️ ' + _pe.error); return; }
+  if(_pe.datos && _pe.datos.retencion) {
+    const _incsJob = (d.danos || []).filter(x => x.cotId === cot.id && incAbierta(x));
+    if(!_incsJob.length && !confirm('Este trabajo no tiene ninguna incidencia registrada.\n\nEl recibo con pago retenido debe llevar la incidencia (tipo de daño, fotos, fecha y hora). Regístrala en "Incidencias".\n\n¿Terminar de todos modos?')) return;
+    _pe.datos.retencion.danoIds = _incsJob.map(x => x.id);
+    if(dc && dc.retencion && dc.retencion.creada) _pe.datos.retencion.creada = dc.retencion.creada;
+  }
   if(!dc && pago === 'Zelle' && !ref.trim()) {
     if(!confirm('⚠️ No ingresaste la referencia de Zelle. ¿Continuar sin referencia?')) return;
   }
@@ -6059,7 +6334,9 @@ function confirmarTerminar() {
   if(dc && dc.horaInicio && !cot.horaInicio) { cot.horaInicio = dc.horaInicio; cot.horaFin = dc.horaFin || ''; }
   cot.horasExtra       = horasExtra;
   cot.cargoExtraHoras  = cargoExtraHoras;
-  cot.gananciaReal=monto+propina-pagoAyudante-rentaCosto;
+  if(_pe.datos) { cot.pagoEstado = _pe.datos.pagoEstado; cot.montoRecibido = _pe.datos.montoRecibido; if(_pe.datos.retencion) cot.retencion = _pe.datos.retencion; else delete cot.retencion; }
+  else { delete cot.pagoEstado; delete cot.montoRecibido; delete cot.retencion; }
+  cot.gananciaReal=monto-noCobrado(cot)+propina-pagoAyudante-rentaCosto;
   if(horasTrabajadas>0&&nombreAyudante&&nombreAyudante.trim()){var tAr=getCfg().tarifaAyudanteHr||23;var bAr=huboDificultad?15:0;if(!d.ay)d.ay=[];if(!d.ay.some(function(a){return a.trabajo===cot.id&&a.esAutoComprobante;})){d.ay.push({id:"AY-AUTO-"+Date.now(),nombre:nombreAyudante,trabajo:cot.id,cliente:cot.cliente?(cot.cliente.nombre||cot.cliente):"",fecha:hoyLocal(),horas:horasTrabajadas,tarifaHr:tAr,bono:bAr,monto:Math.round(horasTrabajadas*tAr)+bAr,pagoReal:pagoAyudante,tipo:"Por trabajo terminado",esAutoComprobante:true,pagadoEnSemana:false});}}
   // Guardar también pago doble si vino de campo
   if(dc && dc.formaPago2) { cot.formaPago1=dc.formaPago1||''; cot.formaPago2=dc.formaPago2; cot.montoPago1=dc.montoPago1; cot.montoPago2=dc.montoPago2; cot.refPago2=dc.refPago2||''; }
@@ -6323,7 +6600,7 @@ function guardarAy() {
       cotLig.formaPagoAyudante = formaPagoAy;
       cotLig.fechaPagoAyudante = fecha;
       if(horas > 0 && !(cotLig.horasTrabajadas > 0)) cotLig.horasTrabajadas = horas;
-      cotLig.gananciaReal = (cotLig.montoFinal||0) + (cotLig.propina||0) - monto - (cotLig.rentaCosto||0);
+      cotLig.gananciaReal = (cotLig.montoFinal||0) - noCobrado(cotLig) + (cotLig.propina||0) - monto - (cotLig.rentaCosto||0);
       saveData(d);
       alert('✅ Pago de $' + monto.toFixed(2) + ' a ' + nombre + ' guardado en el trabajo ' + (cotLig.folioTerminado || cotLig.id) + '.');
       ['ay-horas','ay-bono','ay-propina','ay-bono-nota','ay-monto','ay-notas','ay-trabajo'].forEach(k => { const e = document.getElementById(k); if(e) e.value = ''; });
@@ -7120,7 +7397,7 @@ function generarRecibo(id, idioma, _horarioListo) {
   const d = getData();
   let c = d.cots.find(x=>x.id===id);
   if(!c) return;
-  c = Object.assign({}, c, { danos: (d.danos || []).filter(x => x.cotId === c.id && !x.cerrado) });
+  c = Object.assign({}, c, { danos: (d.danos || []).filter(x => x.cotId === c.id && (!x.cerrado || (c.retencion && (c.retencion.danoIds || []).indexOf(x.id) >= 0))).map(x => Object.assign({}, x)) });
   // v13.26: primero revisar hora de inicio y fin (solo una vez, en español)
   if(idioma === 'es' && !_horarioListo) { pedirHorarioRecibo(id, () => generarRecibo(id, 'es', true)); return; }
   // v11: en inglés, traducir primero artículos, notas y observaciones
@@ -7129,8 +7406,10 @@ function generarRecibo(id, idioma, _horarioListo) {
     window._enListo = null;
     c = versionIngles(c);
   }
+  incCargarFotosRecibo(c).catch(() => {}).then(() => {
   const doc = construirReciboPDF(c, idioma);
   doc.save((idioma==='en'?'Receipt_':'Recibo_') + (c.folioTerminado||c.id) + '_' + c.cliente.nombre.replace(/\s+/g,'_') + '.pdf');
+  });
   setTimeout(() => {
     if(confirm(idioma==='es' ? '¿Deseas también generar el recibo en inglés?' : 'Would you also like to generate the receipt in Spanish?')) {
       generarRecibo(id, idioma === 'es' ? 'en' : 'es', true);
@@ -7257,74 +7536,136 @@ function danoGuardarCola(q) {
 }
 function danosDeTrabajo(cotId, incluirCerrados) { return cotId ? danoCola().filter(x => x.cotId === cotId && (incluirCerrados || !x.cerrado)) : []; }
 let danoFotosTmp = [];
-function danoAbrirForm() {
-  const t = trabajoActivo || {};
-  if(!t.cotId) { alert('Abre primero el trabajo.'); return; }
-  danoFotosTmp = [];
-  const arts = (typeof campoArticulos === 'function' ? campoArticulos(t) : []).map(a => a.articulo);
+function danoAbrirForm(cotIdPre) {
+  const act = trabajoActivo || {};
+  // v13.61: trabajos de ese día, para escoger a cuál pertenece la incidencia
+  const hoy = hoyLocal();
+  let dia = (typeof trabajosCola !== 'undefined' ? trabajosCola : []).filter(x => x && x.cotId && String(x.fecha || '').slice(0, 10) === hoy);
+  if(act.cotId && !dia.some(x => x.cotId === act.cotId)) dia.unshift(act);
+  if(!dia.length) { alert('No hay trabajos de hoy en el celular. Abre primero el trabajo.'); return; }
+  const sel = cotIdPre || act.cotId || dia[0].cotId;
+  danoFotosTmp = []; window._dnFotosTs = []; window._dnGps = null; window._dnFirma = null;
   const prev = document.getElementById('dano-ov'); if(prev) prev.remove();
   const ov = document.createElement('div'); ov.id = 'dano-ov';
   ov.style.cssText = 'position:fixed;inset:0;background:#000c;z-index:100005;overflow:auto;padding:12px';
   ov.innerHTML = '<div class="card" style="max-width:520px;margin:10px auto">'
-    + '<div class="card-title">⚠️ Reportar daño — ' + escH(t.cotId) + '</div>'
-    + '<div style="font-size:12px;color:#b0c4d8;margin-bottom:10px">Toma la foto <b>ahora</b>, antes de mover más cosas. Es tu respaldo y del cliente.</div>'
-    + '<label>Artículo dañado</label><input id="dn-art" list="dn-arts" placeholder="Ej: Estufa (vidrio del horno)" style="margin-bottom:8px">'
-    + '<datalist id="dn-arts">' + arts.map(a => '<option value="' + escH(a) + '">').join('') + '</datalist>'
-    + '<label>¿Qué pasó?</label><textarea id="dn-desc" rows="3" placeholder="Ej: Al bajar la estufa por la escalera se golpeó la puerta y se quebró el vidrio del horno." style="margin-bottom:8px"></textarea>'
-    + '<label>¿Cómo se va a resolver?</label><select id="dn-sol" style="margin-bottom:8px">' + DANO_SOLUCIONES.map(s => '<option>' + s + '</option>').join('') + '</select>'
-    + '<label>Costo estimado (opcional)</label><div style="display:flex;gap:8px;margin-bottom:8px"><input id="dn-min" type="number" inputmode="decimal" placeholder="Desde $"><input id="dn-max" type="number" inputmode="decimal" placeholder="Hasta $"></div>'
+    + '<div class="card-title">⚠️ Registrar incidencia</div>'
+    + '<div style="font-size:12px;color:#b0c4d8;margin-bottom:10px">Toma las fotos <b>ahora</b>, antes de mover más cosas. Quedan con fecha y hora.</div>'
+    + '<label>Trabajo de hoy al que pertenece</label><select id="dn-cot" style="margin-bottom:8px" onchange="danoFormDirecciones()">' + dia.map(x => '<option value="' + escH(x.cotId) + '"' + (x.cotId === sel ? ' selected' : '') + '>' + escH(x.cotId) + ' — ' + escH(x.nombre || '') + (x.hora ? ' · ' + escH(x.hora) : '') + '</option>').join('') + '</select>'
+    + '<label>Fecha y hora exactas</label><input id="dn-fh" type="datetime-local" value="' + incLocalInput() + '" style="margin-bottom:8px">'
+    + '<label>Ubicación (dirección del trabajo)</label><select id="dn-ubi" style="margin-bottom:4px"></select>'
+    + '<div id="dn-gps" style="font-size:12px;color:#b0c4d8;margin-bottom:8px">📍 Buscando GPS…</div>'
+    + '<label>Tipo de daño</label><select id="dn-tipo" style="margin-bottom:8px">' + INC_TIPOS.map(s => '<option>' + s + '</option>').join('') + '</select>'
+    + '<label>¿Qué se dañó? (detalle)</label><input id="dn-art" list="dn-arts" placeholder="Ej: pared del pasillo, vidrio del horno" style="margin-bottom:8px"><datalist id="dn-arts"></datalist>'
+    + '<label>Descripción: ¿qué pasó?</label><textarea id="dn-desc" rows="3" placeholder="Ej: Al bajar la cama por el pasillo se raspó la pared, raspón de 30 cm." style="margin-bottom:8px"></textarea>'
+    + '<label>Compromiso de la empresa</label><select id="dn-sol" style="margin-bottom:8px">' + DANO_SOLUCIONES.map(s => '<option>' + s + '</option>').join('') + '</select>'
+    + '<label>Fecha límite para resolver</label><input id="dn-lim" type="date" value="' + incSumarDias(14) + '" style="margin-bottom:8px">'
+    + '<label>Costo estimado de la reparación (opcional)</label><div style="display:flex;gap:8px;margin-bottom:8px"><input id="dn-min" type="number" inputmode="decimal" placeholder="Desde $"><input id="dn-max" type="number" inputmode="decimal" placeholder="Hasta $"></div>'
     + '<input type="file" id="dn-foto" accept="image/*" capture="environment" style="display:none" onchange="danoFotoElegida(this)">'
     + '<button class="btn btn-primary" style="width:100%;margin-bottom:8px" onclick="document.getElementById(\'dn-foto\').click()">📷 Foto del daño</button>'
     + '<div id="dn-fotos" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"></div>'
-    + '<label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:6px 0 12px"><input type="checkbox" id="dn-inf" style="width:20px;height:20px"> Ya se le informó al cliente</label>'
+    + '<button class="btn" style="width:100%;margin-bottom:4px" onclick="danoFirmaReconoceTmp()">✍️ Firma del cliente reconociendo el daño</button>'
+    + '<div id="dn-firma-ok" style="font-size:12px;color:#b0c4d8;margin-bottom:10px">Sin firma todavía (se puede firmar después).</div>'
+    + '<label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:6px 0 12px"><input type="checkbox" id="dn-inf" checked style="width:20px;height:20px"> Ya se le informó al cliente</label>'
     + '<div class="btn-row"><button class="btn btn-primary" style="background:#1D9E75;border-color:#1D9E75" onclick="danoGuardar()">💾 Guardar y enviar</button>'
     + '<button class="btn" onclick="document.getElementById(\'dano-ov\').remove()">Cancelar</button></div></div>';
   document.body.appendChild(ov);
+  window._dnDia = dia;
+  danoFormDirecciones();
+  try {
+    navigator.geolocation.getCurrentPosition(p => {
+      window._dnGps = { lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6), acc: Math.round(p.coords.accuracy || 0) };
+      const g = document.getElementById('dn-gps'); if(g) g.textContent = '📍 GPS: ' + window._dnGps.lat + ', ' + window._dnGps.lng + ' (±' + window._dnGps.acc + ' m)';
+    }, () => { const g = document.getElementById('dn-gps'); if(g) g.textContent = '📍 Sin GPS (no hay permiso o señal). Se usa la dirección.'; }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+  } catch(e) { const g = document.getElementById('dn-gps'); if(g) g.textContent = '📍 Sin GPS.'; }
+}
+function danoFormDirecciones() {
+  const id = (document.getElementById('dn-cot') || {}).value;
+  const t = (window._dnDia || []).find(x => x.cotId === id) || trabajoActivo || {};
+  const dirs = [t.origen, ...((t.paradas || []).map(p => typeof p === 'string' ? p : (p && (p.dir || p.direccion)) || '')), t.destino].filter(Boolean);
+  const u = document.getElementById('dn-ubi');
+  if(u) u.innerHTML = (dirs.length ? dirs : ['—']).map(d => '<option>' + escH(d) + '</option>').join('');
+  const arts = (typeof campoArticulos === 'function' ? campoArticulos(t) : []).map(a => a.articulo);
+  const dl = document.getElementById('dn-arts'); if(dl) dl.innerHTML = arts.map(a => '<option value="' + escH(a) + '">').join('');
+}
+function danoFirmaReconoceTmp() {
+  const id = (document.getElementById('dn-cot') || {}).value;
+  const t = (window._dnDia || []).find(x => x.cotId === id) || {};
+  const tipo = (document.getElementById('dn-tipo') || {}).value || '', desc = (document.getElementById('dn-desc') || {}).value || '';
+  firmaPad({ titulo: 'Reconocimiento del daño', textoHtml: 'Al firmar, el cliente reconoce que durante el servicio ocurrió el siguiente daño: <b>' + escH(tipo) + '</b>' + (desc ? ' — ' + escH(desc) : '') + '. Mudanzas Express LA lo registra para atenderlo según lo acordado.', pedirNombre: true, nombre: t.nombre || '' }, (firma, nombre) => {
+    window._dnFirma = { firma, nombre, fechaHora: new Date().toISOString() };
+    const o = document.getElementById('dn-firma-ok'); if(o) { o.textContent = '✅ Firmado por ' + nombre + ' · ' + incFH(window._dnFirma.fechaHora); o.style.color = '#6ee7b7'; }
+  });
 }
 async function danoFotoElegida(inp) {
   const f = inp.files && inp.files[0]; if(!f) return;
-  if(danoFotosTmp.length >= 4) { alert('Máximo 4 fotos por daño'); inp.value = ''; return; }
-  try { danoFotosTmp.push(await comprimirImagen(f, 1400, 0.62)); } catch(e) { alert('No se pudo leer la foto'); }
+  if(danoFotosTmp.length >= 4) { alert('Máximo 4 fotos por incidencia'); inp.value = ''; return; }
+  try { danoFotosTmp.push(await comprimirImagen(f, 1400, 0.62)); (window._dnFotosTs = window._dnFotosTs || []).push(new Date().toISOString()); } catch(e) { alert('No se pudo leer la foto'); }
   inp.value = '';
   const g = document.getElementById('dn-fotos');
-  if(g) g.innerHTML = danoFotosTmp.map(x => '<img src="' + x + '" style="width:72px;height:72px;object-fit:cover;border-radius:8px">').join('');
+  if(g) g.innerHTML = danoFotosTmp.map((x, i) => '<div style="text-align:center"><img src="' + x + '" style="width:72px;height:72px;object-fit:cover;border-radius:8px"><div style="font-size:10px;color:#b0c4d8">' + escH(incFH((window._dnFotosTs || [])[i]).split(' ').slice(1).join(' ')) + '</div></div>').join('');
 }
 async function danoGuardar() {
-  const t = trabajoActivo || {};
   const v = id => ((document.getElementById(id) || {}).value || '').trim();
-  const art = v('dn-art'), desc = v('dn-desc');
-  if(!art || !desc) { alert('Escribe el artículo y qué pasó.'); return; }
+  const cotId = v('dn-cot'); const t = (window._dnDia || []).find(x => x.cotId === cotId) || trabajoActivo || {};
+  const tipo = v('dn-tipo'), art = v('dn-art') || tipo, desc = v('dn-desc');
+  if(!cotId || !desc) { alert('Elige el trabajo y escribe qué pasó.'); return; }
   if(!danoFotosTmp.length && !confirm('No tomaste foto del daño. La foto es tu respaldo.\n\n¿Guardar sin foto?')) return;
+  const fh = v('dn-fh'); const fechaHora = fh ? new Date(fh).toISOString() : new Date().toISOString();
   const u = (typeof campoUsuario === 'function' && campoUsuario()) || null;
   const it = {
-    id: 'DANO-' + t.cotId + '-' + Date.now(), cotId: t.cotId, cliente: t.nombre || '', tel: t.tel || '',
-    fecha: hoyLocal(), fechaHora: new Date().toISOString(), articulo: art, descripcion: desc,
+    id: 'DANO-' + cotId + '-' + Date.now(), cotId, cliente: t.nombre || '', tel: t.tel || '',
+    fecha: fechaLocal(new Date(fechaHora)), fechaHora, tipo, articulo: art, descripcion: desc,
+    ubicacion: v('dn-ubi'), gps: window._dnGps || null, fechaLimite: v('dn-lim'),
     solucion: v('dn-sol') || 'Por definir', costoMin: +v('dn-min') || 0, costoMax: +v('dn-max') || 0,
     informado: !!(document.getElementById('dn-inf') || {}).checked,
     reportadoPor: (u && u.nombre) || localStorage.getItem('campo_ayudante_nombre') || '',
-    fotos: danoFotosTmp.slice(), estado: 'pendiente', enviado: false
+    fotos: danoFotosTmp.slice(), fotosTs: (window._dnFotosTs || []).slice(), firmaReconoce: window._dnFirma || null,
+    estado: 'pendiente', enviado: false
   };
   const q = danoCola(); q.unshift(it); if(!danoGuardarCola(q)) return;
-  danoFotosTmp = [];
+  danoFotosTmp = []; window._dnFotosTs = []; window._dnFirma = null;
   const ov = document.getElementById('dano-ov'); if(ov) ov.remove();
-  campoPintarDanos(t); danoRenderPendientes();
-  const ok = await danoSubir(it.id);
-  try { toastV(ok ? '✅ Daño registrado y enviado a la computadora' : '⚠️ Guardado en el celular. Se enviará cuando haya internet.', ok ? '#1D9E75' : '#EF9F27'); } catch(e) {}
   campoPintarDanos(trabajoActivo || t); danoRenderPendientes();
+  const ok = await danoSubir(it.id);
+  try { toastV(ok ? '✅ Incidencia registrada y enviada a la computadora' : '⚠️ Guardada en el celular. Se enviará cuando haya internet.', ok ? '#1D9E75' : '#EF9F27'); } catch(e) {}
+  campoPintarDanos(trabajoActivo || t); danoRenderPendientes();
+}
+// Firma de reconocimiento después de guardar
+function danoFirmaReconoceDespues(id) {
+  const it = danoCola().find(x => x.id === id); if(!it) return;
+  firmaPad({ titulo: 'Reconocimiento del daño', textoHtml: 'Al firmar, el cliente reconoce que durante el servicio ocurrió el siguiente daño: <b>' + escH(it.tipo || it.articulo) + '</b> — ' + escH(it.descripcion || '') + '. Mudanzas Express LA lo registra para atenderlo según lo acordado.', pedirNombre: true, nombre: it.cliente }, async (firma, nombre) => {
+    const q = danoCola(); const x = q.find(y => y.id === id); if(!x) return;
+    x.firmaReconoce = { firma, nombre, fechaHora: new Date().toISOString() }; x.firmaRecEnviada = false; danoGuardarCola(q);
+    campoPintarDanos(trabajoActivo || {}); danoRenderPendientes();
+    const ok = x.enviado ? await danoSubirFirmaRec(id) : await danoSubir(id);
+    try { toastV(ok ? '✅ Firma enviada a la computadora' : '⚠️ Firma guardada. Se enviará cuando haya internet.', ok ? '#1D9E75' : '#EF9F27'); } catch(e) {}
+  });
+}
+async function danoSubirFirmaRec(id) {
+  const it = danoCola().find(x => x.id === id); if(!it || !it.firmaReconoce) return false;
+  if(it.firmaRecEnviada) return true;
+  try {
+    const meta = { danoId: it.id, cotId: it.cotId, firmaReconoce: it.firmaReconoce };
+    const r = await fetch(CAMPO_APPS_URL, { method: 'POST', body: JSON.stringify({ action: 'subirRegistro', id: 'DANOFIRMA-' + Date.now(), nombre: 'DANOFIRMA', tel: '', cotId: it.cotId, direccion: '', notas: 'DANOFIRMA::' + JSON.stringify(meta), fecha: it.firmaReconoce.fechaHora, totalFotosTrabajo: 0, totalFotosDanado: 0 }) });
+    const j = await r.json(); if(!j.ok) throw new Error('error');
+    const q = danoCola(); const x = q.find(y => y.id === id); if(x) { x.firmaRecEnviada = true; danoGuardarCola(q); }
+    return true;
+  } catch(e) { return false; }
 }
 async function danoSubir(id) {
   const q = danoCola(); const it = q.find(x => x.id === id);
   if(!it || it.enviado) return true;
   if(typeof CAMPO_APPS_URL === 'undefined' || !CAMPO_APPS_URL || CAMPO_APPS_URL.includes('PEGA_AQUI')) return false;
   try {
-    const meta = Object.assign({}, it); delete meta.fotos; delete meta.thumb; delete meta.entrega; meta.nfotos = (it.fotos || []).length;
+    const meta = Object.assign({}, it); delete meta.fotos; delete meta.thumb; delete meta.thumbs; delete meta.entrega; meta.nfotos = (it.fotos || []).length;
     const r = await fetch(CAMPO_APPS_URL, { method: 'POST', body: JSON.stringify({ action: 'subirRegistro', id: it.id, nombre: 'DANO', tel: it.tel || '', cotId: it.cotId, direccion: '', notas: 'DANO::' + JSON.stringify(meta), fecha: it.fechaHora, totalFotosTrabajo: (it.fotos || []).length, totalFotosDanado: 0 }) });
     const j = await r.json(); if(!j.ok) throw new Error(j.error || 'error');
     for(let i = 0; i < (it.fotos || []).length; i++) {
       await fetch(CAMPO_APPS_URL, { method: 'POST', body: JSON.stringify({ action: 'subirFoto', nombre: it.id + '_trabajo_' + i + '.jpg', base64: it.fotos[i] }) });
     }
     const q2 = danoCola(); const it2 = q2.find(x => x.id === id);
-    if(it2) { try { it2.thumb = (it2.fotos && it2.fotos[0]) ? await miniatura(it2.fotos[0], 420) : ''; } catch(e) {} it2.fotos = []; it2.enviado = true; danoGuardarCola(q2); }
+    if(it2) { try { it2.thumbs = []; for(const f of (it2.fotos || [])) it2.thumbs.push(await miniatura(f, 420)); it2.thumb = it2.thumbs[0] || ''; } catch(e) {} it2.fotos = []; it2.enviado = true; if(it2.firmaReconoce) it2.firmaRecEnviada = true; danoGuardarCola(q2); }
     return true;
   } catch(e) { return false; }
 }
@@ -7376,9 +7717,12 @@ function danoTarjetaCampoHtml(x) {
   const img = x.thumb || (x.fotos && x.fotos[0]);
   return '<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #2a3a4a">'
     + (img ? '<img src="' + img + '" style="width:52px;height:52px;object-fit:cover;border-radius:8px">' : '<div style="width:52px;height:52px;border-radius:8px;background:#0d1520;display:flex;align-items:center;justify-content:center">⚠️</div>')
-    + '<div style="flex:1;font-size:12px"><div style="font-weight:700;color:#fcd34d">' + escH(x.articulo) + '</div>'
-    + '<div style="color:#b0c4d8">' + escH(x.solucion) + ' · ' + danoEstimado(x) + '</div>'
+    + '<div style="flex:1;font-size:12px"><div style="font-weight:700;color:#fcd34d">' + escH([x.tipo, x.articulo !== x.tipo ? x.articulo : ''].filter(Boolean).join(' — ')) + ' <span style="font-weight:400;color:#b0c4d8">· ' + incEstado(x) + (x.firmaReconoce ? ' · ✍️ reconocida' : '') + '</span></div>'
+    + '<div style="color:#b0c4d8">' + escH(x.solucion) + ' · ' + (danoCostoTotalCampo(x) ? '<b style="color:#E24B4A">Costo: ' + danoMoneda(danoCostoTotalCampo(x)) + '</b>' : danoEstimado(x)) + '</div>'
     + '<div style="color:' + (x.cerrado ? '#7a8ea6' : (x.enviado ? '#1D9E75' : '#EF9F27')) + '">' + (x.cerrado ? '✓ Cerrado: ' + escH(x.cerrado.motivo) : ((x.enviado ? '✅ En la computadora' : '⏳ Falta enviar') + (x.estado === 'entregado' ? ' · ✍️ Entregado' : ''))) + '</div></div>'
+    + (!x.cerrado && !x.firmaReconoce ? '<button class="btn btn-sm" title="Firma del cliente reconociendo el daño" onclick="danoFirmaReconoceDespues(\'' + x.id + '\')">✍️</button>' : '')
+    + (x.firmaReconoce && !x.firmaRecEnviada && x.enviado ? '<button class="btn btn-sm" title="Enviar firma" onclick="danoSubirFirmaRec(\'' + x.id + '\').then(()=>campoPintarDanos(trabajoActivo||{}))">⏫✍️</button>' : '')
+    + (!x.cerrado ? '<button class="btn btn-sm" title="Registrar costo" onclick="danoCostoCampo(\'' + x.id + '\')">💲</button>' : '')
     + (!x.cerrado && x.estado !== 'entregado' ? '<button class="btn btn-sm" title="Ya se resolvió" onclick="danoCerrarForm(\'' + x.id + '\')">Cerrar</button>' : '')
     + (!x.enviado ? '<button class="btn btn-sm" onclick="danoSubir(\'' + x.id + '\').then(ok=>{toastV(ok?\'✅ Enviado\':\'⚠️ Sin conexión\');campoPintarDanos(trabajoActivo||{});danoRenderPendientes();})">⏫</button>' : '')
     + '</div>';
@@ -7390,14 +7734,16 @@ function campoPintarDanos(t) {
 }
 function danoRenderPendientes() {
   const el = document.getElementById('danos-pend-campo'); if(!el) return;
-  const ls = danoCola().filter(x => x.cerrado ? !x.cierreEnviado : (!x.enviado || x.estado !== 'entregado' || !x.entregaEnviada));
+  const ls = danoCola().filter(x => !x.oculto && (x.cerrado ? !x.cierreEnviado : (!x.enviado || x.estado !== 'entregado' || !x.entregaEnviada || !danoCostoTotalCampo(x) || (x.costosCampo || []).some(k => !k.enviado))));
   if(!ls.length) { el.innerHTML = ''; return; }
   el.innerHTML = '<div class="card" style="border-left:4px solid #EF9F27"><div class="card-title">⚠️ Daños por resolver (' + ls.length + ')</div>'
     + ls.map(x => '<div style="padding:8px 0;border-bottom:1px solid #2a3a4a;font-size:13px"><b style="color:#fcd34d">' + escH(x.articulo) + '</b> — ' + escH(x.cliente || x.cotId)
-      + '<div style="font-size:12px;color:#b0c4d8">' + escH(x.solucion) + ' · ' + danoEstimado(x) + ' · ' + escH(x.fecha) + '</div>'
+      + '<div style="font-size:12px;color:#b0c4d8">' + escH(x.solucion) + ' · ' + (danoCostoTotalCampo(x) ? '<b style="color:#E24B4A">Costo: ' + danoMoneda(danoCostoTotalCampo(x)) + '</b>' : 'Estimado ' + danoEstimado(x)) + ' · ' + escH(x.fecha) + (x.estado === 'entregado' ? ' · ✍️ Entregado' : '') + '</div>'
       + '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">'
       + (!x.enviado ? '<button class="btn btn-sm" onclick="danoSubir(\'' + x.id + '\').then(()=>danoRenderPendientes())">⏫ Enviar</button>' : '')
-      + (x.cerrado ? '<button class="btn btn-sm" onclick="danoSubirCierre(\'' + x.id + '\').then(()=>danoRenderPendientes())">⏫ Enviar cierre</button>' : '')
+      + (x.cerrado ? '<button class="btn btn-sm" onclick="danoSubirCierre(\'' + x.id + '\').then(()=>danoRenderPendientes())">⏫ Enviar cierre</button>' : '<button class="btn btn-sm" style="border-color:#E24B4A;color:#fca5a5" onclick="danoCostoCampo(\'' + x.id + '\')">💲 ' + (danoCostoTotalCampo(x) ? 'Otro costo' : 'Registrar costo') + '</button>')
+      + ((x.costosCampo || []).some(k => !k.enviado) ? '<button class="btn btn-sm" onclick="danoReintentarEnvios()">⏫ Enviar costo</button>' : '')
+      + (x.estado === 'entregado' && x.entregaEnviada && !danoCostoTotalCampo(x) ? '<button class="btn btn-sm" title="Si el costo ya lo registraste en la computadora" onclick="danoOcultarCampo(\'' + x.id + '\')">Ocultar</button>' : '')
       + (!x.cerrado && x.estado !== 'entregado' ? '<button class="btn btn-sm" onclick="danoCerrarForm(\'' + x.id + '\')">Ya se resolvió</button>' : '')
       + (x.cerrado ? '' : x.estado !== 'entregado' ? '<button class="btn btn-sm btn-primary" onclick="danoEntregar(\'' + x.id + '\')">✍️ Entregar y firmar</button>'
          : (!x.entregaEnviada ? '<button class="btn btn-sm" onclick="danoSubirEntrega(\'' + x.id + '\').then(()=>danoRenderPendientes())">⏫ Enviar firma</button>' : ''))
@@ -7443,8 +7789,66 @@ async function danoSubirCierre(id) {
     return true;
   } catch(e) { return false; }
 }
+// v13.60: registrar el costo del daño desde el celular (la pieza, el técnico...) con foto del recibo
+let danoCostoFotoTmp = '';
+function danoCostoTotalCampo(x) { return (x.costosCampo || []).reduce((s, k) => s + (+k.monto || 0), 0); }
+function danoCostoCampo(id) {
+  const it = danoCola().find(x => x.id === id); if(!it) return;
+  danoCostoFotoTmp = '';
+  const prev = document.getElementById('dncc-ov'); if(prev) prev.remove();
+  const ov = document.createElement('div'); ov.id = 'dncc-ov';
+  ov.style.cssText = 'position:fixed;inset:0;background:#000c;z-index:100006;overflow:auto;padding:12px';
+  ov.innerHTML = '<div class="card" style="max-width:460px;margin:20px auto"><div class="card-title">💲 Costo del daño — ' + escH(it.articulo) + '</div>'
+    + '<div style="font-size:12px;color:#b0c4d8;margin-bottom:10px">Se manda a la computadora y se suma a Gastos generales como "Daños y reclamaciones a clientes". No lo registres otra vez en Gasto.</div>'
+    + '<label>¿Qué se pagó?</label><input id="dncc-concepto" placeholder="Ej: Vidrio para puerta de horno" style="margin-bottom:8px">'
+    + '<label>Monto ($)</label><input id="dncc-monto" type="number" step="0.01" inputmode="decimal" placeholder="$0.00" style="margin-bottom:8px">'
+    + '<input type="file" id="dncc-foto" accept="image/*" capture="environment" style="display:none" onchange="danoCostoFotoElegida(this)">'
+    + '<button class="btn btn-primary" style="width:100%;margin-bottom:8px" onclick="document.getElementById(\'dncc-foto\').click()">📷 Foto del recibo</button><div id="dncc-prev" style="margin-bottom:10px"></div>'
+    + '<div class="btn-row"><button class="btn btn-primary" style="background:#1D9E75;border-color:#1D9E75" onclick="danoCostoGuardarCampo(\'' + id + '\')">💾 Guardar y enviar</button><button class="btn" onclick="document.getElementById(\'dncc-ov\').remove()">Cancelar</button></div></div>';
+  document.body.appendChild(ov);
+}
+async function danoCostoFotoElegida(inp) {
+  const f = inp.files && inp.files[0]; if(!f) return;
+  try { danoCostoFotoTmp = await comprimirImagen(f, 1400, 0.62); } catch(e) { alert('No se pudo leer la foto'); }
+  inp.value = '';
+  const p = document.getElementById('dncc-prev'); if(p && danoCostoFotoTmp) p.innerHTML = '<img src="' + danoCostoFotoTmp + '" style="width:90px;height:90px;object-fit:cover;border-radius:8px">';
+}
+async function danoCostoGuardarCampo(id) {
+  const monto = parseFloat((document.getElementById('dncc-monto') || {}).value);
+  const concepto = ((document.getElementById('dncc-concepto') || {}).value || '').trim();
+  if(!(monto > 0)) { alert('Escribe el monto.'); return; }
+  if(!danoCostoFotoTmp && !confirm('No tomaste foto del recibo. ¿Guardar sin foto?')) return;
+  const q = danoCola(); const x = q.find(y => y.id === id); if(!x) return;
+  const k = { id: 'DCC-' + Date.now(), fecha: hoyLocal(), fechaHora: new Date().toISOString(), monto: Math.round(monto * 100) / 100, concepto: concepto || ('Reposición: ' + x.articulo), foto: danoCostoFotoTmp, enviado: false };
+  x.costosCampo = (x.costosCampo || []).concat([k]);
+  if(!danoGuardarCola(q)) return;
+  danoCostoFotoTmp = '';
+  const ov = document.getElementById('dncc-ov'); if(ov) ov.remove();
+  danoRenderPendientes(); if(trabajoActivo) campoPintarDanos(trabajoActivo);
+  const ok = await danoSubirCosto(id, k.id);
+  try { toastV(ok ? '✓ Costo enviado a la computadora' : 'Costo guardado. Se enviará cuando haya internet.', ok ? '#1D9E75' : '#EF9F27'); } catch(e) {}
+  danoRenderPendientes(); if(trabajoActivo) campoPintarDanos(trabajoActivo);
+}
+async function danoSubirCosto(id, costoId) {
+  const it = danoCola().find(x => x.id === id); if(!it) return false;
+  const k = (it.costosCampo || []).find(c => c.id === costoId); if(!k) return false; if(k.enviado) return true;
+  if(!it.enviado) { const ok = await danoSubir(id); if(!ok) return false; }
+  if(typeof CAMPO_APPS_URL === 'undefined' || !CAMPO_APPS_URL || CAMPO_APPS_URL.includes('PEGA_AQUI')) return false;
+  try {
+    const rid = 'DANOCOSTO-' + Date.now();
+    const meta = { danoId: it.id, cotId: it.cotId, costoId: k.id, fecha: k.fecha, monto: k.monto, concepto: k.concepto };
+    const r = await fetch(CAMPO_APPS_URL, { method: 'POST', body: JSON.stringify({ action: 'subirRegistro', id: rid, nombre: 'DANOCOSTO', tel: '', cotId: it.cotId, direccion: '', notas: 'DANOCOSTO::' + JSON.stringify(meta), fecha: k.fechaHora, totalFotosTrabajo: k.foto ? 1 : 0, totalFotosDanado: 0 }) });
+    const j = await r.json(); if(!j.ok) throw new Error('error');
+    if(k.foto) await fetch(CAMPO_APPS_URL, { method: 'POST', body: JSON.stringify({ action: 'subirFoto', nombre: rid + '_trabajo_0.jpg', base64: k.foto }) });
+    const q = danoCola(); const x = q.find(y => y.id === id); const kk = x && (x.costosCampo || []).find(c => c.id === costoId);
+    if(kk) { kk.enviado = true; kk.foto = ''; danoGuardarCola(q); }
+    return true;
+  } catch(e) { return false; }
+}
+function danoOcultarCampo(id) { const q = danoCola(); const x = q.find(y => y.id === id); if(!x) return; x.oculto = true; danoGuardarCola(q); danoRenderPendientes(); }
 async function danoReintentarEnvios() {
   for(const x of danoCola()) {
+    for(const k of (x.costosCampo || [])) if(!k.enviado) await danoSubirCosto(x.id, k.id);
     if(x.cerrado && !x.cierreEnviado) { await danoSubirCierre(x.id); continue; }
     if(!x.enviado) await danoSubir(x.id);
     if(x.estado === 'entregado' && !x.entregaEnviada) await danoSubirEntrega(x.id);
@@ -7461,81 +7865,206 @@ function danoEstadoInfo(dn) {
   if(costo) return { txt: '🔵 Costo registrado · falta entregar', bg: '#0F2A4A', col: '#93c5fd', bd: '#2F74C0' };
   return { txt: '🟠 Costo pendiente', bg: '#3A2A0D', col: '#fcd34d', bd: '#EF9F27' };
 }
-function danosPendientesN() { return (getData().danos || []).filter(x => !x.cerrado && !(+x.costoReal > 0 && x.entrega)).length; }
-function renderDanos() {
-  const d = getData(); const ls = (d.danos || []).slice().sort((a, b) => (b.fecha || '') < (a.fecha || '') ? -1 : (b.fecha || '') > (a.fecha || '') ? 1 : 0);
-  const anio = String(new Date().getFullYear());
-  const perdido = ls.reduce((s, x) => s + (x.costos || []).filter(k => String(k.fecha || '').slice(0, 4) === anio).reduce((a, k) => a + (+k.monto || 0), 0), 0);
-  const pend = ls.filter(x => !x.cerrado && !(+x.costoReal > 0));
-  const pMin = pend.reduce((s, x) => s + (+x.costoMin || 0), 0), pMax = pend.reduce((s, x) => s + (+x.costoMax || +x.costoMin || 0), 0);
-  const porEnt = ls.filter(x => !x.entrega && !x.cerrado).length;
-  const box = (t, v, c) => '<div style="flex:1;min-width:150px;background:var(--bg-2,#13202f);border:1px solid #2a3a4a;border-radius:10px;padding:10px 12px"><div style="font-size:11px;color:#b0c4d8">' + t + '</div><div style="font-size:18px;font-weight:800;color:' + c + '">' + v + '</div></div>';
-  const res = document.getElementById('danos-resumen');
-  if(res) res.innerHTML = '<div style="display:flex;gap:10px;flex-wrap:wrap">'
-    + box('💸 Dinero perdido por daños (' + anio + ')', danoMoneda(perdido), '#E24B4A')
-    + box('🟠 Costo pendiente (estimado)', pend.length ? (pMin && pMax && pMin !== pMax ? danoMoneda(pMin) + ' – ' + danoMoneda(pMax) : danoMoneda(pMax || pMin)) + ' · ' + pend.length + ' caso(s)' : '$0.00', '#EF9F27')
-    + box('✍️ Por entregar al cliente', String(porEnt), '#7ab8d8') + '</div>';
-  const sel = document.getElementById('dnc-cot');
-  if(sel) {
-    const actual = sel.value;
-    const cots = (d.cots || []).filter(c => c.estatus === 'terminado' || c.estatus === 'en_trabajo').sort((a, b) => numId(b.id) - numId(a.id)).slice(0, 60);
-    sel.innerHTML = '<option value="">— Elige el trabajo —</option>' + cots.map(c => '<option value="' + escH(c.id) + '">' + escH(c.id) + ' — ' + escH((c.cliente && c.cliente.nombre) || '') + '</option>').join('');
-    if(actual) sel.value = actual;
-  }
-  const ss = document.getElementById('dnc-sol'); if(ss && !ss.options.length) ss.innerHTML = DANO_SOLUCIONES.map(s => '<option>' + s + '</option>').join('');
-  const fe = document.getElementById('dnc-fecha'); if(fe && !fe.value) fe.value = hoyLocal();
-  const el = document.getElementById('lista-danos'); if(!el) return;
-  if(!ls.length) { el.innerHTML = '<div class="card" style="text-align:center;color:#b0c4d8">Sin daños registrados. 👍</div>'; return; }
-  el.innerHTML = ls.map(dn => {
-    const e = danoEstadoInfo(dn);
-    const costos = dn.costos || [];
-    return '<div class="card" style="border-left:4px solid ' + e.bd + '">'
-      + '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start">'
-      + '<div><div style="font-weight:800;font-size:15px">' + escH(dn.articulo) + ' <span style="font-size:12px;font-weight:400;color:#b0c4d8">· ' + escH(dn.cotId || '') + ' · ' + escH(dn.cliente || '') + ' · ' + escH(dn.fecha || '') + '</span></div>'
-      + '<div style="font-size:13px;margin-top:4px">' + escH(dn.descripcion || '') + '</div>'
-      + '<div style="font-size:12px;color:#b0c4d8;margin-top:4px">Solución: <b>' + escH(dn.solucion || '') + '</b> · Estimado: ' + danoEstimado(dn) + (dn.reportadoPor ? ' · Reportó: ' + escH(dn.reportadoPor) : '') + (dn.informado ? ' · Cliente informado' : '') + '</div>'
-      + (costos.length ? '<div style="font-size:12px;margin-top:6px">' + costos.map(k => '💲 ' + escH(k.fecha) + ' — ' + danoMoneda(k.monto) + ' · ' + escH(k.concepto || '') + (k.tarjeta ? ' · ' + escH(k.tarjeta) : '')).join('<br>') + '</div>' : '')
-      + (dn.entrega ? '<div style="font-size:12px;margin-top:6px;color:#6ee7b7">✍️ Entregado el ' + escH(dn.entrega.fecha || '') + ' · recibió ' + escH(dn.entrega.nombreRecibe || '') + '</div>' : '')
-      + '</div>'
-      + '<div style="text-align:right"><span class="badge" style="background:' + e.bg + ';color:' + e.col + ';border:1px solid ' + e.bd + '">' + e.txt + '</span>'
-      + (+dn.costoReal > 0 ? '<div style="font-size:18px;font-weight:800;color:#E24B4A;margin-top:6px">−' + danoMoneda(dn.costoReal) + '</div>' : '') + '</div></div>'
-      + '<div id="dn-thumbs-' + escH(dn.id) + '" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div>'
-      + '<div class="btn-row" style="margin-top:10px;flex-wrap:wrap">'
-      + '<button class="btn btn-sm btn-primary" onclick="danoCostoForm(\'' + dn.id + '\')">💲 ' + (costos.length ? 'Agregar otro costo' : 'Registrar costo real') + '</button>'
-      + (!dn.entrega && !dn.cerrado ? '<button class="btn btn-sm" onclick="danoEntregaCompu(\'' + dn.id + '\')">✍️ Entrega y firma</button>' : '')
-      + (!dn.entrega && !dn.cerrado ? '<button class="btn btn-sm" onclick="danoCerrarCompu(\'' + dn.id + '\')">Cerrar sin costo</button>' : '')
-      + '<button class="btn btn-sm" onclick="danoConstanciaCompu(\'' + dn.id + '\')">📄 Constancia PDF</button>'
-      + '<button class="btn btn-sm" onclick="danoEditar(\'' + dn.id + '\')">✏️</button>'
-      + '<button class="btn btn-sm" onclick="danoBorrar(\'' + dn.id + '\')">🗑️</button></div></div>';
-  }).join('');
-  ls.forEach(async dn => {
-    const box = document.getElementById('dn-thumbs-' + dn.id); if(!box) return;
-    const ids = (dn.fotosDano || []).concat(dn.fotosRecibo || []);
-    let html = (dn.fotosDanoUrls || []).map(f => '<img src="' + f + '" onclick="danoVerFoto(this.src)" style="width:64px;height:64px;object-fit:cover;border-radius:8px;cursor:pointer;border:1px solid #2a3a4a">').join('');
-    for(const fid of ids) { const f = await fotoGet(fid); if(f) html += '<img src="' + f + '" onclick="danoVerFoto(this.src)" style="width:64px;height:64px;object-fit:cover;border-radius:8px;cursor:pointer;border:1px solid #2a3a4a">'; }
-    if(dn.entrega && dn.entrega.firma) html += '<img src="' + dn.entrega.firma + '" title="Firma del cliente" style="height:64px;border-radius:8px;background:#fff;border:1px solid #2a3a4a">';
-    box.innerHTML = html;
-  });
-}
 function danoVerFoto(src) {
   const ov = document.createElement('div'); ov.style.cssText = 'position:fixed;inset:0;background:#000d;z-index:100010;display:flex;align-items:center;justify-content:center;cursor:pointer';
   ov.innerHTML = '<img src="' + src + '" style="max-width:94%;max-height:94%;border-radius:10px">'; ov.onclick = () => ov.remove(); document.body.appendChild(ov);
 }
+// ===================== v13.61: INCIDENCIAS (computadora) =====================
+function incTrabajosDelDia(d, fecha) {
+  const f = fecha || hoyLocal();
+  const fechaDe = c => [c.fechaAgendada, c.fechaTerminadoISO, c.fecha].map(x => String(x || '').slice(0, 10));
+  return (d.cots || []).filter(c => c.estatus !== 'cancelado' && fechaDe(c).indexOf(f) >= 0).sort((a, b) => String(a.horaAgendada || '').localeCompare(String(b.horaAgendada || '')));
+}
+function incPoblarTrabajos() {
+  const d = getData(); const f = (document.getElementById('dnc-fecha') || {}).value || hoyLocal();
+  const sel = document.getElementById('dnc-cot'); if(!sel) return;
+  const todos = (document.getElementById('dnc-todos') || {}).checked;
+  let ls = todos ? (d.cots || []).filter(c => c.estatus === 'terminado' || c.estatus === 'en_trabajo' || c.estatus === 'agendado').sort((a, b) => numId(b.id) - numId(a.id)).slice(0, 80) : incTrabajosDelDia(d, f);
+  sel.innerHTML = ls.length ? ls.map(c => '<option value="' + escH(c.id) + '">' + escH(c.id) + ' — ' + escH((c.cliente && c.cliente.nombre) || '') + (c.horaAgendada ? ' · ' + escH(c.horaAgendada) : '') + '</option>').join('') : '<option value="">— No hay trabajos ese día (marca "ver todos") —</option>';
+  incPoblarUbicaciones();
+}
+function incPoblarUbicaciones() {
+  const d = getData(); const id = (document.getElementById('dnc-cot') || {}).value;
+  const c = (d.cots || []).find(x => x.id === id) || {};
+  const dirs = [c.origen, ...((c.paradas || []).map(p => typeof p === 'string' ? p : (p && (p.dir || p.direccion)) || '')), c.destino].filter(Boolean);
+  const u = document.getElementById('dnc-ubi'); if(u) u.innerHTML = (dirs.length ? dirs : ['—']).map(x => '<option>' + escH(x) + '</option>').join('');
+}
+function incGpsCompu() {
+  const out = document.getElementById('dnc-gps-txt'); if(out) out.textContent = 'Buscando…';
+  try {
+    navigator.geolocation.getCurrentPosition(p => { window._dncGps = { lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6), acc: Math.round(p.coords.accuracy || 0) }; if(out) out.textContent = window._dncGps.lat + ', ' + window._dncGps.lng + ' (±' + window._dncGps.acc + ' m)'; },
+      () => { window._dncGps = null; if(out) out.textContent = 'Sin permiso de ubicación: se usa la dirección.'; }, { enableHighAccuracy: true, timeout: 10000 });
+  } catch(e) { if(out) out.textContent = 'Sin GPS.'; }
+}
 async function danoGuardarCompu() {
   const v = id => ((document.getElementById(id) || {}).value || '').trim();
-  const cotId = v('dnc-cot'), art = v('dnc-art'), desc = v('dnc-desc');
-  if(!cotId || !art || !desc) { alert('Elige el trabajo y escribe el artículo y qué pasó.'); return; }
+  const cotId = v('dnc-cot'), tipo = v('dnc-tipo') || 'Otro', art = v('dnc-art') || tipo, desc = v('dnc-desc');
+  if(!cotId || !desc) { alert('Elige el trabajo y escribe qué pasó.'); return; }
   const d = getData(); const c = (d.cots || []).find(x => x.id === cotId) || {};
+  const fh = v('dnc-fh'); const fechaHora = fh ? new Date(fh).toISOString() : new Date().toISOString();
   const id = 'DANO-' + cotId + '-' + Date.now();
-  const fotosDano = [];
+  const fotosDano = [], fotosTs = [];
   const files = (document.getElementById('dnc-foto') || {}).files || [];
-  for(const f of Array.from(files).slice(0, 4)) { try { const r = await guardarFotoArchivo(f, { tipo: 'dano', fecha: v('dnc-fecha') }); fotosDano.push(r.fid); } catch(e) {} }
+  for(const f of Array.from(files).slice(0, 6)) { try { const r = await guardarFotoArchivo(f, { tipo: 'dano', fecha: fechaLocal(new Date(fechaHora)) }); fotosDano.push(r.fid); fotosTs.push(new Date(f.lastModified || Date.now()).toISOString()); } catch(e) {} }
   const d2 = getData(); if(!d2.danos) d2.danos = [];
-  d2.danos.push({ id, cotId, cliente: (c.cliente && c.cliente.nombre) || '', tel: (c.cliente && c.cliente.tel) || '', fecha: v('dnc-fecha') || hoyLocal(), articulo: art, descripcion: desc, solucion: v('dnc-sol') || 'Por definir', costoMin: +v('dnc-min') || 0, costoMax: +v('dnc-max') || 0, informado: true, reportadoPor: 'Computadora', fotosDano, estado: 'pendiente', origen: 'compu', costos: [] });
+  d2.danos.push({ id, cotId, cliente: (c.cliente && c.cliente.nombre) || '', tel: (c.cliente && c.cliente.tel) || '', fecha: fechaLocal(new Date(fechaHora)), fechaHora, tipo, articulo: art, descripcion: desc,
+    ubicacion: v('dnc-ubi'), gps: window._dncGps || null, fechaLimite: v('dnc-lim'), solucion: v('dnc-sol') || 'Por definir',
+    costoMin: +v('dnc-min') || 0, costoMax: +v('dnc-max') || 0, informado: true, reportadoPor: 'Computadora', fotosDano, fotosTs, estado: 'pendiente', origen: 'compu', costos: [] });
   saveData(d2);
   ['dnc-art', 'dnc-desc', 'dnc-min', 'dnc-max'].forEach(i => { const e = document.getElementById(i); if(e) e.value = ''; });
   const ff = document.getElementById('dnc-foto'); if(ff) ff.value = '';
+  window._dncGps = null; const gt = document.getElementById('dnc-gps-txt'); if(gt) gt.textContent = '';
   renderDanos();
+  if(confirm('Incidencia guardada.\n\n¿El cliente está aquí para firmar que reconoce el daño?')) incFirmaReconoceCompu(id);
+}
+function incFirmaReconoceCompu(id) {
+  const d = getData(); const dn = (d.danos || []).find(x => x.id === id); if(!dn) return;
+  firmaPad({ titulo: 'Reconocimiento del daño', textoHtml: 'Al firmar, el cliente reconoce que durante el servicio ocurrió el siguiente daño: <b>' + escH(dn.tipo || dn.articulo) + '</b> — ' + escH(dn.descripcion || '') + '. Mudanzas Express LA lo registra para atenderlo según lo acordado.', pedirNombre: true, nombre: dn.cliente }, (firma, nombre) => {
+    const d2 = getData(); const x = (d2.danos || []).find(y => y.id === id); if(!x) return;
+    x.firmaReconoce = { firma, nombre, fechaHora: new Date().toISOString() }; saveData(d2); renderDanos();
+  });
+}
+function incCambiarEstado(id, est) {
+  const d = getData(); const dn = (d.danos || []).find(x => x.id === id); if(!dn) return;
+  dn.estadoInc = est; if(est === 'Resuelta' && !dn.fechaResuelta) dn.fechaResuelta = hoyLocal();
+  saveData(d); renderDanos();
+  const c = (d.cots || []).find(x => x.id === dn.cotId);
+  if(est === 'Resuelta' && c && retencionAbierta(c)) setTimeout(() => { if(confirm('Este trabajo tiene $' + (+c.retencion.monto).toFixed(2) + ' retenidos en garantía.\n\n¿Cerrar la garantía ahora (costo real, monto aplicado y diferencia)?')) retCerrarForm(c.id); }, 50);
+}
+function incRetencionDe(d, dn) { return (d.cots || []).find(c => c.id === dn.cotId && retencionActiva(c)); }
+function retCerrarForm(cotId) {
+  const d = getData(); const c = (d.cots || []).find(x => x.id === cotId); if(!c || !retencionActiva(c)) { alert('Este trabajo no tiene pago retenido.'); return; }
+  const R = +c.retencion.monto;
+  const incs = (d.danos || []).filter(x => x.cotId === cotId);
+  const costo = +incs.reduce((s, x) => s + (+x.costoReal || 0), 0).toFixed(2);
+  const prev = document.getElementById('ret-ov'); if(prev) prev.remove();
+  const ov = document.createElement('div'); ov.id = 'ret-ov';
+  ov.style.cssText = 'position:fixed;inset:0;background:#000c;z-index:100006;overflow:auto;padding:12px';
+  const inp = 'width:100%;padding:9px;border-radius:8px;border:1px solid #8aa0b8;font-size:15px;box-sizing:border-box;margin-bottom:8px';
+  ov.innerHTML = '<div class="card" style="max-width:480px;margin:30px auto"><div class="card-title">Cerrar garantía — ' + escH(cotId) + '</div>'
+    + '<div style="font-size:13px;margin-bottom:10px">Retenido: <b>$' + R.toFixed(2) + '</b> · Motivo: ' + escH(c.retencion.motivo || '') + ' · Límite: ' + escH(incFechaCorta(c.retencion.fechaLimite)) + '</div>'
+    + '<label>Costo real de la reparación ($)</label><input id="ret-costo" type="number" step="0.01" value="' + (costo || '') + '" style="' + inp + '" oninput="retCalc(' + R + ')">'
+    + '<label>Monto aplicado a la reparación ($)</label><input id="ret-apl" type="number" step="0.01" style="' + inp + '" oninput="retCalc(' + R + ', 1)">'
+    + '<label>Diferencia enviada por el cliente ($)</label><input id="ret-dif" type="number" step="0.01" style="' + inp + '">'
+    + '<label>Forma en que la envió</label><select id="ret-forma" style="' + inp + '">' + RET_FORMAS.map(f => '<option' + (f === c.retencion.formaDif ? ' selected' : '') + '>' + f + '</option>').join('') + '</select>'
+    + '<label>Fecha de cierre</label><input id="ret-fecha" type="date" value="' + hoyLocal() + '" style="' + inp + '">'
+    + '<div style="font-size:12px;opacity:.85;line-height:1.5">Monto aplicado = la parte del retenido con la que se pagó la reparación. Diferencia = retenido − aplicado (lo que el cliente te manda). Lo que entra a tu cuenta es la diferencia; lo aplicado no se cuenta como ingreso ni como gasto. Solo si la reparación costó MÁS que lo retenido y tú pagaste lo que faltó, registra ese excedente como costo de la incidencia (va a Gastos).</div>'
+    + '<div class="btn-row" style="margin-top:12px"><button class="btn btn-primary" id="ret-ok">Cerrar garantía</button><button class="btn" onclick="document.getElementById(\'ret-ov\').remove()">Cancelar</button></div></div>';
+  document.body.appendChild(ov);
+  retCalc(R);
+  document.getElementById('ret-ok').onclick = () => {
+    const n = id => +(parseFloat(document.getElementById(id).value) || 0).toFixed(2);
+    const costoReal = n('ret-costo'), aplicado = n('ret-apl'), diferencia = n('ret-dif');
+    if(aplicado > R || diferencia > R || +(aplicado + diferencia).toFixed(2) > R) { alert('Aplicado + diferencia no puede pasar de lo retenido ($' + R.toFixed(2) + ').'); return; }
+    if(+(aplicado + diferencia).toFixed(2) < R && !confirm('Aplicado + diferencia = $' + (aplicado + diferencia).toFixed(2) + ', menos que lo retenido ($' + R.toFixed(2) + ').\nLos $' + (R - aplicado - diferencia).toFixed(2) + ' que faltan quedarán como no cobrados.\n\n¿Cerrar así?')) return;
+    const d2 = getData(); const c2 = (d2.cots || []).find(x => x.id === cotId); if(!c2) return;
+    const antes = +c2.montoRecibido || 0;
+    c2.retencion.cierre = { costoReal, aplicado, diferencia, formaDif: document.getElementById('ret-forma').value, fecha: document.getElementById('ret-fecha').value || hoyLocal(), registrado: new Date().toISOString() };
+    c2.montoRecibido = +(antes + diferencia).toFixed(2);
+    c2.gananciaReal = +((+c2.gananciaReal || 0) + diferencia).toFixed(2);
+    (d2.danos || []).filter(x => x.cotId === cotId).forEach(x => { if(incEstado(x) !== 'Resuelta') { x.estadoInc = 'Resuelta'; x.fechaResuelta = c2.retencion.cierre.fecha; } });
+    saveData(d2); ov.remove();
+    try { renderDanos(); renderTerminados(); } catch(e) {}
+    if(confirm('Garantía cerrada.\n\n¿Generar el recibo con el estado final?')) generarRecibo(cotId);
+  };
+}
+function retCalc(R, manual) {
+  const c = parseFloat((document.getElementById('ret-costo') || {}).value) || 0;
+  const a = document.getElementById('ret-apl'), df = document.getElementById('ret-dif'); if(!a || !df) return;
+  if(!manual) a.value = Math.min(c, R).toFixed(2);
+  df.value = Math.max(0, R - (parseFloat(a.value) || 0)).toFixed(2);
+}
+function pagoRegistrarForm(cotId) {
+  const d = getData(); const c = (d.cots || []).find(x => x.id === cotId); if(!c || !pagoEsp(c) || retencionActiva(c)) return;
+  const falta = noCobrado(c);
+  const m = prompt('Saldo pendiente: $' + falta.toFixed(2) + '\n\n¿Cuánto pagó el cliente ahora? ($)', falta.toFixed(2)); if(m === null) return;
+  const monto = +(parseFloat(m) || 0).toFixed(2); if(!(monto > 0)) return;
+  if(monto > falta + 0.009) { alert('Es más que el saldo pendiente.'); return; }
+  const forma = prompt('¿Cómo pagó? (Efectivo, Zelle, Tarjeta, Cheque)', 'Zelle') || '';
+  const d2 = getData(); const c2 = (d2.cots || []).find(x => x.id === cotId);
+  c2.montoRecibido = +((+c2.montoRecibido || 0) + monto).toFixed(2);
+  c2.pagosPosteriores = (c2.pagosPosteriores || []).concat([{ fecha: hoyLocal(), monto, forma }]);
+  c2.gananciaReal = +((+c2.gananciaReal || 0) + monto).toFixed(2);
+  if(noCobrado(c2) <= 0.009) { c2.pagoEstado = 'Pagado'; delete c2.montoRecibido; }
+  else c2.pagoEstado = 'Parcial';
+  saveData(d2); try { renderTerminados(); } catch(e) {}
+}
+// Etiqueta para la lista de Terminados
+function pagoEstadoBadge(c) {
+  if(!pagoEsp(c)) return '';
+  if(retencionActiva(c)) {
+    if(c.retencion.cierre) return '<div style="font-size:12px;color:#6ee7b7;font-weight:700">Garantía cerrada · aplicado $' + (+c.retencion.cierre.aplicado || 0).toFixed(2) + '</div>';
+    const vencida = c.retencion.fechaLimite && c.retencion.fechaLimite < hoyLocal();
+    return '<div style="font-size:12px;color:' + (vencida ? '#E24B4A' : '#EF9F27') + ';font-weight:800">Retenido $' + (+c.retencion.monto).toFixed(2) + ' · límite ' + escH(incFechaCorta(c.retencion.fechaLimite)) + (vencida ? ' (vencido)' : '') + '</div>'
+      + '<button class="btn btn-sm" style="margin-top:4px" onclick="retCerrarForm(\'' + c.id + '\')">Cerrar garantía</button>';
+  }
+  return '<div style="font-size:12px;color:#EF9F27;font-weight:800">' + escH(c.pagoEstado) + ' · falta $' + noCobrado(c).toFixed(2) + '</div><button class="btn btn-sm" style="margin-top:4px" onclick="pagoRegistrarForm(\'' + c.id + '\')">Registrar pago</button>';
+}
+function danosPendientesN() { return (getData().danos || []).filter(incAbierta).length; }
+function renderDanos() {
+  const d = getData();
+  const ls = (d.danos || []).slice().sort((a, b) => String(b.fechaHora || b.fecha || '').localeCompare(String(a.fechaHora || a.fecha || '')));
+  const anio = String(new Date().getFullYear());
+  const perdido = ls.reduce((s, x) => s + (x.costos || []).filter(k => String(k.fecha || '').slice(0, 4) === anio).reduce((a, k) => a + (+k.monto || 0), 0), 0);
+  const n = e => ls.filter(x => incEstado(x) === e).length;
+  const retenido = (d.cots || []).filter(retencionAbierta).reduce((s, c) => s + (+c.retencion.monto || 0), 0);
+  const box = (t, v, c) => '<div style="flex:1;min-width:140px;background:var(--bg-2,#13202f);border:1px solid #2a3a4a;border-radius:10px;padding:10px 12px"><div style="font-size:11px;color:#b0c4d8">' + t + '</div><div style="font-size:18px;font-weight:800;color:' + c + '">' + v + '</div></div>';
+  const res = document.getElementById('danos-resumen');
+  if(res) res.innerHTML = '<div style="display:flex;gap:10px;flex-wrap:wrap">'
+    + box('Abiertas', String(n('Abierta')), '#EF9F27') + box('En proceso', String(n('En proceso')), '#7ab8d8') + box('Resueltas', String(n('Resuelta')), '#6ee7b7')
+    + box('Retenido por clientes (pendiente)', danoMoneda(retenido), '#EF9F27') + box('Dinero perdido por daños (' + anio + ')', danoMoneda(perdido), '#E24B4A') + '</div>';
+  const fe = document.getElementById('dnc-fecha'); if(fe && !fe.value) { fe.value = hoyLocal(); }
+  const fh = document.getElementById('dnc-fh'); if(fh && !fh.value) fh.value = incLocalInput();
+  const lim = document.getElementById('dnc-lim'); if(lim && !lim.value) lim.value = incSumarDias(14);
+  const ss = document.getElementById('dnc-sol'); if(ss && !ss.options.length) ss.innerHTML = DANO_SOLUCIONES.map(s => '<option>' + s + '</option>').join('');
+  const st = document.getElementById('dnc-tipo'); if(st && !st.options.length) st.innerHTML = INC_TIPOS.map(s => '<option>' + s + '</option>').join('');
+  const sel = document.getElementById('dnc-cot'); if(sel && !sel.options.length) incPoblarTrabajos();
+  const el = document.getElementById('lista-danos'); if(!el) return;
+  const filtro = (document.getElementById('inc-filtro') || {}).value || 'Pendientes';
+  const vis = ls.filter(x => filtro === 'Todas' ? true : filtro === 'Pendientes' ? incAbierta(x) : incEstado(x) === filtro);
+  if(!vis.length) { el.innerHTML = '<div class="card" style="text-align:center;color:#b0c4d8">' + (ls.length ? 'No hay incidencias con ese filtro.' : 'Sin incidencias registradas.') + '</div>'; return; }
+  const col = { 'Abierta': '#EF9F27', 'En proceso': '#2F74C0', 'Resuelta': '#1D9E75' };
+  el.innerHTML = vis.map(dn => {
+    const est = incEstado(dn), costos = dn.costos || [], c = incRetencionDe(d, dn);
+    const ub = [dn.ubicacion || '', dn.gps && dn.gps.lat ? 'GPS ' + dn.gps.lat + ', ' + dn.gps.lng : ''].filter(Boolean).join(' · ');
+    return '<div class="card" style="border-left:4px solid ' + (col[est] || '#4a5a6a') + '">'
+      + '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start">'
+      + '<div style="flex:1;min-width:260px"><div style="font-weight:800;font-size:15px">' + escH([dn.tipo, dn.articulo !== dn.tipo ? dn.articulo : ''].filter(Boolean).join(' — ') || dn.articulo || '') + ' <span style="font-size:12px;font-weight:400;color:#b0c4d8">· ' + escH(dn.cotId || '') + ' · ' + escH(dn.cliente || '') + '</span></div>'
+      + '<div style="font-size:12px;color:#b0c4d8;margin-top:2px">🕒 ' + escH(incFH(dn.fechaHora) || dn.fecha || '') + (ub ? ' · 📍 ' + escH(ub) : '') + '</div>'
+      + '<div style="font-size:13px;margin-top:4px">' + escH(dn.descripcion || '') + '</div>'
+      + '<div style="font-size:12px;color:#b0c4d8;margin-top:4px">Compromiso: <b>' + escH(dn.solucion || '') + '</b>' + (dn.fechaLimite ? ' · Límite: <b>' + escH(incFechaCorta(dn.fechaLimite)) + '</b>' : '') + ' · Estimado: ' + danoEstimado(dn) + (+dn.costoReal > 0 ? ' · Real: <b style="color:#E24B4A">' + danoMoneda(dn.costoReal) + '</b>' : '') + (dn.reportadoPor ? ' · Reportó: ' + escH(dn.reportadoPor) : '') + '</div>'
+      + (costos.length ? '<div style="font-size:12px;margin-top:6px">' + costos.map(k => '💲 ' + escH(k.fecha) + ' — ' + danoMoneda(k.monto) + ' · ' + escH(k.concepto || '') + (k.tarjeta ? ' · ' + escH(k.tarjeta) : '')).join('<br>') + '</div>' : '')
+      + (dn.firmaReconoce ? '<div style="font-size:12px;margin-top:6px;color:#6ee7b7">✍️ Reconocida por ' + escH(dn.firmaReconoce.nombre || 'el cliente') + ' · ' + escH(incFH(dn.firmaReconoce.fechaHora)) + '</div>' : '')
+      + (dn.entrega ? '<div style="font-size:12px;margin-top:4px;color:#6ee7b7">✍️ Entregado el ' + escH(dn.entrega.fecha || '') + ' · recibió ' + escH(dn.entrega.nombreRecibe || '') + '</div>' : '')
+      + (dn.cerrado ? '<div style="font-size:12px;margin-top:4px;color:#b0c4d8">Cerrada: ' + escH(dn.cerrado.motivo || '') + '</div>' : '')
+      + (!dn.cerrado && !(+dn.costoReal > 0) && incEstado(dn) !== 'Abierta' ? '<div style="font-size:12px;margin-top:4px;color:#fcd34d">Falta registrar el costo real de la reparación.</div>' : '')
+      + (c ? '<div style="font-size:12px;margin-top:6px;color:#fcd34d;font-weight:700">Pago retenido en garantía: $' + (+c.retencion.monto).toFixed(2) + (c.retencion.cierre ? ' · cerrada el ' + escH(incFechaCorta(c.retencion.cierre.fecha)) + ' (aplicado $' + (+c.retencion.cierre.aplicado).toFixed(2) + ', diferencia $' + (+c.retencion.cierre.diferencia).toFixed(2) + ')' : ' · límite ' + escH(incFechaCorta(c.retencion.fechaLimite))) + '</div>' : '')
+      + '</div>'
+      + '<div style="text-align:right"><select onchange="incCambiarEstado(\'' + dn.id + '\', this.value)" style="font-weight:800;color:' + (col[est] || '#fff') + ';border:1.5px solid ' + (col[est] || '#4a5a6a') + ';border-radius:8px;padding:6px">' + INC_ESTADOS.map(e => '<option' + (e === est ? ' selected' : '') + '>' + e + '</option>').join('') + '</select></div></div>'
+      + '<div id="dn-thumbs-' + escH(dn.id) + '" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div>'
+      + '<div class="btn-row" style="margin-top:10px;flex-wrap:wrap">'
+      + '<button class="btn btn-sm btn-primary" onclick="danoCostoForm(\'' + dn.id + '\')">💲 ' + (costos.length ? 'Agregar otro costo' : 'Registrar costo real') + '</button>'
+      + (!dn.firmaReconoce ? '<button class="btn btn-sm" onclick="incFirmaReconoceCompu(\'' + dn.id + '\')">✍️ Firma de reconocimiento</button>' : '')
+      + (c && !c.retencion.cierre ? '<button class="btn btn-sm" style="border-color:#EF9F27" onclick="retCerrarForm(\'' + c.id + '\')">Cerrar garantía</button>' : '')
+      + ((d.cots || []).some(x => x.id === dn.cotId && x.estatus === 'terminado') ? '<button class="btn btn-sm" onclick="generarRecibo(\'' + dn.cotId + '\')">📄 Recibo del trabajo</button>' : '')
+      + (!dn.entrega && !dn.cerrado ? '<button class="btn btn-sm" onclick="danoEntregaCompu(\'' + dn.id + '\')">✍️ Entrega y firma</button>' : '')
+      + (!dn.entrega && !dn.cerrado ? '<button class="btn btn-sm" onclick="danoCerrarCompu(\'' + dn.id + '\')">Cerrar sin costo</button>' : '')
+      + '<button class="btn btn-sm" onclick="danoConstanciaCompu(\'' + dn.id + '\')">📄 Constancia</button>'
+      + '<button class="btn btn-sm" onclick="danoEditar(\'' + dn.id + '\')">✏️</button>'
+      + '<button class="btn btn-sm" onclick="danoBorrar(\'' + dn.id + '\')">🗑️</button></div></div>';
+  }).join('');
+  vis.forEach(async dn => {
+    const box = document.getElementById('dn-thumbs-' + dn.id); if(!box) return;
+    const ts = dn.fotosTs || []; let i = 0;
+    const im = (f, cap) => '<div style="text-align:center"><img src="' + f + '" onclick="danoVerFoto(this.src)" style="width:64px;height:64px;object-fit:cover;border-radius:8px;cursor:pointer;border:1px solid #2a3a4a">' + (cap ? '<div style="font-size:9px;color:#b0c4d8">' + escH(cap) + '</div>' : '') + '</div>';
+    let html = (dn.fotosDanoUrls || []).map(f => im(f, incFH(ts[i++]))).join('');
+    for(const fid of (dn.fotosDano || [])) { const f = await fotoGet(fid); if(f) html += im(f, incFH(ts[i++])); }
+    for(const fid of (dn.fotosRecibo || [])) { const f = await fotoGet(fid); if(f) html += im(f, 'recibo'); }
+    if(dn.firmaReconoce && dn.firmaReconoce.firma) html += '<img src="' + dn.firmaReconoce.firma + '" title="Firma de reconocimiento" style="height:64px;border-radius:8px;background:#fff;border:1px solid #2a3a4a">';
+    if(dn.entrega && dn.entrega.firma) html += '<img src="' + dn.entrega.firma + '" title="Firma de entrega" style="height:64px;border-radius:8px;background:#fff;border:1px solid #2a3a4a">';
+    box.innerHTML = html;
+  });
+  try { const b = document.getElementById('badge-inc'); if(b) b.textContent = danosPendientesN() || ''; } catch(e) {}
 }
 function danoCostoForm(id) {
   const d = getData(); const dn = (d.danos || []).find(x => x.id === id); if(!dn) return;
@@ -7814,6 +8343,302 @@ function renderJornadas() {
     + filas + '</tbody></table></div></div>';
 }
 
+// ===================== v13.61: ESTADO DE PAGO, RETENCIÓN EN GARANTÍA E INCIDENCIAS =====================
+const INC_TIPOS = ['Pared', 'Piso', 'Mueble', 'Puerta', 'Otro'];
+const INC_TIPOS_EN = { Pared: 'Wall', Piso: 'Floor', Mueble: 'Furniture', Puerta: 'Door', Otro: 'Other' };
+const INC_ESTADOS = ['Abierta', 'En proceso', 'Resuelta'];
+const INC_ESTADOS_EN = { 'Abierta': 'Open', 'En proceso': 'In progress', 'Resuelta': 'Resolved' };
+const ZELLE_EMPRESA = '(323) 946-2008';
+const PAGO_ESTADOS = ['Pagado', 'Pendiente', 'Parcial', 'Retenido en garantía'];
+const RET_FORMAS = ['Zelle al ' + ZELLE_EMPRESA, 'Efectivo'];
+
+// Estado de la incidencia: Abierta / En proceso / Resuelta (las viejas se traducen solas)
+function incEstado(dn) {
+  if(!dn) return 'Abierta';
+  if(dn.cerrado || dn.entrega) return 'Resuelta';
+  if(dn.estadoInc && INC_ESTADOS.indexOf(dn.estadoInc) >= 0) return dn.estadoInc;
+  if(+dn.costoReal > 0 || (dn.costos || []).length) return 'En proceso';
+  return 'Abierta';
+}
+function incAbierta(dn) { return incEstado(dn) !== 'Resuelta'; }
+function incTipoTxt(dn, en) { const t = dn.tipo || ''; return en ? (INC_TIPOS_EN[t] || t) : t; }
+// Fecha y hora exactas: "01/12/2026 3:05 pm"
+function incFH(iso, en) {
+  if(!iso) return '';
+  const d = new Date(iso); if(isNaN(d)) return String(iso);
+  let h = d.getHours(); const m = String(d.getMinutes()).padStart(2, '0'); const ap = h >= 12 ? 'pm' : 'am'; h = h % 12 || 12;
+  const f = en ? (d.getMonth() + 1) + '/' + d.getDate() + '/' + d.getFullYear() : String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+  return f + ' ' + h + ':' + m + ' ' + ap;
+}
+function incLocalInput(iso) { const d = iso ? new Date(iso) : new Date(); if(isNaN(d)) return ''; const p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()); }
+function incSumarDias(n) { const d = new Date(); d.setDate(d.getDate() + n); return fechaLocal(d); }
+function incFechaCorta(f, en) { if(!f) return ''; const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(f); if(!m) return f; return en ? (+m[2]) + '/' + (+m[3]) + '/' + m[1] : m[3] + '/' + m[2] + '/' + m[1]; }
+
+// ---- Estado de pago ----
+function pagoEsp(c) { return !!(c && c.pagoEstado && c.pagoEstado !== 'Pagado'); }
+// Lo que del precio NO ha entrado a la cuenta (pendiente, retenido, o aplicado a la reparación). Los totales lo restan.
+function noCobrado(c) {
+  if(!pagoEsp(c)) return 0;
+  const precio = +(c.montoFinal || c.total || 0);
+  return Math.max(0, +(precio - (+c.montoRecibido || 0)).toFixed(2));
+}
+function retencionActiva(c) { return !!(c && c.pagoEstado === 'Retenido en garantía' && c.retencion && +c.retencion.monto > 0); }
+function retencionAbierta(c) { return retencionActiva(c) && !c.retencion.cierre; }
+
+// Formulario de estado de pago (mismo para el celular "t" y la computadora "tm")
+function pagoEstadoHTML(pfx) {
+  const lab = 'display:block;font-size:12px;font-weight:700;margin:8px 0 4px';
+  const inp = 'width:100%;padding:9px;border-radius:8px;border:1px solid #8aa0b8;font-size:15px;box-sizing:border-box';
+  return '<div id="' + pfx + '-pe-box" style="border:1.5px solid #EF9F27;border-radius:10px;padding:10px 12px;margin:6px 0 12px">'
+    + '<label style="' + lab + ';margin-top:0">📌 Estado de pago</label>'
+    + '<select id="' + pfx + '-pe" style="' + inp + '" onchange="pagoEstadoCambio(\'' + pfx + '\')">' + PAGO_ESTADOS.map(s => '<option>' + s + '</option>').join('') + '</select>'
+    + '<div id="' + pfx + '-pe-par" style="display:none"><label style="' + lab + '">¿Cuánto pagó hoy el cliente? ($)</label><input id="' + pfx + '-pe-recibido" type="number" step="0.01" min="0" inputmode="decimal" style="' + inp + '" oninput="pagoEstadoCambio(\'' + pfx + '\')"></div>'
+    + '<div id="' + pfx + '-pe-ret" style="display:none">'
+    + '<label style="' + lab + '">Monto retenido ($) — tú escoges cuánto</label><input id="' + pfx + '-pe-monto" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Ej: lo que calculas que cuesta la reparación" style="' + inp + '" oninput="pagoEstadoCambio(\'' + pfx + '\')">'
+    + '<div style="font-size:11.5px;line-height:1.45;margin-top:4px;opacity:.85">Consejo: retén solo lo que calculas que cuesta la reparación y cobra hoy el resto. Así, si la reparación sale más barata, la diferencia que te deben es poca.</div>'
+    + '<label style="' + lab + '">Motivo</label><input id="' + pfx + '-pe-motivo" placeholder="Ej: daño en la pared del pasillo durante la mudanza" style="' + inp + '">'
+    + '<label style="' + lab + '">Fecha límite para resolver</label><input id="' + pfx + '-pe-limite" type="date" style="' + inp + '">'
+    + '<label style="' + lab + '">Si la reparación cuesta menos, el cliente envía la diferencia por</label><select id="' + pfx + '-pe-forma" style="' + inp + '">' + RET_FORMAS.map(s => '<option>' + s + '</option>').join('') + '</select>'
+    + '</div>'
+    + '<div id="' + pfx + '-pe-info" style="display:none;margin-top:8px;font-size:13px;font-weight:700;color:#B06810"></div>'
+    + '</div>';
+}
+function pagoEstadoPrecio(pfx) {
+  if(pfx === 't') return parseFloat((document.getElementById('t-monto') || {}).value) || ((typeof trabajoActivo !== 'undefined' && trabajoActivo) ? (+trabajoActivo.monto || 0) : 0);
+  const m = parseFloat((document.getElementById('tm-monto') || {}).value) || 0, ds = parseFloat((document.getElementById('tm-descuento') || {}).value) || 0;
+  return Math.max(0, m - ds);
+}
+function pagoEstadoCambio(pfx) {
+  const g = id => document.getElementById(pfx + '-pe' + id);
+  const sel = g(''); if(!sel) return;
+  const v = sel.value, precio = pagoEstadoPrecio(pfx);
+  g('-par').style.display = v === 'Parcial' ? 'block' : 'none';
+  g('-ret').style.display = v === 'Retenido en garantía' ? 'block' : 'none';
+  const lim = g('-limite'); if(lim && !lim.value) lim.value = incSumarDias(14);
+  const info = g('-info'); let txt = '';
+  if(v === 'Pendiente') txt = 'El cliente no paga hoy. Quedan pendientes $' + precio.toFixed(2) + '.';
+  if(v === 'Parcial') { const r = parseFloat(g('-recibido').value) || 0; txt = 'Paga hoy $' + r.toFixed(2) + ' · Queda pendiente $' + Math.max(0, precio - r).toFixed(2) + '.'; }
+  if(v === 'Retenido en garantía') { const r = parseFloat(g('-monto').value) || 0; txt = 'Precio $' + precio.toFixed(2) + ' · Retiene $' + r.toFixed(2) + ' · El cliente paga hoy $' + Math.max(0, precio - r).toFixed(2) + ' (más propina, si da).'; }
+  info.textContent = txt; info.style.display = txt ? 'block' : 'none';
+  const box = g('-box'); if(box) box.style.borderColor = v === 'Pagado' ? '#8aa0b8' : '#EF9F27';
+}
+// Lee el formulario. Para "Pagado" no regresa nada (el trabajo queda exactamente como antes).
+function leerPagoEstado(pfx, precio) {
+  const g = id => document.getElementById(pfx + '-pe' + id);
+  const sel = g(''); const v = sel ? sel.value : 'Pagado';
+  if(!v || v === 'Pagado') return { ok: true, datos: null };
+  precio = +(+precio || 0).toFixed(2);
+  if(v === 'Pendiente') return { ok: true, datos: { pagoEstado: v, montoRecibido: 0, retencion: null } };
+  if(v === 'Parcial') {
+    const r = +(parseFloat(g('-recibido').value) || 0).toFixed(2);
+    if(!(r > 0)) return { ok: false, error: 'Escribe cuánto pagó hoy el cliente.' };
+    if(r >= precio) return { ok: false, error: 'Lo que pagó hoy cubre todo el precio: elige "Pagado".' };
+    return { ok: true, datos: { pagoEstado: v, montoRecibido: r, retencion: null } };
+  }
+  const monto = +(parseFloat(g('-monto').value) || 0).toFixed(2);
+  if(!(monto > 0)) return { ok: false, error: 'Escribe el monto que el cliente retiene.' };
+  if(monto > precio) return { ok: false, error: 'El monto retenido ($' + monto.toFixed(2) + ') no puede ser mayor que el precio del servicio ($' + precio.toFixed(2) + ').' };
+  const motivo = (g('-motivo').value || '').trim(); if(!motivo) return { ok: false, error: 'Escribe el motivo de la retención.' };
+  const lim = g('-limite').value; if(!lim) return { ok: false, error: 'Pon la fecha límite para resolver.' };
+  return { ok: true, datos: { pagoEstado: v, montoRecibido: +(precio - monto).toFixed(2), retencion: { monto, motivo, fechaLimite: lim, formaDif: g('-forma').value || RET_FORMAS[0], creada: new Date().toISOString(), danoIds: [] } } };
+}
+function pagoEstadoReset(pfx) {
+  const s = document.getElementById(pfx + '-pe'); if(!s) return;
+  s.value = 'Pagado'; ['-recibido', '-monto', '-motivo', '-limite'].forEach(k => { const e = document.getElementById(pfx + '-pe' + k); if(e) e.value = ''; });
+  pagoEstadoCambio(pfx);
+}
+function pagoEstadoPoner(pfx, x) {
+  const s = document.getElementById(pfx + '-pe'); if(!s || !x || !x.pagoEstado) { pagoEstadoReset(pfx); return; }
+  s.value = x.pagoEstado;
+  const set = (k, v) => { const e = document.getElementById(pfx + '-pe' + k); if(e && v != null) e.value = v; };
+  if(x.pagoEstado === 'Parcial') set('-recibido', x.montoRecibido);
+  if(x.retencion) { set('-monto', x.retencion.monto); set('-motivo', x.retencion.motivo); set('-limite', x.retencion.fechaLimite); set('-forma', x.retencion.formaDif); }
+  pagoEstadoCambio(pfx);
+}
+
+
+// ---- v13.61: recibo en pantalla del celular (misma lógica que el PDF) ----
+function reciboCampoCtx() {
+  const t = (typeof trabajoActivo !== 'undefined' && trabajoActivo) || {};
+  const g = id => ((document.getElementById(id) || {}).value || '');
+  const monto = parseFloat(g('t-monto')) || (+t.monto || 0);
+  const c = { montoFinal: monto, total: monto, propina: parseFloat(g('t-propina')) || 0, pagoFinal: g('t-pago'), origen: t.origen || '',
+    danos: (function(){ try { return danosDeTrabajo(t.cotId); } catch(e) { return []; } })() };
+  try { const r = leerPagoEstado('t', monto); if(r.ok && r.datos) Object.assign(c, r.datos); } catch(e) {}
+  c._garantia = reciboModoGarantia(c);
+  return c;
+}
+function reciboGarantiaHTML(c, en) {
+  const T = (a, b) => en ? b : a, m = n => '$' + (+n || 0).toFixed(2);
+  const precio = +(c.montoFinal || 0), ret = retencionActiva(c) ? c.retencion : null;
+  const fila = (k, v) => '<tr><td style="padding:3px 8px 3px 0;font-weight:700;color:#3c424a;white-space:nowrap;vertical-align:top">' + k + '</td><td style="padding:3px 0">' + v + '</td></tr>';
+  const caja = (tit, col, html) => '<div style="margin:12px 14px;border:1px solid ' + col + ';border-radius:8px;overflow:hidden"><div style="background:' + col + ';color:#fff;font-weight:800;font-size:11px;padding:6px 10px;letter-spacing:.4px">' + tit + '</div><div style="padding:8px 10px;font-size:12px;color:#19202a">' + html + '</div></div>';
+  let estado = ret ? T('Pago pendiente, retenido en garantía por incidencia', 'Payment pending, withheld as a guarantee due to an incident')
+    : c.pagoEstado === 'Parcial' ? T('Pago parcial', 'Partial payment') : c.pagoEstado === 'Pendiente' ? T('Pago pendiente', 'Payment pending') : T('Incidencia abierta — pendiente de resolver', 'Incident open — pending resolution');
+  const hoy = ret ? precio - ret.monto : (pagoEsp(c) ? (+c.montoRecibido || 0) : precio);
+  let h = '<table style="border-collapse:collapse">' + fila(T('Precio del servicio:', 'Service price:'), '<b>' + m(precio) + '</b>') + fila(T('Estado:', 'Status:'), '<b>' + estado + '</b>');
+  if(ret) h += fila(T('Monto retenido:', 'Amount withheld:'), '<b>' + m(ret.monto) + '</b>') + fila(T('Motivo:', 'Reason:'), escH(ret.motivo || ''));
+  if(hoy > 0) h += fila(T('Pagado el día del servicio:', 'Paid on the service day:'), m(hoy) + (c.pagoFinal ? ' (' + escH(c.pagoFinal) + ')' : ''));
+  if(!ret && pagoEsp(c)) h += fila(T('Saldo pendiente:', 'Balance due:'), '<b>' + m(noCobrado(c)) + '</b>');
+  h += '</table>';
+  let out = caja(T('RESUMEN DE COBRO', 'PAYMENT SUMMARY'), '#143F74', h);
+  (c.danos || []).filter(x => x && (x.articulo || x.tipo)).forEach(x => {
+    const fotos = incFotosRecibo(x).slice(0, 6);
+    const ub = [x.ubicacion || '', x.gps && x.gps.lat ? 'GPS: ' + (+x.gps.lat).toFixed(6) + ', ' + (+x.gps.lng).toFixed(6) : ''].filter(Boolean).join(' · ');
+    let hi = '<table style="border-collapse:collapse">' + fila(T('Tipo de daño:', 'Type of damage:'), escH([incTipoTxt(x, en), x.articulo && x.articulo !== x.tipo ? x.articulo : ''].filter(Boolean).join(' — ')))
+      + fila(T('Descripción:', 'Description:'), escH(x.descripcion || '')) + fila(T('Fecha y hora exactas:', 'Exact date and time:'), escH(incFH(x.fechaHora, en)))
+      + fila(T('Ubicación:', 'Location:'), escH(ub || c.origen || '—'))
+      + (x.solucion ? fila(T('Compromiso de la empresa:', 'Company commitment:'), escH(danoSolucionTxt(x, en))) : '')
+      + fila(T('Estado:', 'Status:'), escH(en ? (INC_ESTADOS_EN[incEstado(x)] || incEstado(x)) : incEstado(x))) + '</table>';
+    if(fotos.length) hi += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">' + fotos.map(f => '<div style="text-align:center"><img src="' + f.src + '" style="width:92px;height:70px;object-fit:cover;border-radius:4px"><div style="font-size:9px;color:#646C76">' + escH(incFH(f.ts, en)) + '</div></div>').join('') + '</div>';
+    out += caja(T('INCIDENCIA REGISTRADA', 'INCIDENT RECORDED'), '#B06810', hi);
+  });
+  if(ret) {
+    const porZelle = String(ret.formaDif || '').indexOf('Zelle') === 0;
+    const via = en ? (porZelle ? 'by Zelle to ' + ZELLE_EMPRESA : 'in cash') : (porZelle ? 'por Zelle al ' + ZELLE_EMPRESA : 'en efectivo');
+    const lim = incFechaCorta(ret.fechaLimite, en);
+    const cs = en ? ['The customer withholds ' + m(ret.monto) + ' of the service payment until the damage is repaired.', 'The repair is paid with the amount withheld from the service payment (' + m(ret.monto) + '): Mudanzas Express LA will handle the repair or pay whoever performs it using that withheld amount.', 'If the repair costs less than the amount withheld, the customer will send the difference to Mudanzas Express LA ' + via + '.', 'If the repair costs the same as or more than the amount withheld, the customer owes nothing further.', 'Deadline to resolve and send the difference: ' + lim + '.']
+      : ['El cliente retiene ' + m(ret.monto) + ' del pago del servicio hasta que se repare el daño.', 'La reparación se paga con el monto retenido del pago del servicio (' + m(ret.monto) + '): Mudanzas Express LA se encarga de la reparación o le paga a quien la haga con ese monto retenido.', 'Si la reparación cuesta menos que el monto retenido, el cliente envía la diferencia a Mudanzas Express LA ' + via + '.', 'Si cuesta igual o más, el cliente no debe nada más.', 'Fecha límite para resolver y enviar la diferencia: ' + lim + '.'];
+    out += caja(T('CONDICIONES ACORDADAS', 'AGREED CONDITIONS'), '#143F74', '<ol style="margin:0;padding-left:18px">' + cs.map(x => '<li style="margin:2px 0">' + escH(x) + '</li>').join('') + '</ol>');
+  }
+  return out;
+}
+function pagoEstadoSlots() { ['t', 'tm'].forEach(p => { const sl = document.getElementById(p + '-pe-slot'); if(sl && !sl.innerHTML.trim()) sl.innerHTML = pagoEstadoHTML(p); }); }
+if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pagoEstadoSlots); else setTimeout(pagoEstadoSlots, 0);
+
+// ---- Recibo: fotos de la incidencia (ya cargadas como imagen) ----
+function incFotosRecibo(dn) {
+  if(Array.isArray(dn._fotosPdf)) return dn._fotosPdf;
+  const ts = dn.fotosTs || [];
+  const fs = (dn.fotos || []).filter(f => String(f).indexOf('data:') === 0);
+  if(fs.length) return fs.map((src, i) => ({ src, ts: ts[i] || dn.fechaHora || '' }));
+  const us = (dn.fotosDanoUrls || []).filter(f => String(f).indexOf('data:') === 0);
+  if(us.length) return us.map((src, i) => ({ src, ts: ts[i] || dn.fechaHora || '' }));
+  if((dn.thumbs || []).length) return dn.thumbs.map((src, i) => ({ src, ts: ts[i] || dn.fechaHora || '' }));
+  if(dn.thumb) return [{ src: dn.thumb, ts: ts[0] || dn.fechaHora || '' }];
+  return [];
+}
+// En la computadora las fotos viven en IndexedDB: se cargan antes de armar el recibo
+async function incCargarFotosRecibo(c) {
+  for(const dn of (c.danos || [])) {
+    if(Array.isArray(dn._fotosPdf)) continue;
+    const ts = dn.fotosTs || []; const out = [];
+    (dn.fotosDanoUrls || []).forEach(src => { if(String(src).indexOf('data:') === 0) out.push({ src, ts: ts[out.length] || dn.fechaHora || '' }); });
+    for(const fid of (dn.fotosDano || [])) { try { const f = await fotoGet(fid); if(f) out.push({ src: f, ts: ts[out.length] || dn.fechaHora || '' }); } catch(e) {} }
+    dn._fotosPdf = out.slice(0, 6);
+  }
+  return c;
+}
+
+// ---- Recibo: RESUMEN DE COBRO + INCIDENCIA REGISTRADA + CONDICIONES ACORDADAS ----
+// Solo se dibuja cuando hay incidencia abierta, retención o pago incompleto. Si no, el recibo sale igual que siempre.
+function reciboModoGarantia(c) {
+  const incs = (c.danos || []).filter(x => x && (x.articulo || x.tipo));
+  return pagoEsp(c) || incs.some(incAbierta);
+}
+function dibujarReciboGarantia(doc, c, idioma, y) {
+  const en = idioma === 'en';
+  const NAVY = [20, 63, 116], ORANGE = [176, 104, 16], GRIS = [100, 108, 118];
+  const precio = +(c.montoFinal || c.total || 0);
+  const ret = retencionActiva(c) ? c.retencion : null;
+  const cierre = ret && ret.cierre ? ret.cierre : null;
+  const incs = (c.danos || []).filter(x => x && (x.articulo || x.tipo));
+  const sec = (t, color) => {
+    if(y > 262) { doc.addPage(); y = 20; }
+    color = color || NAVY;
+    doc.setFillColor(color[0], color[1], color[2]); doc.rect(12, y - 4, 186, 8, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setTextColor(255, 255, 255); doc.setFontSize(8.5); doc.text(t, 16, y + 0.5); y += 9;
+    doc.setTextColor(30, 30, 30); doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5);
+  };
+  const fila = (k, v, negrita) => {
+    const l = doc.splitTextToSize(String(v == null || v === '' ? '—' : v), 120);
+    if(y + l.length * 4.2 > 272) { doc.addPage(); y = 20; }
+    doc.setFont('helvetica', 'bold'); doc.setTextColor(60, 66, 74); doc.text(k, 16, y);
+    doc.setFont('helvetica', negrita ? 'bold' : 'normal'); doc.setTextColor(25, 30, 38); doc.text(l, 72, y);
+    y += l.length * 4.2 + 1.6;
+  };
+  const parrafo = (t) => { const l = doc.splitTextToSize(t, 176); if(y + l.length * 4 > 272) { doc.addPage(); y = 20; } doc.text(l, 16, y); y += l.length * 4 + 1.5; };
+
+  // ── RESUMEN DE COBRO ──
+  sec(en ? 'PAYMENT SUMMARY' : 'RESUMEN DE COBRO');
+  fila(en ? 'Service price:' : 'Precio del servicio:', '$' + precio.toFixed(2), true);
+  let estado;
+  if(ret && !cierre) estado = en ? 'Payment pending, withheld as a guarantee due to an incident' : 'Pago pendiente, retenido en garantía por incidencia';
+  else if(ret && cierre) estado = en ? 'Incident closed — guarantee settled' : 'Incidencia cerrada — garantía liquidada';
+  else if(c.pagoEstado === 'Parcial') estado = en ? 'Partial payment' : 'Pago parcial';
+  else if(c.pagoEstado === 'Pendiente') estado = en ? 'Payment pending' : 'Pago pendiente';
+  else estado = en ? 'Incident open — pending resolution' : 'Incidencia abierta — pendiente de resolver';
+  fila(en ? 'Status:' : 'Estado:', estado, true);
+  const recibidoHoy = ret ? +(precio - ret.monto).toFixed(2) : (pagoEsp(c) ? +(+c.montoRecibido || 0) : precio);
+  if(ret) fila(en ? 'Amount withheld:' : 'Monto retenido:', '$' + (+ret.monto).toFixed(2), true);
+  if(ret && ret.motivo) fila(en ? 'Reason:' : 'Motivo:', ret.motivo);
+  const forma = c.pagoFinal ? ' (' + c.pagoFinal + ')' : '';
+  if(recibidoHoy > 0) fila(en ? 'Paid on the service day:' : 'Pagado el día del servicio:', '$' + recibidoHoy.toFixed(2) + forma);
+  if(!ret && pagoEsp(c)) fila(en ? 'Balance due:' : 'Saldo pendiente:', '$' + noCobrado(c).toFixed(2), true);
+  if((+c.propina || 0) > 0) fila(en ? 'Tip:' : 'Propina:', '$' + (+c.propina).toFixed(2));
+  if(cierre) {
+    fila(en ? 'Actual repair cost:' : 'Costo real de la reparación:', '$' + (+cierre.costoReal || 0).toFixed(2));
+    fila(en ? 'Amount applied to the repair:' : 'Monto aplicado a la reparación:', '$' + (+cierre.aplicado || 0).toFixed(2));
+    fila(en ? 'Difference sent by the customer:' : 'Diferencia enviada por el cliente:', '$' + (+cierre.diferencia || 0).toFixed(2) + (cierre.formaDif && +cierre.diferencia > 0 ? ' (' + cierre.formaDif + ')' : ''));
+    fila(en ? 'Closing date:' : 'Fecha de cierre:', incFechaCorta(cierre.fecha, en));
+  }
+  y += 3;
+
+  // ── INCIDENCIA REGISTRADA ──
+  incs.forEach((x, n) => {
+    sec((en ? 'INCIDENT RECORDED' : 'INCIDENCIA REGISTRADA') + (incs.length > 1 ? ' ' + (n + 1) : ''), ORANGE);
+    fila(en ? 'Type of damage:' : 'Tipo de daño:', [incTipoTxt(x, en), x.articulo && x.articulo !== x.tipo ? x.articulo : ''].filter(Boolean).join(' — '));
+    fila(en ? 'Description:' : 'Descripción:', x.descripcion || '');
+    fila(en ? 'Exact date and time:' : 'Fecha y hora exactas:', incFH(x.fechaHora, en) || incFechaCorta(x.fecha, en));
+    const ub = [x.ubicacion || '', x.gps && x.gps.lat ? 'GPS: ' + (+x.gps.lat).toFixed(6) + ', ' + (+x.gps.lng).toFixed(6) : ''].filter(Boolean).join(' · ');
+    fila(en ? 'Location:' : 'Ubicación:', ub || (c.origen || ''));
+    if(x.solucion) fila(en ? 'Company commitment:' : 'Compromiso de la empresa:', danoSolucionTxt(x, en) + (x.compromiso ? '. ' + x.compromiso : ''));
+    fila(en ? 'Status:' : 'Estado:', en ? (INC_ESTADOS_EN[incEstado(x)] || incEstado(x)) : incEstado(x));
+    if(x.firmaReconoce && x.firmaReconoce.fechaHora) fila(en ? 'Acknowledged by customer:' : 'Reconocida por el cliente:', (en ? 'Signed on ' : 'Firmada el ') + incFH(x.firmaReconoce.fechaHora, en));
+    const fotos = incFotosRecibo(x).slice(0, 6);
+    if(fotos.length) {
+      const W = 43, H = 32, gap = 3.5;
+      doc.setFont('helvetica', 'bold'); doc.setTextColor(60, 66, 74); doc.text(en ? 'Photos:' : 'Fotos:', 16, y); y += 2.5;
+      for(let i = 0; i < fotos.length; i += 4) {
+        if(y + H + 8 > 272) { doc.addPage(); y = 20; }
+        fotos.slice(i, i + 4).forEach((f, k) => {
+          const xx = 16 + k * (W + gap);
+          try { doc.addImage(f.src, 'JPEG', xx, y, W, H); } catch(e) { try { doc.addImage(f.src, 'PNG', xx, y, W, H); } catch(e2) { doc.setDrawColor(200, 200, 200); doc.rect(xx, y, W, H); } }
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(6.8); doc.setTextColor(GRIS[0], GRIS[1], GRIS[2]);
+          doc.text(incFH(f.ts, en) || '', xx + W / 2, y + H + 3.2, { align: 'center' });
+        });
+        y += H + 7; doc.setFontSize(8.5);
+      }
+    }
+    y += 2;
+  });
+
+  // ── CONDICIONES ACORDADAS ──
+  if(ret) {
+    sec(en ? 'AGREED CONDITIONS' : 'CONDICIONES ACORDADAS');
+    const lim = incFechaCorta(ret.fechaLimite, en);
+    const porZelle = String(ret.formaDif || '').indexOf('Zelle') === 0;
+    const via = en ? (porZelle ? 'by Zelle to ' + ZELLE_EMPRESA : 'in cash') : (porZelle ? 'por Zelle al ' + ZELLE_EMPRESA : 'en efectivo');
+    const conds = en ? [
+      'The customer withholds $' + (+ret.monto).toFixed(2) + ' of the service payment until the damage is repaired.',
+      'The repair is paid with the amount withheld from the service payment ($' + (+ret.monto).toFixed(2) + '): Mudanzas Express LA will handle the repair or pay whoever performs it using that withheld amount.',
+      'If the repair costs less than the amount withheld, the customer will send the difference to Mudanzas Express LA ' + via + '.',
+      'If the repair costs the same as or more than the amount withheld, the customer owes nothing further.',
+      'Deadline to resolve and send the difference: ' + lim + '.'
+    ] : [
+      'El cliente retiene $' + (+ret.monto).toFixed(2) + ' del pago del servicio hasta que se repare el daño.',
+      'La reparación se paga con el monto retenido del pago del servicio ($' + (+ret.monto).toFixed(2) + '): Mudanzas Express LA se encarga de la reparación o le paga a quien la haga con ese monto retenido.',
+      'Si la reparación cuesta menos que el monto retenido, el cliente envía la diferencia a Mudanzas Express LA ' + via + '.',
+      'Si cuesta igual o más, el cliente no debe nada más.',
+      'Fecha límite para resolver y enviar la diferencia: ' + lim + '.'
+    ];
+    conds.forEach((t, i) => parrafo((i + 1) + '. ' + t));
+    y += 3;
+  }
+  doc.setTextColor(30, 30, 30);
+  return y;
+}
+
 // v13.26: el mismo recibo sirve para la computadora y para la app de campo
 function construirReciboPDF(c, idioma) {
   idioma = idioma || 'es';
@@ -8019,8 +8844,11 @@ function construirReciboPDF(c, idioma) {
     doc.text(invLines, 16, y+2); y += invLines.length*4+8;
   }
 
+  // ── v13.61: si hay incidencia abierta, retención o pago incompleto: RESUMEN DE COBRO + INCIDENCIA + CONDICIONES ──
+  const _garantia = reciboModoGarantia(c);
+  if(_garantia) y = dibujarReciboGarantia(doc, c, idioma, y);
   // ── v13.49: INCIDENCIAS REGISTRADAS DURANTE EL SERVICIO ──
-  const _dnRec = (c.danos || []).filter(x => x && x.articulo);
+  const _dnRec = _garantia ? [] : (c.danos || []).filter(x => x && x.articulo);
   if(_dnRec.length) {
     const enR = idioma === 'en';
     const bloques = _dnRec.map(x => {
@@ -8046,6 +8874,12 @@ function construirReciboPDF(c, idioma) {
   if(c.notas) notasPartes.push((idioma==='en'?'Job notes: ':'Notas del trabajo: ') + c.notas);
   if(c.obsFinales) notasPartes.push((idioma==='en'?'Final notes: ':'Observaciones: ') + c.obsFinales);
   const _danos = (c.danos || []).filter(x => x && x.articulo);
+  if(_garantia) {
+    const _rec = Math.max(0, monto - noCobrado(c));
+    notasPartes.push(idioma==='en'
+      ? 'We appreciate your trust. ' + (_rec > 0 ? 'Amount received: $' + _rec.toFixed(2) + ' via ' + (c.pagoFinal||'—') + '. ' : '') + 'See the payment summary' + (_danos.length ? ', the incident recorded' : '') + (retencionActiva(c) ? ' and the agreed conditions' : '') + ' in this receipt.'
+      : 'Agradecemos su confianza. ' + (_rec > 0 ? 'Monto recibido: $' + _rec.toFixed(2) + ' mediante ' + (c.pagoFinal||'—') + '. ' : '') + 'Consulte el resumen de cobro' + (_danos.length ? ', la incidencia registrada' : '') + (retencionActiva(c) ? ' y las condiciones acordadas' : '') + ' en este recibo.');
+  } else
   notasPartes.push(idioma==='en'
     ? 'We appreciate your trust. Payment received in full via ' + (c.pagoFinal||'—') + '. ' + (_danos.length ? 'Your belongings were transported and delivered as agreed, except for the incident recorded in this receipt, which Mudanzas Express LA will resolve as described.' : 'Your belongings were transported and delivered as agreed.')
     : 'Agradecemos su confianza. Pago recibido en su totalidad mediante ' + (c.pagoFinal||'—') + '. ' + (_danos.length ? 'Sus pertenencias fueron transportadas y entregadas conforme a lo acordado, con excepción de la incidencia registrada en este recibo, que Mudanzas Express LA atenderá según lo descrito.' : 'Sus pertenencias fueron transportadas y entregadas conforme a lo acordado.'));
@@ -8054,7 +8888,7 @@ function construirReciboPDF(c, idioma) {
 
   const _descR = +c.descuentoFinal || 0;
   const _split = !!(c.formaPago2 && +c.montoPago2 > 0);
-  const filasTotales = 2 + ((c.propina||0)>0?1:0) + (c.refPago?1:0) + (_descR>0?2:0) + (_split?1:0);
+  const filasTotales = 2 + ((c.propina||0)>0?1:0) + (c.refPago?1:0) + (_descR>0?2:0) + (_split?1:0) + (_garantia && noCobrado(c) > 0 ? 1 : 0);
   const altoTotales = 14 + filasTotales*6 + 8;
   const altoNotas = 12 + notasLines.length*3.6;
   const altoBloque = Math.max(altoTotales, altoNotas, 34);
@@ -8084,8 +8918,20 @@ function construirReciboPDF(c, idioma) {
   }
   doc.setDrawColor(170,190,215); doc.setLineWidth(0.3); doc.line(123, yT-2, 193, yT-2); yT += 3;
   doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(NAVY[0],NAVY[1],NAVY[2]);
+  if(_garantia) {
+    const _nc = noCobrado(c), _rc = Math.max(0, monto - _nc) + (Number(c.propina)||0);
+    doc.text(idioma==='en'?'RECEIVED:':'RECIBIDO:', 123, yT);
+    doc.text('$'+_rc.toFixed(2), 193, yT, {align:'right'}); yT += 6;
+    if(_nc > 0) {
+      const _cerr = retencionActiva(c) && c.retencion.cierre;
+      const _lbl = retencionActiva(c) ? (_cerr ? (idioma==='en'?'Applied to repair:':'Aplicado a reparación:') : (idioma==='en'?'Withheld (guarantee):':'Retenido en garantía:')) : (idioma==='en'?'Balance due:':'Saldo pendiente:');
+      doc.setFontSize(9.5); doc.setTextColor(176,104,16);
+      doc.text(_lbl, 123, yT); doc.text('$'+_nc.toFixed(2), 193, yT, {align:'right'}); yT += 6;
+    }
+  } else {
   doc.text(idioma==='en'?'TOTAL PAID:':'TOTAL PAGADO:', 123, yT);
   doc.text('$'+totalPagado.toFixed(2), 193, yT, {align:'right'}); yT += 6;
+  }
   doc.setFont('helvetica','normal'); doc.setFontSize(7.6); doc.setTextColor(GRIS[0],GRIS[1],GRIS[2]);
   if(_split) {
     const f1 = c.formaPago1 || String(c.pagoFinal || '').split(' + ')[0] || '—';
@@ -8100,7 +8946,15 @@ function construirReciboPDF(c, idioma) {
   // ── FIRMAS: CLIENTE Y EMPRESA, LADO A LADO, MISMO TAMAÑO ──
   if(y > 215) { doc.addPage(); y = 20; }
   doc.setFontSize(9); doc.setFont('helvetica','bold'); doc.setTextColor(20,63,116);
-  doc.text(L.firma_tit, 105, y, {align:'center'}); y += 6;
+  doc.text(_garantia ? (idioma==='en' ? 'CUSTOMER ACKNOWLEDGMENT OF THE SERVICE, PAYMENT STATUS AND CONDITIONS' : 'CONFORMIDAD DEL CLIENTE CON EL SERVICIO, EL ESTADO DE PAGO Y LAS CONDICIONES') : L.firma_tit, 105, y, {align:'center'}); y += 6;
+  if(_garantia) {
+    const _acep = idioma==='en'
+      ? 'By signing, the customer accepts the service received' + (retencionActiva(c) ? ', the amount withheld' : ', the payment status') + ((c.danos||[]).length ? ', the incident recorded' : '') + (retencionActiva(c) ? ' and the agreed conditions' : '') + ' described in this receipt.'
+      : 'Con su firma, el cliente acepta el servicio recibido' + (retencionActiva(c) ? ', el monto retenido' : ', el estado de pago') + ((c.danos||[]).length ? ', la incidencia registrada' : '') + (retencionActiva(c) ? ' y las condiciones acordadas' : '') + ' que se describen en este recibo.';
+    const _al = doc.splitTextToSize(_acep, 176);
+    doc.setFont('helvetica','normal'); doc.setFontSize(7.8); doc.setTextColor(60,66,74);
+    doc.text(_al, 105, y, {align:'center'}); y += _al.length*3.6 + 2;
+  }
 
   const colLeft = 15, colRight = 105, colW = 90, boxH = 28;
   doc.setDrawColor(20,63,116); doc.setLineWidth(0.3);
@@ -8138,7 +8992,10 @@ function construirReciboPDF(c, idioma) {
   // ── TEXTO LEGAL ──
   doc.setDrawColor(200,200,200); doc.line(15,y,195,y); y+=4;
   doc.setFontSize(7); doc.setTextColor(110,110,110); doc.setFont('helvetica','normal');
-  const legalLines = doc.splitTextToSize(L.legal, 178);
+  const _legal = _garantia ? (idioma==='en'
+    ? 'This document is the official proof of service provided by Mudanzas Express LA and records the payment status of the service described herein, including any amount withheld and the agreed conditions. Any damage claim must be reported on the day of service, before our crew departs, so it can be recorded and addressed. The company\'s liability is limited to the items declared in this document.'
+    : 'Este documento constituye el comprobante oficial del servicio prestado por Mudanzas Express LA y registra el estado de pago del servicio aquí descrito, incluido cualquier monto retenido y las condiciones acordadas. Toda reclamación por daños deberá notificarse el mismo día del servicio, antes de que nuestro personal se retire, para su registro y atención. La responsabilidad de la empresa se limita a los artículos declarados en este documento.') : L.legal;
+  const legalLines = doc.splitTextToSize(_legal, 178);
   doc.text(legalLines, 15, y); y += legalLines.length*3.5+6;
 
   // ── GRACIAS ──
@@ -8422,7 +9279,7 @@ function exportarExcel(tipo) {
     const h = ['Folio Recibo','ID Cotización','Fecha Terminado','Cliente','Teléfono','Origen','Destino','Canal','Cobrado','Propina','Total Cobrado','Pago Ayudante','Renta Camión','Ganancia Real','Forma Pago','Ref. Zelle','Vehículo','Ayudante Nombre','Tipo Renta','Notas','Observaciones'];
     let totCobrado=0, totPropina=0, totTotalCobrado=0, totAyudante=0, totRenta=0, totGanancia=0;
     const rows = term.map(c => {
-      const cobrado = +(c.montoFinal||c.total||0).toFixed(2);
+      const cobrado = +((c.montoFinal||c.total||0) - noCobrado(c)).toFixed(2);
       const propina = +(c.propina||0).toFixed(2);
       const totalCobrado = +(cobrado + propina).toFixed(2);
       const pagoAy = +(c.pagoAyudante||0).toFixed(2);
@@ -8470,7 +9327,7 @@ function exportarExcel(tipo) {
       const k = c.canal ? (canalLabel(c.canal)+(c.canalNombre?' · '+c.canalNombre:'')) : 'Sin canal';
       if(!porCanal[k]) porCanal[k] = {trabajos:0, cobrado:0, propina:0};
       porCanal[k].trabajos++;
-      porCanal[k].cobrado += +(c.montoFinal||c.total||0);
+      porCanal[k].cobrado += +(c.montoFinal||c.total||0) - noCobrado(c);
       porCanal[k].propina += +(c.propina||0);
     });
     const hCanal = ['Canal de origen','Trabajos','Cobrado','Propina','Total'];
@@ -8603,19 +9460,19 @@ function exportarExcel(tipo) {
     try {
       const dns = (d.danos || []);
       if(dns.length) {
-        const filasD = dns.map(x => [x.fecha, x.cotId, x.cliente, x.articulo, x.descripcion, x.solucion, danoEstimado(x), +x.costoReal || 0, danoEstadoInfo(x).txt.replace(/^\S+\s/, ''), x.entrega ? (x.entrega.fecha + ' · ' + (x.entrega.nombreRecibe || '')) : '', x.reportadoPor || '']);
+        const filasD = dns.map(x => [x.fecha, x.cotId, x.cliente, x.articulo, x.descripcion, x.solucion, danoEstimado(x), +x.costoReal || 0, incEstado(x) + (x.tipo ? ' · ' + x.tipo : '') + (x.fechaLimite ? ' · límite ' + x.fechaLimite : ''), x.entrega ? (x.entrega.fecha + ' · ' + (x.entrega.nombreRecibe || '')) : '', x.reportadoPor || '']);
         const totD = dns.reduce((s, x) => s + (+x.costoReal || 0), 0);
         const wsd = XLSX.utils.aoa_to_sheet([['Fecha','Trabajo','Cliente','Artículo','Qué pasó','Solución','Costo estimado','Costo real $','Estado','Entregado (fecha · recibió)','Reportó'], ...filasD, [], ['','','','','','','TOTAL PERDIDO:', +totD.toFixed(2)]]);
         wsd['!cols'] = [{wch:11},{wch:10},{wch:22},{wch:26},{wch:40},{wch:22},{wch:16},{wch:12},{wch:30},{wch:26},{wch:14}];
-        XLSX.utils.book_append_sheet(wb, wsd, 'Daños');
+        XLSX.utils.book_append_sheet(wb, wsd, 'Incidencias');
       }
     } catch(e) {}
   }
 
   if(tipo === 'completo') {
     const terminados = d.cots.filter(c=>c.estatus==='terminado');
-    const ingresos = terminados.reduce((a,c)=>a+(c.montoFinal||0)+(c.propina||0),0);
-    const soloTrabajo = terminados.reduce((a,c)=>a+(c.montoFinal||0),0);
+    const ingresos = terminados.reduce((a,c)=>a+(c.montoFinal||0)-noCobrado(c)+(c.propina||0),0);
+    const soloTrabajo = terminados.reduce((a,c)=>a+(c.montoFinal||0)-noCobrado(c),0);
     const soloPropinas = terminados.reduce((a,c)=>a+(c.propina||0),0);
     const gasG = (d.gas||[]).reduce((a,g)=>a+(g.monto||0),0);
     const gasGG = (d.gg||[]).reduce((a,g)=>a+(g.monto||0),0);
@@ -9814,7 +10671,7 @@ async function enviarAsistente() {
   // Recopilar contexto de datos
   var d = getData();
   var terminados = (d.cots||[]).filter(function(c){return c.estatus==='terminado';});
-  var ingresos = terminados.reduce(function(a,c){return a+(c.montoFinal||0)+(c.propina||0);},0);
+  var ingresos = terminados.reduce(function(a,c){return a+(c.montoFinal||0)-noCobrado(c)+(c.propina||0);},0);
   var gasGas = (d.gas||[]).reduce(function(a,g){return a+(g.monto||0);},0);
   var gasGen = (d.gg||[]).reduce(function(a,g){return a+(g.monto||0);},0);
   var gasAy = ayGastoTotal(d);
@@ -10017,6 +10874,7 @@ async function verificarTerminadosCampo() {
           huboDificultad:  t.huboDificultad  || false,
           horaInicio: t.horaInicio || '', horaFin: t.horaFin || '',
           ultimaVuelta: t.ultimaVuelta || null,
+          pagoEstado: t.pagoEstado || '', montoRecibido: +t.montoRecibido || 0, retencion: t.retencion || null,
           fechaTerminado:  t.fechaTerminado  || new Date().toISOString()
         };
         cambioLocal = true;
@@ -10059,6 +10917,7 @@ async function verificarTerminadosCampo() {
             huboDificultad:  t.huboDificultad  || false,
           horaInicio: t.horaInicio || '', horaFin: t.horaFin || '',
           ultimaVuelta: t.ultimaVuelta || null,
+          pagoEstado: t.pagoEstado || '', montoRecibido: +t.montoRecibido || 0, retencion: t.retencion || null,
             fechaTerminado:  t.fechaTerminado  || new Date().toISOString()
           };
           saveData(dx);
@@ -10124,7 +10983,7 @@ async function importarRegistroDesdeScript(id) {
   var data = await res.json();
   if(!data.ok||!data.registro) throw new Error(data.error||'No encontrado');
   var reg = data.registro;
-  if(/^(GASTO|VIAJE|COMP|VJLOCK|VJDONE|USR|EQREV|EQRST|EQPIN|EQCFG|TERM|DIR|DANO|DANOENT|DANOCIERRE|JORNADA)-/.test(String(reg.id || id))) { await importarRegistroEspecial(reg, String(reg.id || id)); return; }
+  if(/^(GASTO|VIAJE|COMP|VJLOCK|VJDONE|USR|EQREV|EQRST|EQPIN|EQCFG|TERM|DIR|DANO|DANOENT|DANOCIERRE|DANOCOSTO|DANOFIRMA|JORNADA)-/.test(String(reg.id || id))) { await importarRegistroEspecial(reg, String(reg.id || id)); return; }
   var d = getData();
   var registro = { id:reg.id, fecha:reg.fecha||new Date().toISOString(), nombre:reg.nombre||'', tel:reg.tel||'', cotId:reg.cotId||'', direccion:reg.direccion||'', notas:reg.notas||'', fotosTrabajo:reg.fotosTrabajo||[], fotosDanado:reg.fotosDanado||[] };
   var idx = d.campo.findIndex(function(r){ return r.id===registro.id; });
@@ -10389,7 +11248,7 @@ initDarkMode();
         <div class="card-title">⚠️ Incidencias del servicio</div>
         <div style="font-size:12px;color:#b0c4d8;margin-bottom:8px">Si algo se dañó, regístralo aquí con foto <b>en ese momento</b>. Aparece en el recibo del cliente y llega a la computadora como costo pendiente.</div>
         <div id="campo-danos-lista"></div>
-        <button class="btn" style="width:100%;margin-top:8px;border-color:#EF9F27;color:#fcd34d" onclick="danoAbrirForm()">➕ Reportar un daño</button>
+        <button class="btn" style="width:100%;margin-top:8px;border-color:#EF9F27;color:#fcd34d" onclick="danoAbrirForm()">➕ Registrar incidencia</button>
       </div>
 
       <!-- v13: Lista de salida (la marca el ayudante antes de irse) -->
@@ -10515,6 +11374,7 @@ initDarkMode();
       <input id="t-propina" type="number" placeholder="0.00" step="0.01" min="0" oninput="actualizarTotalCampo()">
       <div id="t-total-display" style="display:none;background:#EF9F2720;border-radius:8px;padding:8px;margin-bottom:8px;font-size:14px;color:#996600;font-weight:700;text-align:center"></div>
 
+      <div id="t-pe-slot"></div>
       <!-- PAGO 1 (principal) -->
       <label>💳 Forma de pago principal *</label>
       <select id="t-pago" onchange="mostrarQRZelle()">
@@ -11699,10 +12559,22 @@ async function enviarTerminado() {
   const pago = document.getElementById('t-pago').value;
 
   if(!cotId) { mostrarEstado('terminar-status', '⚠️ No hay un trabajo asignado para terminar todavía.', 'error'); return; }
+  // v13.61: estado de pago
+  const _pe = leerPagoEstado('t', monto);
+  if(!_pe.ok) { alert('⚠️ ' + _pe.error); try { document.getElementById('t-pe-box').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch(e) {} return; }
+  if(_pe.datos && _pe.datos.retencion) {
+    const _inc = danosDeTrabajo(cotId).filter(x => incAbierta(x));
+    if(!_inc.length) {
+      if(confirm('Para retener el pago hay que registrar la INCIDENCIA (tipo de daño, fotos, fecha y hora).\n\nAceptar = registrarla ahora\nCancelar = seguir sin incidencia')) { try { danoAbrirForm(); } catch(e) {} return; }
+      if(!confirm('¿Terminar con pago retenido pero SIN incidencia registrada?')) return;
+    }
+    _pe.datos.retencion.danoIds = _inc.map(x => x.id);
+  }
+  const _cobraHoy = _pe.datos ? _pe.datos.montoRecibido : monto;
   // v13.28: con dos formas de pago, la suma debe dar el total
   if(document.getElementById('t-pago2-activo') && document.getElementById('t-pago2-activo').checked) {
     const a = parseFloat(document.getElementById('t-monto-pago1').value) || 0, b = parseFloat(document.getElementById('t-monto-pago2').value) || 0;
-    const debe = monto + propina, diff = +(a + b - debe).toFixed(2);
+    const debe = _cobraHoy + propina, diff = +(a + b - debe).toFixed(2);
     if(!(a > 0 && b > 0)) { alert('⚠️ Escribe cuánto pagó con cada forma de pago (las dos).'); return; }
     if(diff > 0.009) {
       if(confirm('💵 Entre los dos pagos recibiste $' + (a + b).toFixed(2) + ', o sea $' + diff.toFixed(2) + ' más de lo que se cobra.\n\nAceptar = es COBRO EXTRA (sube el precio del trabajo)\nCancelar = elegir otra cosa')) { pagoSobranteComo('extra'); return enviarTerminado(); }
@@ -11765,6 +12637,7 @@ async function enviarTerminado() {
     horasTrabajadas,
     huboDificultad,
     ...campoHorario(),
+    ...(_pe.datos || {}),
     ayudanteId: CAMPO_AYUDANTE_ID,
     fechaTerminado: new Date().toISOString()
   };
@@ -11814,6 +12687,7 @@ async function enviarTerminado() {
           huboDificultad,
           horaInicio: payload.horaInicio || '',
           horaFin: payload.horaFin || '',
+          pagoEstado: payload.pagoEstado || '', montoRecibido: +payload.montoRecibido || 0, retencion: payload.retencion || null,
           fechaTerminado: new Date().toISOString()
         };
       }
@@ -11893,6 +12767,7 @@ async function enviarTerminado() {
     document.getElementById('t-propina').value = '';
     document.getElementById('t-total-display').style.display = 'none';
     document.getElementById('t-ref').value = '';
+    try { pagoEstadoReset('t'); } catch(e) {}
     document.getElementById('t-obs').value = '';
     try { renderDetallesTrabajo('campo-detalles'); } catch(e) {}
     const p2a = document.getElementById('t-pago2-activo');
@@ -12133,15 +13008,16 @@ function imprimirRecibo(idioma) {
     </div>
   </div>`}
 
-  <div class="total-band">
-    <div class="tlbl">${t2('TOTAL PAGADO:','TOTAL PAID:')}</div>
-    <div class="tval">$${totalConPropina.toFixed(2)}</div>
-  </div>
+  ${(function(){ const _c = reciboCampoCtx(); if(!_c._garantia) return '<div class="total-band"><div class="tlbl">' + t2('TOTAL PAGADO:','TOTAL PAID:') + '</div><div class="tval">$' + totalConPropina.toFixed(2) + '</div></div>';
+    const _nc = noCobrado(_c), _rc = Math.max(0, monto - _nc) + propina;
+    return '<div class="total-band"><div class="tlbl">' + t2('RECIBIDO:','RECEIVED:') + '</div><div class="tval">$' + _rc.toFixed(2) + '</div></div>'
+      + (_nc > 0 ? '<div style="margin:0 14px 8px;padding:8px 12px;border-radius:8px;background:#FDF6E7;color:#B06810;font-weight:800;display:flex;justify-content:space-between"><span>' + (retencionActiva(_c) ? t2('Retenido en garantía:','Withheld (guarantee):') : t2('Saldo pendiente:','Balance due:')) + '</span><span>$' + _nc.toFixed(2) + '</span></div>' : '')
+      + reciboGarantiaHTML(_c, E); })()}
 
   ${obs?'<div class="notas-box" style="border-left-color:#2F74C0;background:#EAF2FC"><strong>'+t2('Observaciones:','Notes:')+'</strong> '+obs+'</div>':''}
 
   <div class="firma-section">
-    <div class="firma-title">${t2('Conformidad del cliente con el servicio recibido','Customer acknowledgment of service received')}</div>
+    <div class="firma-title">${reciboCampoCtx()._garantia ? t2('Conformidad del cliente con el servicio, el estado de pago y las condiciones','Customer acknowledgment of the service, payment status and conditions') + '</div><div style="font-size:10.5px;color:#3c424a;text-align:center;margin:-2px 0 8px">' + t2('Con su firma, el cliente acepta el servicio recibido, el monto retenido o el estado de pago, la incidencia registrada y las condiciones acordadas que se describen en este recibo.','By signing, the customer accepts the service received, the amount withheld or payment status, the incident recorded and the agreed conditions described in this receipt.') : t2('Conformidad del cliente con el servicio recibido','Customer acknowledgment of service received')}</div>
     <div class="firma-cols">
       <div class="firma-box">
         ${firma?'<img src="'+firma+'" alt="Firma">':'<div class="firma-line"></div>'}
@@ -12155,8 +13031,8 @@ function imprimirRecibo(idioma) {
     </div>
   </div>
 
-  ${(function(){ try { const dl = danosDeTrabajo((trabajoActivo||{}).cotId); if(!dl.length) return ''; return '<div class="notas-box" style="border-left-color:#B06810;background:#FDF6E7"><strong>' + t2('⚠️ Incidencia registrada durante el servicio','⚠️ Incident recorded during the service') + '</strong><br>' + dl.map(x => '• ' + escH(x.articulo) + ': ' + escH(x.descripcion||'') + '<br><em>' + t2('Compromiso de Mudanzas Express LA: ','Commitment of Mudanzas Express LA: ') + escH(danoSolucionTxt(x, E)) + t2(', sin costo para el cliente.',', at no cost to the customer.') + '</em>').join('<br>') + '</div>'; } catch(e) { return ''; } })()}
-  <div class="legal">${t2('Este documento constituye el comprobante oficial del servicio prestado por Mudanzas Express LA y acredita el pago total del servicio aquí descrito. Toda reclamación por daños deberá notificarse el mismo día del servicio, antes de que nuestro personal se retire, para su registro y atención. La responsabilidad de la empresa se limita a los artículos declarados en este documento.','This document is the official proof of service provided by Mudanzas Express LA and confirms full payment for the service described herein. Any damage claim must be reported on the day of service, before our crew departs, so it can be recorded and addressed. The company\'s liability is limited to the items declared in this document.')}</div>
+  ${(function(){ try { if(reciboCampoCtx()._garantia) return ''; const dl = danosDeTrabajo((trabajoActivo||{}).cotId); if(!dl.length) return ''; return '<div class="notas-box" style="border-left-color:#B06810;background:#FDF6E7"><strong>' + t2('⚠️ Incidencia registrada durante el servicio','⚠️ Incident recorded during the service') + '</strong><br>' + dl.map(x => '• ' + escH(x.articulo) + ': ' + escH(x.descripcion||'') + '<br><em>' + t2('Compromiso de Mudanzas Express LA: ','Commitment of Mudanzas Express LA: ') + escH(danoSolucionTxt(x, E)) + t2(', sin costo para el cliente.',', at no cost to the customer.') + '</em>').join('<br>') + '</div>'; } catch(e) { return ''; } })()}
+  <div class="legal">${reciboCampoCtx()._garantia ? t2('Este documento constituye el comprobante oficial del servicio prestado por Mudanzas Express LA y registra el estado de pago del servicio aquí descrito, incluido cualquier monto retenido y las condiciones acordadas. Toda reclamación por daños deberá notificarse el mismo día del servicio, antes de que nuestro personal se retire, para su registro y atención.','This document is the official proof of service provided by Mudanzas Express LA and records the payment status of the service described herein, including any amount withheld and the agreed conditions. Any damage claim must be reported on the day of service, before our crew departs, so it can be recorded and addressed.') : t2('Este documento constituye el comprobante oficial del servicio prestado por Mudanzas Express LA y acredita el pago total del servicio aquí descrito. Toda reclamación por daños deberá notificarse el mismo día del servicio, antes de que nuestro personal se retire, para su registro y atención. La responsabilidad de la empresa se limita a los artículos declarados en este documento.','This document is the official proof of service provided by Mudanzas Express LA and confirms full payment for the service described herein. Any damage claim must be reported on the day of service, before our crew departs, so it can be recorded and addressed. The company\'s liability is limited to the items declared in this document.')}</div>
 
   <div style="font-size:12px;font-weight:800;color:#1F5EA8;text-align:center;margin:14px 0 4px">${t2('GRACIAS POR CONFIAR EN MUDANZAS EXPRESS LA','THANK YOU FOR TRUSTING MUDANZAS EXPRESS LA')}</div>
   <div style="font-size:10px;color:#646C76;text-align:center">Mudanzas Express LA · (323) 946-2008 · mudanzasexpressla@gmail.com</div>
@@ -12255,6 +13131,7 @@ async function reciboCampoPDF(idioma) {
     horasTrabajadas: parseFloat(g('campo-crono-horas')) || 0,
     danos: (function(){ try { return danosDeTrabajo(t.cotId); } catch(e) { return []; } })()
   };
+  try { const _pe = leerPagoEstado('t', monto); if(_pe.ok && _pe.datos) Object.assign(c, _pe.datos); } catch(e) {}
   Object.assign(c, campoHorario());
   try { guardarBorradorCampo(); } catch(e) {}
   let doc;
