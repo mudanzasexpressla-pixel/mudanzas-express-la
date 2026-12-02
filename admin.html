@@ -1809,6 +1809,13 @@ function mapSeguro(lista, fn) {
   window.addEventListener('error', e => aviso((e.message || '') + (e.lineno ? ' · línea ' + e.lineno : '')));
   window.addEventListener('unhandledrejection', e => aviso('Promesa: ' + ((e.reason && (e.reason.message || e.reason)) || '')));
 })();
+// v13.61: va aquí arriba para que exista desde que abre la página (antes, al arrancar, a veces todavía no existía)
+function urlAppsScript() {
+  const cfg = getCfg();
+  let def = ''; try { def = APPS_SCRIPT_URL; } catch(e) { def = ''; }
+  const u = (cfg.appsScriptUrl && !cfg.appsScriptUrl.includes('PEGA_AQUI')) ? cfg.appsScriptUrl : def;
+  return (u && !u.includes('PEGA_AQUI')) ? u : '';
+}
 function filtrarPorBusqueda(lista, inputId) {
   const el = document.getElementById(inputId);
   const raw = el ? el.value.trim().toLowerCase() : '';
@@ -13999,11 +14006,6 @@ function guardarFotos(){
 
 // ===================== v11: GALERÍA → GOOGLE DRIVE =====================
 let galSubiendo = false;
-function urlAppsScript() {
-  const cfg = getCfg();
-  const u = (cfg.appsScriptUrl && !cfg.appsScriptUrl.includes('PEGA_AQUI')) ? cfg.appsScriptUrl : (typeof APPS_SCRIPT_URL !== 'undefined' ? APPS_SCRIPT_URL : '');
-  return (u && !u.includes('PEGA_AQUI')) ? u : '';
-}
 function miniatura(src, maxW) {
   return new Promise(res => {
     const img = new Image();
