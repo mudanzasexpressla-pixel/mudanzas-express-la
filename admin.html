@@ -1,4 +1,4 @@
-A<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
@@ -2945,7 +2945,7 @@ async function importarRegistroEspecial(reg, id) {
     const dn = d.danos.find(x => x.id === meta.danoId);
     if(!dn) return; // todavía no llega el reporte: se reintenta después
     if(meta.motivo === 'Se registró por error' && !(dn.costos || []).length) d.danos = d.danos.filter(x => x.id !== dn.id);
-    else { dn.cerrado = { motivo: meta.motivo, fecha: meta.fecha, origen: 'celular' }; dn.estado = 'cerrado'; }
+    else { dn.cerrado = { motivo: meta.motivo, fecha: meta.fecha, origen: 'celular' }; dn.estado = 'cerrado'; delete dn.estadoInc; }
     if(!d.campoImportados.includes(id)) d.campoImportados.push(id);
     saveData(d);
     try { renderDanos(); } catch(e) {}
@@ -2965,7 +2965,7 @@ async function importarRegistroEspecial(reg, id) {
     const d = getData(); if(!d.danos) d.danos = [];
     const dn = d.danos.find(x => x.id === meta.danoId);
     if(!dn) return; // todavía no llega el reporte del daño: se vuelve a intentar en la siguiente revisión
-    if(!dn.entrega) dn.entrega = { fecha: meta.fecha, fechaHora: meta.fechaHora, firma: meta.firma, nombreRecibe: meta.nombreRecibe, origen: 'celular' };
+    if(!dn.entrega) { dn.entrega = { fecha: meta.fecha, fechaHora: meta.fechaHora, firma: meta.firma, nombreRecibe: meta.nombreRecibe, origen: 'celular' }; delete dn.estadoInc; }
     dn.estado = +dn.costoReal > 0 ? 'cerrado' : 'entregado';
     if(!d.campoImportados.includes(id)) d.campoImportados.push(id);
     saveData(d);
@@ -7968,7 +7968,10 @@ function incFirmaReconoceCompu(id) {
 function incCambiarEstado(id, est) {
   const d = getData(); const dn = (d.danos || []).find(x => x.id === id); if(!dn) return;
   dn.estadoInc = est; if(est === 'Resuelta' && !dn.fechaResuelta) dn.fechaResuelta = hoyLocal();
-  saveData(d); renderDanos();
+  saveData(d);
+  const f = document.getElementById('inc-filtro'); if(f && f.value !== 'Todas' && !(f.value === 'Pendientes' ? est !== 'Resuelta' : f.value === est)) f.value = 'Todas';
+  renderDanos();
+  try { toastV('✓ Estado cambiado a "' + est + '"', '#1D9E75'); } catch(e) {}
   const c = (d.cots || []).find(x => x.id === dn.cotId);
   if(est === 'Resuelta' && c && retencionAbierta(c)) setTimeout(() => { if(confirm('Este trabajo tiene $' + (+c.retencion.monto).toFixed(2) + ' retenidos en garantía.\n\n¿Cerrar la garantía ahora (costo real, monto aplicado y diferencia)?')) retCerrarForm(c.id); }, 50);
 }
@@ -8194,7 +8197,7 @@ function danoEntregaCompu(id) {
     pedirNombre: true, nombre: dn.cliente
   }, (firma, nombre) => {
     const d2 = getData(); const x = (d2.danos || []).find(y => y.id === id); if(!x) return;
-    x.entrega = { fecha: hoyLocal(), fechaHora: new Date().toISOString(), firma, nombreRecibe: nombre, origen: 'compu' };
+    x.entrega = { fecha: hoyLocal(), fechaHora: new Date().toISOString(), firma, nombreRecibe: nombre, origen: 'compu' }; delete x.estadoInc;
     x.estado = +x.costoReal > 0 ? 'cerrado' : 'entregado';
     saveData(d2); renderDanos();
     if(confirm('✍️ Firma guardada.\n\n¿Descargar la constancia en PDF?')) danoConstanciaCompu(id);
@@ -8377,7 +8380,7 @@ function danoCerrarCompu(id) {
   const op = prompt('¿Por qué se cierra sin firma?\n\n1 = ' + DANO_MOTIVOS_CIERRE[0] + '\n2 = ' + DANO_MOTIVOS_CIERRE[1] + '\n3 = ' + DANO_MOTIVOS_CIERRE[2], '1');
   if(op === null) return;
   const m = DANO_MOTIVOS_CIERRE[(parseInt(op, 10) || 1) - 1] || DANO_MOTIVOS_CIERRE[0];
-  dn.cerrado = { motivo: m, fecha: hoyLocal(), origen: 'compu' }; dn.estado = 'cerrado';
+  dn.cerrado = { motivo: m, fecha: hoyLocal(), origen: 'compu' }; dn.estado = 'cerrado'; delete dn.estadoInc;
   saveData(d); renderDanos();
 }
 function danoBorrar(id) {
@@ -8577,8 +8580,9 @@ const RET_FORMAS = ['Zelle al ' + ZELLE_EMPRESA, 'Efectivo'];
 // Estado de la incidencia: Abierta / En proceso / Resuelta (las viejas se traducen solas)
 function incEstado(dn) {
   if(!dn) return 'Abierta';
-  if(dn.cerrado || dn.entrega) return 'Resuelta';
+  // el estado que escojas a mano manda; al cerrar o entregar se borra y queda "Resuelta"
   if(dn.estadoInc && INC_ESTADOS.indexOf(dn.estadoInc) >= 0) return dn.estadoInc;
+  if(dn.cerrado || dn.entrega) return 'Resuelta';
   if(+dn.costoReal > 0 || (dn.costos || []).length) return 'En proceso';
   return 'Abierta';
 }
@@ -11762,7 +11766,7 @@ function entrarComoAyudante(nombre){
   var sub=document.getElementById('header-sub');
   if(sub && nombreGuardado) sub.textContent='Hola, '+nombreGuardado+' 👋';
   setTimeout(function(){if(typeof cargarTrabajoCampo==='function')cargarTrabajoCampo();},300);
-  iniciarVerificacionAutomatica();
+  setTimeout(function(){ if(typeof iniciarVerificacionAutomatica === 'function') iniciarVerificacionAutomatica(); }, 0);
   try { aplicarRolCampo(); } catch(e) {}
   try { if(vjEstado().activo) setTimeout(() => switchTab('viajes'), 600); } catch(e) {}
 }
