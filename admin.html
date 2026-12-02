@@ -4367,7 +4367,7 @@ function renderTrabajos() {
     const vehs = d.vehiculos||[];
     const veh = vehs.find(v => v.id === c.vehiculoId);
     const enviado = c.enviadoCampo ? '<span class="badge badge-green" style="margin-left:6px">📲 Enviado a campo</span>' : '';
-    const campoListo = c.datosCampoRecibidos ? '<span class="badge" style="margin-left:6px;background:#d4edda;color:#155724;border:1px solid #1D9E75">✅ Fase 1 completada — listo para cerrar</span>' : '';
+    const campoListo = c.datosCampoRecibidos ? '<span class="badge" style="margin-left:6px;background:#d4edda;color:#155724;border:1px solid #1D9E75">✅ Fase 1 completada — listo para cerrar</span><div style="font-size:12px;color:#B06810;font-weight:700;margin-top:4px">Falta "Marcar como TERMINADO" para que salga el recibo REC.</div>' : '';
     const _uv = c.datosCampo && c.datosCampo.ultimaVuelta;
     const uvBadge = !_uv ? '' : (!_uv.completo ? '<span class="badge" style="margin-left:6px;background:#3A2A0D;color:#fcd34d;border:1px solid #EF9F27">⚠️ Terminaron sin la última vuelta</span>' : ((_uv.faltantes||[]).length ? '<span class="badge" style="margin-left:6px;background:#3A2A0D;color:#fcd34d;border:1px solid #EF9F27">⚠️ Faltó: ' + escH(_uv.faltantes.join(', ')) + '</span>' : ''));
     const _regSal = registrosCampoDe(c.id).filter(r => (r.notas||'').indexOf('LISTA DE SALIDA') >= 0);
@@ -4401,7 +4401,7 @@ function renderTrabajos() {
         <button class="btn btn-orange btn-sm" onclick="abrirCambiarFecha('${c.id}')">📅 Cambiar fecha/hora</button>
         <button class="btn btn-sm" onclick="editarCot('${c.id}')">✏️ Editar datos</button>
         <button class="btn btn-sm" onclick="waCliente('${c.id}')">💬 WhatsApp cliente</button>
-        <button class="btn btn-sm" onclick="generarPDF('${c.id}')">🖨️ Imprimir / PDF</button>
+        <button class="btn btn-sm" title="Esto es la COTIZACIÓN. El recibo (REC) sale al marcarlo como TERMINADO." onclick="generarPDF('${c.id}')">🖨️ Cotización PDF</button>
         <button class="btn btn-sm" onclick="verFotosCampo('${c.id}')">📸 Fotos de campo${registrosCampoDe(c.id).length ? ' ('+registrosCampoDe(c.id).length+')' : ''}</button>
         <button class="btn btn-danger btn-sm" onclick="cancelarTrabajo('${c.id}')">✕ Cancelar trabajo</button>
       </div>
@@ -4534,6 +4534,7 @@ function renderTerminados() {
         <button class="btn btn-primary btn-sm" onclick="generarRecibo('${c.id}')">📄 Recibo PDF oficial</button>
         <button class="btn btn-sm" onclick="waCliente('${c.id}')">💬 Enviar recibo WhatsApp</button>
         <button class="btn btn-sm" onclick="corregirPagoTerminado('${c.id}')">💳 Corregir forma de pago</button>
+        <button class="btn btn-sm" onclick="pagoEstadoEditar('${c.id}')">📌 Estado de pago / retención</button>
         <button class="btn btn-sm" onclick="generarPDF('${c.id}')">🖨️ Imprimir cotización</button>
         <button class="btn btn-sm" onclick="verFotosCampo('${c.id}')">📸 Fotos de campo${registrosCampoDe(c.id).length ? ' ('+registrosCampoDe(c.id).length+')' : ''}</button>
         <button class="btn btn-sm" style="${c.resenaPedida?'':'background:#EF9F27;color:#fff;border-color:#EF9F27'}" onclick="pedirResena('${c.id}','es')">⭐ ${c.resenaPedida?'Reseña pedida ✓':'Pedir reseña'}</button>
@@ -7610,6 +7611,8 @@ async function danoGuardar() {
   const cotId = v('dn-cot'); const t = (window._dnDia || []).find(x => x.cotId === cotId) || trabajoActivo || {};
   const tipo = v('dn-tipo'), art = v('dn-art') || tipo, desc = v('dn-desc');
   if(!cotId || !desc) { alert('Elige el trabajo y escribe qué pasó.'); return; }
+  const _ya = danosDeTrabajo(cotId);
+  if(_ya.length && !confirm('⚠️ Este trabajo ya tiene ' + _ya.length + ' incidencia(s) registrada(s): ' + _ya.map(x => x.tipo || x.articulo).join(', ') + '.\n\nSi es el MISMO daño, cancela para no duplicarlo.\n\nAceptar = es un daño DISTINTO.')) return;
   if(!danoFotosTmp.length && !confirm('No tomaste foto del daño. La foto es tu respaldo.\n\n¿Guardar sin foto?')) return;
   const fh = v('dn-fh'); const fechaHora = fh ? new Date(fh).toISOString() : new Date().toISOString();
   const u = (typeof campoUsuario === 'function' && campoUsuario()) || null;
@@ -7901,6 +7904,8 @@ async function danoGuardarCompu() {
   const cotId = v('dnc-cot'), tipo = v('dnc-tipo') || 'Otro', art = v('dnc-art') || tipo, desc = v('dnc-desc');
   if(!cotId || !desc) { alert('Elige el trabajo y escribe qué pasó.'); return; }
   const d = getData(); const c = (d.cots || []).find(x => x.id === cotId) || {};
+  const ya = (d.danos || []).filter(x => x.cotId === cotId);
+  if(ya.length && !confirm('⚠️ ' + cotId + ' ya tiene ' + ya.length + ' incidencia(s): ' + ya.map(x => x.tipo || x.articulo).join(', ') + '.\n\nSi es el MISMO daño, cancela y usa "✏️ Completar / corregir" en la que ya existe (ahí puedes agregar tipo, fotos, fecha límite, etc.).\n\nAceptar = es un daño DISTINTO, guardarlo como nuevo.')) return;
   const fh = v('dnc-fh'); const fechaHora = fh ? new Date(fh).toISOString() : new Date().toISOString();
   const id = 'DANO-' + cotId + '-' + Date.now();
   const fotosDano = [], fotosTs = [];
@@ -7989,6 +7994,41 @@ function pagoRegistrarForm(cotId) {
   else c2.pagoEstado = 'Parcial';
   saveData(d2); try { renderTerminados(); } catch(e) {}
 }
+
+// v13.61: cambiar el estado de pago de un trabajo YA terminado (por ejemplo, uno cerrado antes de esta versión)
+function pagoEstadoEditar(cotId) {
+  const d = getData(); const c = (d.cots || []).find(x => x.id === cotId); if(!c) return;
+  if(retencionActiva(c) && c.retencion.cierre) { alert('La garantía de este trabajo ya está cerrada.'); return; }
+  window._tePrecio = +(c.montoFinal || c.total || 0);
+  const prev = document.getElementById('te-ov'); if(prev) prev.remove();
+  const ov = document.createElement('div'); ov.id = 'te-ov';
+  ov.style.cssText = 'position:fixed;inset:0;background:#000c;z-index:100006;overflow:auto;padding:12px';
+  ov.innerHTML = '<div class="card" style="max-width:480px;margin:30px auto"><div class="card-title">Estado de pago — ' + escH(cotId) + '</div>'
+    + '<div style="font-size:13px;margin-bottom:6px">Precio del servicio: <b>$' + window._tePrecio.toFixed(2) + '</b></div>'
+    + pagoEstadoHTML('te')
+    + '<div class="btn-row" style="margin-top:10px"><button class="btn btn-primary" id="te-ok">Guardar</button><button class="btn" onclick="document.getElementById(\'te-ov\').remove()">Cancelar</button></div></div>';
+  document.body.appendChild(ov);
+  pagoEstadoPoner('te', c.pagoEstado ? c : null);
+  document.getElementById('te-ok').onclick = () => {
+    const r = leerPagoEstado('te', window._tePrecio); if(!r.ok) { alert('⚠️ ' + r.error); return; }
+    const d2 = getData(); const c2 = (d2.cots || []).find(x => x.id === cotId); if(!c2) return;
+    const antes = noCobrado(c2);
+    if(r.datos) {
+      if(r.datos.retencion) {
+        const incs = (d2.danos || []).filter(x => x.cotId === cotId && incAbierta(x));
+        if(!incs.length && !confirm('Este trabajo no tiene incidencia registrada. Regístrala en "Incidencias" para que salga en el recibo.\n\n¿Guardar de todos modos?')) return;
+        r.datos.retencion.danoIds = incs.map(x => x.id);
+        if(c2.retencion && c2.retencion.creada) r.datos.retencion.creada = c2.retencion.creada;
+      }
+      c2.pagoEstado = r.datos.pagoEstado; c2.montoRecibido = r.datos.montoRecibido;
+      if(r.datos.retencion) c2.retencion = r.datos.retencion; else delete c2.retencion;
+    } else { delete c2.pagoEstado; delete c2.montoRecibido; delete c2.retencion; }
+    c2.gananciaReal = +((+c2.gananciaReal || 0) + antes - noCobrado(c2)).toFixed(2);
+    saveData(d2); ov.remove();
+    try { renderTerminados(); } catch(e) {}
+    try { toastV('✓ Estado de pago guardado. Saca el "Recibo PDF oficial" para ver los cambios.', '#1D9E75'); } catch(e) {}
+  };
+}
 // Etiqueta para la lista de Terminados
 function pagoEstadoBadge(c) {
   if(!pagoEsp(c)) return '';
@@ -8050,7 +8090,8 @@ function renderDanos() {
       + (!dn.entrega && !dn.cerrado ? '<button class="btn btn-sm" onclick="danoEntregaCompu(\'' + dn.id + '\')">✍️ Entrega y firma</button>' : '')
       + (!dn.entrega && !dn.cerrado ? '<button class="btn btn-sm" onclick="danoCerrarCompu(\'' + dn.id + '\')">Cerrar sin costo</button>' : '')
       + '<button class="btn btn-sm" onclick="danoConstanciaCompu(\'' + dn.id + '\')">📄 Constancia</button>'
-      + '<button class="btn btn-sm" onclick="danoEditar(\'' + dn.id + '\')">✏️</button>'
+      + ((d.danos || []).filter(x => x.cotId === dn.cotId).length > 1 ? '<button class="btn btn-sm" style="border-color:#EF9F27;color:#fcd34d" onclick="incUnir(\'' + dn.cotId + '\')">🔗 Unir duplicadas (' + (d.danos || []).filter(x => x.cotId === dn.cotId).length + ')</button>' : '')
+      + '<button class="btn btn-sm" onclick="danoEditar(\'' + dn.id + '\')">✏️ Completar / corregir</button>'
       + '<button class="btn btn-sm" onclick="danoBorrar(\'' + dn.id + '\')">🗑️</button></div></div>';
   }).join('');
   vis.forEach(async dn => {
@@ -8130,25 +8171,79 @@ async function danoConstanciaCompu(id, idioma) {
 }
 function danoEditar(id) {
   const d = getData(); const dn = (d.danos || []).find(x => x.id === id); if(!dn) return;
+  const c = (d.cots || []).find(x => x.id === dn.cotId) || {};
+  const dirs = [c.origen, ...((c.paradas || []).map(p => typeof p === 'string' ? p : (p && (p.dir || p.direccion)) || '')), c.destino].filter(Boolean);
+  if(dn.ubicacion && dirs.indexOf(dn.ubicacion) < 0) dirs.unshift(dn.ubicacion);
   const prev = document.getElementById('dne-ov'); if(prev) prev.remove();
   const m = document.createElement('div'); m.id = 'dne-ov';
   m.style.cssText = 'position:fixed;inset:0;background:#000a;z-index:100002;display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto';
   const inp = 'width:100%;padding:10px;border-radius:8px;font-size:15px;margin-top:4px';
-  m.innerHTML = '<div class="card" style="width:100%;max-width:480px;margin-top:30px"><div class="card-title">✏️ Corregir daño</div>'
-    + '<label>Artículo</label><input id="dne-art" value="' + escH(dn.articulo || '') + '" style="' + inp + '">'
-    + '<label>¿Qué pasó?</label><textarea id="dne-desc" rows="3" style="' + inp + '">' + escH(dn.descripcion || '') + '</textarea>'
-    + '<label>Solución</label><select id="dne-sol" style="' + inp + '">' + DANO_SOLUCIONES.concat(DANO_SOLUCIONES.includes(dn.solucion) ? [] : [dn.solucion]).map(s => '<option' + (s === dn.solucion ? ' selected' : '') + '>' + escH(s) + '</option>').join('') + '</select>'
+  const tipos = INC_TIPOS.concat(dn.tipo && INC_TIPOS.indexOf(dn.tipo) < 0 ? [dn.tipo] : []);
+  m.innerHTML = '<div class="card" style="width:100%;max-width:520px;margin-top:30px"><div class="card-title">✏️ Completar / corregir incidencia — ' + escH(dn.cotId || '') + '</div>'
+    + '<div style="display:flex;gap:8px"><div style="flex:1"><label>Tipo de daño</label><select id="dne-tipo" style="' + inp + '">' + tipos.map(t => '<option' + (t === (dn.tipo || 'Pared') ? ' selected' : '') + '>' + escH(t) + '</option>').join('') + '</select></div>'
+    + '<div style="flex:1"><label>¿Qué se dañó?</label><input id="dne-art" value="' + escH(dn.articulo || '') + '" style="' + inp + '"></div></div>'
+    + '<label>Descripción</label><textarea id="dne-desc" rows="3" style="' + inp + '">' + escH(dn.descripcion || '') + '</textarea>'
+    + '<label>Fecha y hora exactas</label><input type="datetime-local" id="dne-fh" value="' + incLocalInput(dn.fechaHora || incFechaDeId(dn)) + '" style="' + inp + '">'
+    + '<label>Ubicación</label><select id="dne-ubi" style="' + inp + '">' + (dirs.length ? dirs : ['—']).map(x => '<option' + (x === dn.ubicacion ? ' selected' : '') + '>' + escH(x) + '</option>').join('') + '</select>'
+    + '<label>Compromiso de la empresa</label><select id="dne-sol" style="' + inp + '">' + DANO_SOLUCIONES.concat(DANO_SOLUCIONES.includes(dn.solucion) ? [] : [dn.solucion]).map(s => '<option' + (s === dn.solucion ? ' selected' : '') + '>' + escH(s) + '</option>').join('') + '</select>'
+    + '<label>Fecha límite</label><input type="date" id="dne-lim" value="' + escH(dn.fechaLimite || '') + '" style="' + inp + '">'
     + '<div style="display:flex;gap:8px"><div style="flex:1"><label>Estimado desde $</label><input type="number" id="dne-min" value="' + (+dn.costoMin || '') + '" style="' + inp + '"></div><div style="flex:1"><label>hasta $</label><input type="number" id="dne-max" value="' + (+dn.costoMax || '') + '" style="' + inp + '"></div></div>'
+    + '<label>Agregar fotos</label><input type="file" id="dne-foto" accept="image/*" multiple style="' + inp + '">'
     + '<div class="btn-row" style="margin-top:12px"><button class="btn btn-primary" id="dne-ok">💾 Guardar</button><button class="btn" onclick="document.getElementById(\'dne-ov\').remove()">Cancelar</button></div></div>';
   document.body.appendChild(m);
-  document.getElementById('dne-ok').onclick = () => {
+  document.getElementById('dne-ok').onclick = async () => {
+    const v = k => (document.getElementById(k).value || '').trim();
+    const nuevas = [], ts = [];
+    for(const f of Array.from(document.getElementById('dne-foto').files || []).slice(0, 6)) { try { const r = await guardarFotoArchivo(f, { tipo: 'dano', fecha: dn.fecha }); nuevas.push(r.fid); ts.push(new Date(f.lastModified || Date.now()).toISOString()); } catch(e) {} }
     const d2 = getData(); const x = (d2.danos || []).find(y => y.id === id); if(!x) return;
-    x.articulo = document.getElementById('dne-art').value.trim() || x.articulo;
-    x.descripcion = document.getElementById('dne-desc').value.trim();
-    x.solucion = document.getElementById('dne-sol').value;
-    x.costoMin = +document.getElementById('dne-min').value || 0; x.costoMax = +document.getElementById('dne-max').value || 0;
+    x.tipo = v('dne-tipo'); x.articulo = v('dne-art') || x.tipo; x.descripcion = v('dne-desc');
+    if(v('dne-fh')) { x.fechaHora = new Date(v('dne-fh')).toISOString(); x.fecha = fechaLocal(new Date(x.fechaHora)); }
+    if(v('dne-ubi') && v('dne-ubi') !== '—') x.ubicacion = v('dne-ubi');
+    x.solucion = v('dne-sol'); x.fechaLimite = v('dne-lim');
+    x.costoMin = +v('dne-min') || 0; x.costoMax = +v('dne-max') || 0;
+    if(nuevas.length) { const nAnt = (x.fotosDanoUrls || []).length + (x.fotosDano || []).length; x.fotosTs = (x.fotosTs || []).slice(0, nAnt); while(x.fotosTs.length < nAnt) x.fotosTs.push(x.fechaHora || ''); x.fotosDano = (x.fotosDano || []).concat(nuevas); x.fotosTs = x.fotosTs.concat(ts); }
     saveData(d2); m.remove(); renderDanos();
   };
+}
+// La hora viene en el número del folio de la incidencia (DANO-COT-184-1796...)
+function incFechaDeId(dn) { const m = /-(\d{12,})$/.exec(String(dn.id || '')); return m ? new Date(+m[1]).toISOString() : (dn.fecha ? dn.fecha + 'T12:00' : ''); }
+// v13.61: unir incidencias duplicadas del mismo trabajo en una sola (se queda la más antigua)
+function incUnir(cotId) {
+  const d = getData(); const ls = (d.danos || []).filter(x => x.cotId === cotId);
+  if(ls.length < 2) return;
+  const t = x => new Date(x.fechaHora || incFechaDeId(x)).getTime() || 0;
+  ls.sort((a, b) => t(a) - t(b));
+  const keep = ls[0], otras = ls.slice(1);
+  if(!confirm('Unir ' + ls.length + ' incidencias de ' + cotId + ' en UNA sola.\n\nSe queda la primera (' + (incFH(keep.fechaHora || incFechaDeId(keep)) || keep.fecha) + ') y se le pasan las fotos, firmas, costos y datos que le falten de las otras. Las otras se borran.\n\n¿Continuar?')) return;
+  const nFotos = x => (x.fotosDanoUrls || []).length + (x.fotosDano || []).length;
+  const tsDe = x => { const n = nFotos(x), a = (x.fotosTs || []).slice(0, n); while(a.length < n) a.push(x.fechaHora || incFechaDeId(x)); return a; };
+  // orden de las fotos en el recibo: primero las URL y luego las de IndexedDB
+  let urls = (keep.fotosDanoUrls || []).slice(), ids = (keep.fotosDano || []).slice();
+  const tsK = tsDe(keep); let tsU = tsK.slice(0, urls.length), tsI = tsK.slice(urls.length);
+  otras.forEach(o => {
+    const to = tsDe(o), nu = (o.fotosDanoUrls || []).length;
+    urls = urls.concat(o.fotosDanoUrls || []); tsU = tsU.concat(to.slice(0, nu));
+    ids = ids.concat(o.fotosDano || []); tsI = tsI.concat(to.slice(nu));
+    ['tipo', 'ubicacion', 'gps', 'fechaLimite', 'firmaReconoce', 'entrega', 'compromiso'].forEach(k => { if(!keep[k] && o[k]) keep[k] = o[k]; });
+    if(!keep.fechaHora) keep.fechaHora = incFechaDeId(keep);
+    if((!keep.descripcion || keep.descripcion.length < 25) && (o.descripcion || '').length > (keep.descripcion || '').length) keep.descripcion = o.descripcion;
+    if((!keep.solucion || keep.solucion === 'Por definir') && o.solucion && o.solucion !== 'Por definir') keep.solucion = o.solucion;
+    if(!(+keep.costoMin) && +o.costoMin) keep.costoMin = o.costoMin;
+    if(!(+keep.costoMax) && +o.costoMax) keep.costoMax = o.costoMax;
+    keep.costos = (keep.costos || []).concat(o.costos || []);
+    keep.fotosRecibo = (keep.fotosRecibo || []).concat(o.fotosRecibo || []);
+    if(o.estadoInc && !keep.estadoInc) keep.estadoInc = o.estadoInc;
+    (d.gg || []).forEach(g => { if(g.danoId === o.id) g.danoId = keep.id; });
+    (d.cots || []).forEach(c => { if(c.retencion && c.retencion.danoIds) c.retencion.danoIds = Array.from(new Set(c.retencion.danoIds.map(i => i === o.id ? keep.id : i))); });
+    if(o.regId) { if(!d.campoImportados) d.campoImportados = []; if(!d.campoImportados.includes(o.regId)) d.campoImportados.push(o.regId); }
+  });
+  keep.fotosDanoUrls = urls; keep.fotosDano = ids; keep.fotosTs = tsU.concat(tsI);
+  keep.costoReal = +(keep.costos || []).reduce((s, k) => s + (+k.monto || 0), 0).toFixed(2);
+  if(keep.tipo && (!keep.articulo || keep.articulo === keep.tipo)) keep.articulo = keep.articulo || keep.tipo;
+  const quitar = new Set(otras.map(o => o.id));
+  d.danos = d.danos.filter(x => !quitar.has(x.id));
+  saveData(d); renderDanos();
+  try { toastV('✓ Incidencias unidas. Saca de nuevo el recibo para verlo con una sola.', '#1D9E75'); } catch(e) {}
 }
 function danoCerrarCompu(id) {
   const d = getData(); const dn = (d.danos || []).find(x => x.id === id); if(!dn) return;
@@ -8404,6 +8499,7 @@ function pagoEstadoHTML(pfx) {
     + '</div>';
 }
 function pagoEstadoPrecio(pfx) {
+  if(pfx === 'te') return +window._tePrecio || 0;
   if(pfx === 't') return parseFloat((document.getElementById('t-monto') || {}).value) || ((typeof trabajoActivo !== 'undefined' && trabajoActivo) ? (+trabajoActivo.monto || 0) : 0);
   const m = parseFloat((document.getElementById('tm-monto') || {}).value) || 0, ds = parseFloat((document.getElementById('tm-descuento') || {}).value) || 0;
   return Math.max(0, m - ds);
