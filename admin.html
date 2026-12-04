@@ -422,7 +422,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
   <div class="logo">ME</div>
   <div>
     <div class="app-title">Mudanzas Express LA</div>
-    <div class="app-subtitle">Sistema de Gestión Profesional · v13.61</div>
+    <div class="app-subtitle">Sistema de Gestión Profesional · v13.63</div>
   </div>
   <div style="display:flex;align-items:center;gap:12px;margin-left:auto">
     <button onclick="toggleDarkMode()" id="btn-dark" title="Modo oscuro" style="background:none;border:none;font-size:20px;cursor:pointer;padding:4px">🌙</button>
@@ -1018,6 +1018,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
             <option>Materiales y suministros</option>
             <option>Seguro del vehículo</option>
             <option>Daños y reclamaciones a clientes</option>
+            <option>Comisiones bancarias</option>
             <option>Licencia comercial / DOT</option>
             <option>Mantenimiento del camión</option>
             <option>Herramientas y equipo</option>
@@ -1355,6 +1356,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
     <div class="form-row">
       <div><label>Email del negocio</label><input type="email" id="cfg-email" value="mudanzasexpressla@gmail.com"></div>
       <div><label>Tarifa por milla predeterminada ($)</label><input type="number" id="cfg-milla" value="2.50" step="0.25"></div>
+      <div><label>💳 Comisión por cobro con tarjeta (%)</label><input type="number" id="cfg-comision-pct" step="0.1" min="0" placeholder="2.6"><label style="margin-top:6px">+ cargo fijo por cobro ($)</label><input type="number" id="cfg-comision-fija" step="0.01" min="0" placeholder="0.10"><div style="font-size:11px;color:#b0c4d8;margin-top:3px">Chase al acercar la tarjeta: 2.6% + $0.10. Se anota sola en Gastos al terminar un trabajo cobrado con tarjeta. <a href="#" onclick="comisionesRecalcularTodas();return false;" style="color:#7ab8d8">Registrar las de trabajos anteriores</a></div></div>
       <div><label>💵 Tarifa por hora — ayudantes ($/hr)</label><input type="number" id="cfg-tarifa-ayudante" value="22.50" step="0.50" min="0" placeholder="22.50"><div style="font-size:11px;color:#b0c4d8;margin-top:3px">La app usa este valor para calcular el pago automático al terminar el cronómetro.</div></div>
     </div>
     <div style="font-size:12px;font-weight:700;color:#EF9F27;margin:6px 0">🏋️ Labor Only (solo mano de obra) — valores por defecto</div>
@@ -1547,9 +1549,10 @@ table.data-table tr:hover td{background:#1A2A42!important}
       <div style="display:flex;align-items:flex-end;font-size:11px;color:#b0c4d8;padding-bottom:6px">Se resta del monto cobrado. Úsalo si al final acordaron un precio menor con el cliente.</div>
     </div>
     <div class="form-row">
-      <div><label>Forma de pago</label><select id="tm-pago"><option>Efectivo</option><option>Zelle</option><option>Tarjeta</option><option>Cheque</option></select></div>
+      <div><label>Forma de pago</label><select id="tm-pago" onchange="comisionHintTm()"><option>Efectivo</option><option>Zelle</option><option>Tarjeta</option><option>Cheque</option></select></div>
       <div><label>🔖 Referencia Zelle / cheque</label><input type="text" id="tm-ref" placeholder="Ej: ZL2024-789456"></div>
     </div>
+    <div id="tm-comision-hint" style="display:none;font-size:12.5px;font-weight:700;color:#2F74C0;margin:-4px 0 10px"></div>
     <div id="tm-pe-slot"></div>
 
     <hr class="divider">
@@ -1809,6 +1812,67 @@ function mapSeguro(lista, fn) {
   window.addEventListener('error', e => aviso((e.message || '') + (e.lineno ? ' · línea ' + e.lineno : '')));
   window.addEventListener('unhandledrejection', e => aviso('Promesa: ' + ((e.reason && (e.reason.message || e.reason)) || '')));
 })();
+
+// ===================== v13.62: COMISIÓN DE TARJETA AUTOMÁTICA =====================
+// Chase: 2.6% + $0.10 por cobro con tarjeta (acercando la tarjeta). Se registra sola como gasto "Comisiones bancarias".
+const COMISION_CAT = 'Comisiones bancarias';
+function comisionCfg() { const c = getCfg(); return { pct: (c.comisionPct != null && c.comisionPct !== '') ? +c.comisionPct : 2.6, fija: (c.comisionFija != null && c.comisionFija !== '') ? +c.comisionFija : 0.10 }; }
+function esTarjeta(f) { return /tarjeta|card|cr[eé]dito|d[eé]bito/i.test(String(f || '')); }
+function comisionDe(monto) { const k = comisionCfg(); return monto > 0 ? Math.round((monto * k.pct / 100 + k.fija) * 100) / 100 : 0; }
+// Cuánto se cobró con tarjeta en este trabajo (lista de cobros)
+function cobrosTarjeta(c) {
+  const out = [];
+  if(c.formaPago2 && +c.montoPago2 > 0) {
+    if(esTarjeta(c.formaPago1) && +c.montoPago1 > 0) out.push(+c.montoPago1);
+    if(esTarjeta(c.formaPago2)) out.push(+c.montoPago2);
+  } else if(esTarjeta(c.pagoFinal)) {
+    const _propDia = (+c.propina || 0) - (c.propinasPosteriores || []).reduce((s, p) => s + (+p.monto || 0), 0);
+    const hoy = +(((+c.montoFinal || +c.total || 0) - (pagoEsp(c) ? ((+c.montoFinal || +c.total || 0) - (+c.montoRecibido || 0) + (c.pagosPosteriores || []).reduce((s, p) => s + (+p.monto || 0), 0)) : 0) + _propDia).toFixed(2));
+    if(hoy > 0) out.push(hoy);
+  }
+  (c.pagosPosteriores || []).forEach(p => { if(esTarjeta(p.forma) && +p.monto > 0) out.push(+p.monto); });
+  (c.propinasPosteriores || []).forEach(p => { if(esTarjeta(p.forma) && +p.monto > 0) out.push(+p.monto); });
+  if(c.retencion && c.retencion.cierre && esTarjeta(c.retencion.cierre.formaDif) && +c.retencion.cierre.diferencia > 0) out.push(+c.retencion.cierre.diferencia);
+  return out;
+}
+// Crea, actualiza o quita el gasto de comisión de un trabajo. Regresa el monto de la comisión.
+function comisionTarjetaSync(d, c) {
+  if(!d.gg) d.gg = [];
+  const cobros = c.estatus === 'terminado' ? cobrosTarjeta(c) : [];
+  const total = Math.round(cobros.reduce((s, m) => s + comisionDe(m), 0) * 100) / 100;
+  const base = Math.round(cobros.reduce((s, m) => s + m, 0) * 100) / 100;
+  const i = d.gg.findIndex(g => g.comisionCotId === c.id);
+  if(!total) { if(i >= 0) d.gg.splice(i, 1); return 0; }
+  const k = comisionCfg();
+  const g = {
+    fecha: c.fechaTerminadoISO || hoyLocal(), hora: (i >= 0 && d.gg[i].hora) || horaLocal(new Date().toISOString()), cat: COMISION_CAT,
+    desc: 'Comisión de tarjeta ' + k.pct + '% + $' + k.fija.toFixed(2) + ' — ' + (c.folioTerminado || c.id) + ' · cobrado con tarjeta $' + base.toFixed(2),
+    monto: total, recibo: '', tarjeta: '', comisionCotId: c.id, auto: true
+  };
+  if(i >= 0) d.gg[i] = Object.assign({}, d.gg[i], g); else d.gg.push(g);
+  return total;
+}
+function comisionAviso(total, c) { if(total > 0) try { toastV('💳 Comisión de tarjeta registrada en Gastos: $' + total.toFixed(2) + ' (' + (c.folioTerminado || c.id) + ')', '#2F74C0'); } catch(e) {} }
+// Para trabajos con tarjeta que ya estaban terminados antes de esta versión
+function comisionesRecalcularTodas() {
+  const d = getData(); const lista = (d.cots || []).filter(c => c.estatus === 'terminado' && cobrosTarjeta(c).length);
+  const nuevos = lista.filter(c => !(d.gg || []).some(g => g.comisionCotId === c.id));
+  if(!lista.length) { alert('No hay trabajos terminados cobrados con tarjeta.'); return; }
+  const est = nuevos.reduce((s, c) => s + cobrosTarjeta(c).reduce((a, m) => a + comisionDe(m), 0), 0);
+  if(!confirm('Trabajos cobrados con tarjeta: ' + lista.length + ' (sin comisión registrada: ' + nuevos.length + ', aprox. $' + est.toFixed(2) + ').\n\n⚠️ Si ya anotaste esas comisiones a mano en Gastos generales, NO lo hagas: se contarían dos veces.\n\n¿Registrar las que faltan?')) return;
+  lista.forEach(c => comisionTarjetaSync(d, c));
+  saveData(d); try { renderGastos(); } catch(e) {}
+  alert('✅ Listo. Comisiones registradas en Gastos generales → "' + COMISION_CAT + '".');
+}
+function comisionHintTm() {
+  const el = document.getElementById('tm-comision-hint'); if(!el) return;
+  const f = (document.getElementById('tm-pago') || {}).value || '';
+  if(!esTarjeta(f)) { el.style.display = 'none'; return; }
+  const m = (parseFloat((document.getElementById('tm-monto') || {}).value) || 0) - (parseFloat((document.getElementById('tm-descuento') || {}).value) || 0) + (parseFloat((document.getElementById('tm-propina') || {}).value) || 0);
+  const k = comisionDe(m);
+  el.style.display = 'block';
+  el.textContent = '💳 Comisión de Chase (' + comisionCfg().pct + '% + $' + comisionCfg().fija.toFixed(2) + '): $' + k.toFixed(2) + ' · te llegan $' + (m - k).toFixed(2) + '. Se anota sola en Gastos.';
+}
 // v13.61: va aquí arriba para que exista desde que abre la página (antes, al arrancar, a veces todavía no existía)
 function urlAppsScript() {
   const cfg = getCfg();
@@ -4562,6 +4626,7 @@ function renderTerminados() {
         <button class="btn btn-sm" onclick="waCliente('${c.id}')">💬 Enviar recibo WhatsApp</button>
         <button class="btn btn-sm" onclick="corregirPagoTerminado('${c.id}')">💳 Corregir forma de pago</button>
         <button class="btn btn-sm" onclick="pagoEstadoEditar('${c.id}')">📌 Estado de pago / retención</button>
+        <button class="btn btn-sm" onclick="propinaAgregar('${c.id}')">💵 Agregar propina</button>
         <button class="btn btn-sm" onclick="generarPDF('${c.id}')">🖨️ Imprimir cotización</button>
         <button class="btn btn-sm" onclick="verFotosCampo('${c.id}')">📸 Fotos de campo${registrosCampoDe(c.id).length ? ' ('+registrosCampoDe(c.id).length+')' : ''}</button>
         <button class="btn btn-sm" style="${c.resenaPedida?'':'background:#EF9F27;color:#fff;border-color:#EF9F27'}" onclick="pedirResena('${c.id}','es')">⭐ ${c.resenaPedida?'Reseña pedida ✓':'Pedir reseña'}</button>
@@ -6059,6 +6124,7 @@ function abrirTerminar(id) {
   if(horasEl) horasEl.value = _hrsGuardadas;
   if(dificilEl) dificilEl.checked = _dificilGuardado;
   try { pagoEstadoPoner('tm', dc && dc.pagoEstado ? dc : null); } catch(e) {}
+  try { comisionHintTm(); } catch(e) {}
   abrir('m-terminar');
   // Auto-calcular pago al abrir el modal
   setTimeout(calcResumenTerminar, 100);
@@ -6208,6 +6274,7 @@ function laborMontoDe(c, horas) {
   return Math.max(0, laborCalc(horas, P).total + ajuste);
 }
 function calcResumenTerminar() {
+  try { comisionHintTm(); } catch(e) {}
   // v13.8: Labor Only → el monto se calcula con las horas
   try {
     const _c = (getData().cots||[]).find(x => x.id === currentId);
@@ -6371,8 +6438,10 @@ function confirmarTerminar() {
   const fechaRealVal = document.getElementById('tm-fecha-real') ? document.getElementById('tm-fecha-real').value : '';
   cot.fechaTerminado    = fechaRealVal ? new Date(fechaRealVal+'T12:00:00').toLocaleDateString('es-US') : new Date().toLocaleDateString('es-US');
   cot.fechaTerminadoISO = fechaRealVal || hoyLocal();
+  const _comision = comisionTarjetaSync(d, cot);
   // v10: la renta se guarda SOLO en el trabajo (antes también se copiaba a Gastos Generales y se contaba doble)
   saveData(d);
+  comisionAviso(_comision, cot);
 
   // Re-habilitar inputs bloqueados antes de cerrar
   ['tm-monto','tm-propina','tm-ref'].forEach(id => { const e=document.getElementById(id); if(e){e.disabled=false;e.style.background='';} });
@@ -6470,6 +6539,7 @@ function regresarAAgenda(id) {
   const fechaNueva = prompt('Fecha del trabajo (AAAA-MM-DD):', c.fechaAgendada || '');
   if(fechaNueva === null) return;
   c.estatus = 'agendado';
+  try { comisionTarjetaSync(d, c); } catch(e) {}
   if(/^\d{4}-\d{2}-\d{2}$/.test(fechaNueva.trim())) c.fechaAgendada = fechaNueva.trim();
   ['montoFinal','propina','pagoAyudante','rentaCosto','horasTrabajadas','horasExtra','cargoExtraHoras','gananciaReal','bonoAyudante','propinaAyudante'].forEach(k => { c[k] = 0; });
   ['pagoFinal','refPago','obsFinales','fechaTerminado','fechaTerminadoISO','rentaTipo','firmaCliente','usaAyudante','resenaPedida',
@@ -8007,6 +8077,7 @@ function retCerrarForm(cotId) {
     c2.montoRecibido = +(antes + diferencia).toFixed(2);
     c2.gananciaReal = +((+c2.gananciaReal || 0) + diferencia).toFixed(2);
     (d2.danos || []).filter(x => x.cotId === cotId).forEach(x => { if(incEstado(x) !== 'Resuelta') { x.estadoInc = 'Resuelta'; x.fechaResuelta = c2.retencion.cierre.fecha; } });
+    comisionTarjetaSync(d2, c2);
     saveData(d2); ov.remove();
     try { renderDanos(); renderTerminados(); } catch(e) {}
     if(confirm('Garantía cerrada.\n\n¿Generar el recibo con el estado final?')) generarRecibo(cotId);
@@ -8031,7 +8102,8 @@ function pagoRegistrarForm(cotId) {
   c2.gananciaReal = +((+c2.gananciaReal || 0) + monto).toFixed(2);
   if(noCobrado(c2) <= 0.009) { c2.pagoEstado = 'Pagado'; delete c2.montoRecibido; }
   else c2.pagoEstado = 'Parcial';
-  saveData(d2); try { renderTerminados(); } catch(e) {}
+  const _cm = comisionTarjetaSync(d2, c2);
+  saveData(d2); comisionAviso(_cm, c2); try { renderTerminados(); } catch(e) {}
 }
 
 // v13.61: cambiar el estado de pago de un trabajo YA terminado (por ejemplo, uno cerrado antes de esta versión)
@@ -8063,9 +8135,41 @@ function pagoEstadoEditar(cotId) {
       if(r.datos.retencion) c2.retencion = r.datos.retencion; else delete c2.retencion;
     } else { delete c2.pagoEstado; delete c2.montoRecibido; delete c2.retencion; }
     c2.gananciaReal = +((+c2.gananciaReal || 0) + antes - noCobrado(c2)).toFixed(2);
+    comisionTarjetaSync(d2, c2);
     saveData(d2); ov.remove();
     try { renderTerminados(); } catch(e) {}
     try { toastV('✓ Estado de pago guardado. Saca el "Recibo PDF oficial" para ver los cambios.', '#1D9E75'); } catch(e) {}
+  };
+}
+
+// v13.63: propina que el cliente manda DESPUÉS de terminar el trabajo
+function propinaAgregar(cotId) {
+  const d = getData(); const c = (d.cots || []).find(x => x.id === cotId); if(!c) return;
+  const prev = document.getElementById('pr-ov'); if(prev) prev.remove();
+  const ov = document.createElement('div'); ov.id = 'pr-ov';
+  ov.style.cssText = 'position:fixed;inset:0;background:#000c;z-index:100006;overflow:auto;padding:12px';
+  const inp = 'width:100%;padding:9px;border-radius:8px;border:1px solid #8aa0b8;font-size:15px;box-sizing:border-box;margin-bottom:8px';
+  const ant = (c.propinasPosteriores || []).map(p => '<div style="font-size:12px">• ' + escH(incFechaCorta(p.fecha)) + ' — $' + (+p.monto).toFixed(2) + ' (' + escH(p.forma) + ')</div>').join('');
+  ov.innerHTML = '<div class="card" style="max-width:420px;margin:30px auto"><div class="card-title">💵 Agregar propina — ' + escH(c.folioTerminado || c.id) + '</div>'
+    + '<div style="font-size:13px;margin-bottom:8px">Propina actual: <b>$' + (+c.propina || 0).toFixed(2) + '</b></div>' + ant
+    + '<label>Propina que mandó ahora ($)</label><input id="pr-monto" type="number" step="0.01" min="0" inputmode="decimal" style="' + inp + '">'
+    + '<label>¿Cómo la mandó?</label><select id="pr-forma" style="' + inp + '"><option>Zelle</option><option>Efectivo</option><option>Tarjeta</option><option>Cheque</option></select>'
+    + '<label>Fecha</label><input id="pr-fecha" type="date" value="' + hoyLocal() + '" style="' + inp + '">'
+    + '<div class="btn-row" style="margin-top:6px"><button class="btn btn-primary" id="pr-ok">Guardar</button><button class="btn" onclick="document.getElementById(\'pr-ov\').remove()">Cancelar</button></div></div>';
+  document.body.appendChild(ov);
+  document.getElementById('pr-ok').onclick = () => {
+    const monto = +(parseFloat(document.getElementById('pr-monto').value) || 0).toFixed(2);
+    if(!(monto > 0)) { alert('Escribe la propina.'); return; }
+    const forma = document.getElementById('pr-forma').value, fecha = document.getElementById('pr-fecha').value || hoyLocal();
+    const d2 = getData(); const c2 = (d2.cots || []).find(x => x.id === cotId); if(!c2) return;
+    c2.propina = +((+c2.propina || 0) + monto).toFixed(2);
+    c2.propinasPosteriores = (c2.propinasPosteriores || []).concat([{ fecha, monto, forma, registrado: new Date().toISOString() }]);
+    c2.gananciaReal = +((+c2.gananciaReal || 0) + monto).toFixed(2);
+    const _cm = comisionTarjetaSync(d2, c2);
+    saveData(d2); ov.remove();
+    try { renderTerminados(); renderDashboard(); } catch(e) {}
+    try { toastV('✓ Propina de $' + monto.toFixed(2) + ' agregada. Ya sale en el recibo.', '#1D9E75'); } catch(e) {}
+    comisionAviso(_cm, c2);
   };
 }
 // Etiqueta para la lista de Terminados
@@ -9765,6 +9869,7 @@ function guardarConfig() {
   CFG.email = document.getElementById('cfg-email').value;
   CFG.tarifaMilla = parseFloat(document.getElementById('cfg-milla').value)||2.50;
   CFG.tarifaAyudanteHr = parseFloat(document.getElementById('cfg-tarifa-ayudante').value)||22.50;
+  { const _p = (document.getElementById('cfg-comision-pct') || {}).value, _f = (document.getElementById('cfg-comision-fija') || {}).value; CFG.comisionPct = _p === '' || _p == null ? 2.6 : parseFloat(_p); CFG.comisionFija = _f === '' || _f == null ? 0.10 : parseFloat(_f); }
   CFG.tarifaLaborHr = parseFloat((document.getElementById('cfg-tarifa-labor')||{}).value)||90;
   CFG.laborPrecioMin = parseFloat((document.getElementById('cfg-labor-min')||{}).value)||190;
   CFG.laborHorasIncl = parseFloat((document.getElementById('cfg-labor-horas')||{}).value)||2;
@@ -11263,6 +11368,7 @@ if(lblTarifa) lblTarifa.textContent = CFG.tarifaAyudanteHr||23;
 CRONO_TARIFA_AYUDANTE = CFG.tarifaAyudanteHr||23;
 const cfgTarifaAyEl = document.getElementById('cfg-tarifa-ayudante');
 if(cfgTarifaAyEl) cfgTarifaAyEl.value = CFG.tarifaAyudanteHr||22.50;
+try { const _cp = document.getElementById('cfg-comision-pct'), _cf = document.getElementById('cfg-comision-fija'); if(_cp) _cp.value = comisionCfg().pct; if(_cf) _cf.value = comisionCfg().fija.toFixed(2); } catch(e) {}
 // Cargar dirección de casa guardada
 const cfgCasaEl = document.getElementById('cfg-casa');
 if(cfgCasaEl && CFG.dirCasa) cfgCasaEl.value = CFG.dirCasa;
@@ -14527,7 +14633,8 @@ function corregirPagoTerminado(id) {
       const antes = cc.pagoFinal || '';
       cc.pagoFinal = v.pagoFinal; cc.formaPago1 = v.f1; cc.formaPago2 = v.f2; cc.montoPago1 = v.m1; cc.montoPago2 = v.m2; cc.refPago = v.ref;
       if(!cc.historialPago) cc.historialPago = []; cc.historialPago.push({ fecha: new Date().toISOString(), antes, despues: cc.pagoFinal });
-      saveData(dd); try { renderTerminados(); } catch(e) {} try { renderDashboard(); } catch(e) {}
+      const _cm = comisionTarjetaSync(dd, cc);
+      saveData(dd); comisionAviso(_cm, cc); try { renderTerminados(); } catch(e) {} try { renderDashboard(); } catch(e) {}
       try { toastV('💳 Forma de pago corregida: ' + cc.pagoFinal); } catch(e) {}
     }
   });
