@@ -422,7 +422,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
   <div class="logo">ME</div>
   <div>
     <div class="app-title">Mudanzas Express LA</div>
-    <div class="app-subtitle">Sistema de Gestión Profesional · v13.63</div>
+    <div class="app-subtitle">Sistema de Gestión Profesional · v13.64</div>
   </div>
   <div style="display:flex;align-items:center;gap:12px;margin-left:auto">
     <button onclick="toggleDarkMode()" id="btn-dark" title="Modo oscuro" style="background:none;border:none;font-size:20px;cursor:pointer;padding:4px">🌙</button>
@@ -4762,6 +4762,15 @@ function eliminarGastoGG(idx) {
   // Find and remove from original array
   const originalIdx = d.gg.indexOf(itemToDelete);
   if(originalIdx >= 0) d.gg.splice(originalIdx, 1);
+  // v13.64: si el gasto era el costo de una incidencia, también se quita de la incidencia
+  if(itemToDelete.danoId) {
+    const dn = (d.danos || []).find(x => x.id === itemToDelete.danoId);
+    if(dn) {
+      const k = (dn.costos || []).findIndex(k => (itemToDelete.danoCostoId && k.id === itemToDelete.danoCostoId) || (!itemToDelete.danoCostoId && +k.monto === +itemToDelete.monto));
+      if(k >= 0) dn.costos.splice(k, 1);
+      dn.costoReal = +((dn.costos || []).reduce((s, x) => s + (+x.monto || 0), 0)).toFixed(2);
+    }
+  }
   saveData(d);
   renderGastos();
 }
@@ -8048,14 +8057,14 @@ function incCambiarEstado(id, est) {
 function incRetencionDe(d, dn) { return (d.cots || []).find(c => c.id === dn.cotId && retencionActiva(c)); }
 function retCerrarForm(cotId) {
   const d = getData(); const c = (d.cots || []).find(x => x.id === cotId); if(!c || !retencionActiva(c)) { alert('Este trabajo no tiene pago retenido.'); return; }
-  const R = +c.retencion.monto;
+  const R = +c.retencion.monto; const ya = c.retencion.cierre || null;
   const incs = (d.danos || []).filter(x => x.cotId === cotId);
   const costo = +incs.reduce((s, x) => s + (+x.costoReal || 0), 0).toFixed(2);
   const prev = document.getElementById('ret-ov'); if(prev) prev.remove();
   const ov = document.createElement('div'); ov.id = 'ret-ov';
   ov.style.cssText = 'position:fixed;inset:0;background:#000c;z-index:100006;overflow:auto;padding:12px';
   const inp = 'width:100%;padding:9px;border-radius:8px;border:1px solid #8aa0b8;font-size:15px;box-sizing:border-box;margin-bottom:8px';
-  ov.innerHTML = '<div class="card" style="max-width:480px;margin:30px auto"><div class="card-title">Cerrar garantía — ' + escH(cotId) + '</div>'
+  ov.innerHTML = '<div class="card" style="max-width:480px;margin:30px auto"><div class="card-title">' + (ya ? 'Corregir cierre de garantía' : 'Cerrar garantía') + ' — ' + escH(cotId) + '</div>'
     + '<div style="font-size:13px;margin-bottom:10px">Retenido: <b>$' + R.toFixed(2) + '</b> · Motivo: ' + escH(c.retencion.motivo || '') + ' · Límite: ' + escH(incFechaCorta(c.retencion.fechaLimite)) + '</div>'
     + '<label>Costo real de la reparación ($)</label><input id="ret-costo" type="number" step="0.01" value="' + (costo || '') + '" style="' + inp + '" oninput="retCalc(' + R + ')">'
     + '<label>Monto aplicado a la reparación ($)</label><input id="ret-apl" type="number" step="0.01" style="' + inp + '" oninput="retCalc(' + R + ', 1)">'
@@ -8066,13 +8075,16 @@ function retCerrarForm(cotId) {
     + '<div class="btn-row" style="margin-top:12px"><button class="btn btn-primary" id="ret-ok">Cerrar garantía</button><button class="btn" onclick="document.getElementById(\'ret-ov\').remove()">Cancelar</button></div></div>';
   document.body.appendChild(ov);
   retCalc(R);
+  if(ya) { document.getElementById('ret-costo').value = (+ya.costoReal || 0).toFixed(2); document.getElementById('ret-apl').value = (+ya.aplicado || 0).toFixed(2); document.getElementById('ret-dif').value = (+ya.diferencia || 0).toFixed(2); if(ya.fecha) document.getElementById('ret-fecha').value = ya.fecha; const fs = document.getElementById('ret-forma'); if(fs && ya.formaDif) fs.value = ya.formaDif; document.getElementById('ret-ok').textContent = 'Guardar corrección'; }
   document.getElementById('ret-ok').onclick = () => {
     const n = id => +(parseFloat(document.getElementById(id).value) || 0).toFixed(2);
     const costoReal = n('ret-costo'), aplicado = n('ret-apl'), diferencia = n('ret-dif');
     if(aplicado > R || diferencia > R || +(aplicado + diferencia).toFixed(2) > R) { alert('Aplicado + diferencia no puede pasar de lo retenido ($' + R.toFixed(2) + ').'); return; }
     if(+(aplicado + diferencia).toFixed(2) < R && !confirm('Aplicado + diferencia = $' + (aplicado + diferencia).toFixed(2) + ', menos que lo retenido ($' + R.toFixed(2) + ').\nLos $' + (R - aplicado - diferencia).toFixed(2) + ' que faltan quedarán como no cobrados.\n\n¿Cerrar así?')) return;
     const d2 = getData(); const c2 = (d2.cots || []).find(x => x.id === cotId); if(!c2) return;
-    const antes = +c2.montoRecibido || 0;
+    const difAnterior = (c2.retencion.cierre && +c2.retencion.cierre.diferencia) || 0;
+    const antes = (+c2.montoRecibido || 0) - difAnterior;
+    c2.gananciaReal = +((+c2.gananciaReal || 0) - difAnterior).toFixed(2);
     c2.retencion.cierre = { costoReal, aplicado, diferencia, formaDif: document.getElementById('ret-forma').value, fecha: document.getElementById('ret-fecha').value || hoyLocal(), registrado: new Date().toISOString() };
     c2.montoRecibido = +(antes + diferencia).toFixed(2);
     c2.gananciaReal = +((+c2.gananciaReal || 0) + diferencia).toFixed(2);
@@ -8080,7 +8092,7 @@ function retCerrarForm(cotId) {
     comisionTarjetaSync(d2, c2);
     saveData(d2); ov.remove();
     try { renderDanos(); renderTerminados(); } catch(e) {}
-    if(confirm('Garantía cerrada.\n\n¿Generar el recibo con el estado final?')) generarRecibo(cotId);
+    if(confirm((ya ? 'Cierre corregido.' : 'Garantía cerrada.') + '\n\n¿Generar el recibo con el estado final?')) generarRecibo(cotId);
   };
 }
 function retCalc(R, manual) {
@@ -8176,7 +8188,7 @@ function propinaAgregar(cotId) {
 function pagoEstadoBadge(c) {
   if(!pagoEsp(c)) return '';
   if(retencionActiva(c)) {
-    if(c.retencion.cierre) return '<div style="font-size:12px;color:#6ee7b7;font-weight:700">Garantía cerrada · aplicado $' + (+c.retencion.cierre.aplicado || 0).toFixed(2) + '</div>';
+    if(c.retencion.cierre) return '<div style="font-size:12px;color:#6ee7b7;font-weight:700">Garantía cerrada · aplicado $' + (+c.retencion.cierre.aplicado || 0).toFixed(2) + '</div><button class="btn btn-sm" style="margin-top:4px" onclick="retCerrarForm(\'' + c.id + '\')">Corregir cierre</button>';
     const vencida = c.retencion.fechaLimite && c.retencion.fechaLimite < hoyLocal();
     return '<div style="font-size:12px;color:' + (vencida ? '#E24B4A' : '#EF9F27') + ';font-weight:800">Retenido $' + (+c.retencion.monto).toFixed(2) + ' · límite ' + escH(incFechaCorta(c.retencion.fechaLimite)) + (vencida ? ' (vencido)' : '') + '</div>'
       + '<button class="btn btn-sm" style="margin-top:4px" onclick="retCerrarForm(\'' + c.id + '\')">Cerrar garantía</button>';
@@ -8230,7 +8242,7 @@ function renderDanos() {
       + '<div class="btn-row" style="margin-top:10px;flex-wrap:wrap">'
       + '<button class="btn btn-sm btn-primary" onclick="danoCostoForm(\'' + dn.id + '\')">💲 ' + (costos.length ? 'Agregar otro costo' : 'Registrar costo real') + '</button>'
       + (!dn.firmaReconoce ? '<button class="btn btn-sm" onclick="incFirmaReconoceCompu(\'' + dn.id + '\')">✍️ Firma de reconocimiento</button>' : '')
-      + (c && !c.retencion.cierre ? '<button class="btn btn-sm" style="border-color:#EF9F27" onclick="retCerrarForm(\'' + c.id + '\')">Cerrar garantía</button>' : '')
+      + (c ? '<button class="btn btn-sm" style="border-color:#EF9F27" onclick="retCerrarForm(\'' + c.id + '\')">' + (c.retencion.cierre ? 'Corregir cierre' : 'Cerrar garantía') + '</button>' : '')
       + ((d.cots || []).some(x => x.id === dn.cotId && x.estatus === 'terminado') ? '<button class="btn btn-sm" onclick="generarRecibo(\'' + dn.cotId + '\')">📄 Recibo del trabajo</button>' : '')
       + (!dn.entrega && !dn.cerrado ? '<button class="btn btn-sm" onclick="danoEntregaCompu(\'' + dn.id + '\')">✍️ Entrega y firma</button>' : '')
       + (!dn.entrega && !dn.cerrado ? '<button class="btn btn-sm" onclick="danoCerrarCompu(\'' + dn.id + '\')">Cerrar sin costo</button>' : '')
@@ -8893,6 +8905,21 @@ function dibujarReciboGarantia(doc, c, idioma, y) {
   // ── RESUMEN DE COBRO ──
   sec(en ? 'PAYMENT SUMMARY' : 'RESUMEN DE COBRO');
   fila(en ? 'Service price:' : 'Precio del servicio:', '$' + precio.toFixed(2), true);
+  if(cierre) {
+    // v13.64: recibo final. La garantía ya se cerró: se muestra cómo quedó pagado, sin hablar de dinero retenido.
+    const pagadoTodo = noCobrado(c) <= 0.009;
+    const diaServ = +(precio - ret.monto).toFixed(2);
+    fila(en ? 'Status:' : 'Estado:', pagadoTodo ? (en ? 'Paid in full — incident resolved and case closed' : 'Pagado en su totalidad — incidencia resuelta y caso cerrado')
+      : (en ? 'Incident resolved — $' + (+cierre.aplicado).toFixed(2) + ' of the price was applied to the repair' : 'Incidencia resuelta — se aplicaron $' + (+cierre.aplicado).toFixed(2) + ' del precio a la reparación'), true);
+    if(diaServ > 0) fila(en ? 'Paid on the service day:' : 'Pagado el día del servicio:', '$' + diaServ.toFixed(2) + (c.pagoFinal ? ' (' + c.pagoFinal + ')' : ''));
+    if(+cierre.diferencia > 0) fila(en ? 'Difference sent by the customer:' : 'Diferencia enviada por el cliente:', '$' + (+cierre.diferencia).toFixed(2) + (cierre.formaDif ? ' (' + String(cierre.formaDif).replace(/^Zelle al .*/, 'Zelle') + ')' : '') + ' — ' + incFechaCorta(cierre.fecha, en));
+    fila(en ? 'Actual repair cost:' : 'Costo real de la reparación:', +cierre.costoReal > 0 ? '$' + (+cierre.costoReal).toFixed(2) : (en ? 'No cost' : 'Sin costo'));
+    fila(en ? 'Amount applied to the repair:' : 'Monto aplicado a la reparación:', '$' + (+cierre.aplicado || 0).toFixed(2));
+    if((+c.propina || 0) > 0) fila(en ? 'Tip:' : 'Propina:', '$' + (+c.propina).toFixed(2));
+    fila(en ? 'Total received:' : 'Total recibido:', '$' + (precio - noCobrado(c) + (+c.propina || 0)).toFixed(2), true);
+    fila(en ? 'Closing date:' : 'Fecha de cierre:', incFechaCorta(cierre.fecha, en));
+    y += 3;
+  } else {
   let estado;
   if(ret && !cierre) estado = en ? 'Payment pending, withheld as a guarantee due to an incident' : 'Pago pendiente, retenido en garantía por incidencia';
   else if(ret && cierre) estado = en ? 'Incident closed — guarantee settled' : 'Incidencia cerrada — garantía liquidada';
@@ -8907,13 +8934,8 @@ function dibujarReciboGarantia(doc, c, idioma, y) {
   if(recibidoHoy > 0) fila(en ? 'Paid on the service day:' : 'Pagado el día del servicio:', '$' + recibidoHoy.toFixed(2) + forma);
   if(!ret && pagoEsp(c)) fila(en ? 'Balance due:' : 'Saldo pendiente:', '$' + noCobrado(c).toFixed(2), true);
   if((+c.propina || 0) > 0) fila(en ? 'Tip:' : 'Propina:', '$' + (+c.propina).toFixed(2));
-  if(cierre) {
-    fila(en ? 'Actual repair cost:' : 'Costo real de la reparación:', '$' + (+cierre.costoReal || 0).toFixed(2));
-    fila(en ? 'Amount applied to the repair:' : 'Monto aplicado a la reparación:', '$' + (+cierre.aplicado || 0).toFixed(2));
-    fila(en ? 'Difference sent by the customer:' : 'Diferencia enviada por el cliente:', '$' + (+cierre.diferencia || 0).toFixed(2) + (cierre.formaDif && +cierre.diferencia > 0 ? ' (' + cierre.formaDif + ')' : ''));
-    fila(en ? 'Closing date:' : 'Fecha de cierre:', incFechaCorta(cierre.fecha, en));
-  }
   y += 3;
+  }
 
   // ── INCIDENCIA REGISTRADA ──
   incs.forEach((x, n) => {
@@ -8944,8 +8966,8 @@ function dibujarReciboGarantia(doc, c, idioma, y) {
     y += 2;
   });
 
-  // ── CONDICIONES ACORDADAS ──
-  if(ret) {
+  // ── CONDICIONES ACORDADAS ── (solo mientras la garantía está abierta)
+  if(ret && !cierre) {
     sec(en ? 'AGREED CONDITIONS' : 'CONDICIONES ACORDADAS');
     const lim = incFechaCorta(ret.fechaLimite, en);
     const porZelle = String(ret.formaDif || '').indexOf('Zelle') === 0;
@@ -9177,6 +9199,8 @@ function construirReciboPDF(c, idioma) {
 
   // ── v13.61: si hay incidencia abierta, retención o pago incompleto: RESUMEN DE COBRO + INCIDENCIA + CONDICIONES ──
   const _garantia = reciboModoGarantia(c);
+  // v13.64: garantía cerrada y todo pagado → totales, firma y texto legal normales
+  const _final = retencionActiva(c) && !!c.retencion.cierre && noCobrado(c) <= 0.009;
   if(_garantia) y = dibujarReciboGarantia(doc, c, idioma, y);
   // ── v13.49: INCIDENCIAS REGISTRADAS DURANTE EL SERVICIO ──
   const _dnRec = _garantia ? [] : (c.danos || []).filter(x => x && x.articulo);
@@ -9205,7 +9229,12 @@ function construirReciboPDF(c, idioma) {
   if(c.notas) notasPartes.push((idioma==='en'?'Job notes: ':'Notas del trabajo: ') + c.notas);
   if(c.obsFinales) notasPartes.push((idioma==='en'?'Final notes: ':'Observaciones: ') + c.obsFinales);
   const _danos = (c.danos || []).filter(x => x && x.articulo);
-  if(_garantia) {
+  if(_final) {
+    const _ci = c.retencion.cierre;
+    notasPartes.push(idioma==='en'
+      ? 'We appreciate your trust. Payment received in full. The incident recorded was resolved and the case was closed on ' + incFechaCorta(_ci.fecha, true) + '.'
+      : 'Agradecemos su confianza. Pago recibido en su totalidad. La incidencia registrada quedó resuelta y el caso se cerró el ' + incFechaCorta(_ci.fecha) + '.');
+  } else if(_garantia) {
     const _rec = Math.max(0, monto - noCobrado(c));
     notasPartes.push(idioma==='en'
       ? 'We appreciate your trust. ' + (_rec > 0 ? 'Amount received: $' + _rec.toFixed(2) + ' via ' + (c.pagoFinal||'—') + '. ' : '') + 'See the payment summary' + (_danos.length ? ', the incident recorded' : '') + (retencionActiva(c) ? ' and the agreed conditions' : '') + ' in this receipt.'
@@ -9249,7 +9278,7 @@ function construirReciboPDF(c, idioma) {
   }
   doc.setDrawColor(170,190,215); doc.setLineWidth(0.3); doc.line(123, yT-2, 193, yT-2); yT += 3;
   doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(NAVY[0],NAVY[1],NAVY[2]);
-  if(_garantia) {
+  if(_garantia && !_final) {
     const _nc = noCobrado(c), _rc = Math.max(0, monto - _nc) + (Number(c.propina)||0);
     doc.text(idioma==='en'?'RECEIVED:':'RECIBIDO:', 123, yT);
     doc.text('$'+_rc.toFixed(2), 193, yT, {align:'right'}); yT += 6;
@@ -9268,7 +9297,11 @@ function construirReciboPDF(c, idioma) {
     const f1 = c.formaPago1 || String(c.pagoFinal || '').split(' + ')[0] || '—';
     doc.text(L.forma + ': ' + f1 + ' $' + (+c.montoPago1 || 0).toFixed(2), 123, yT); yT += 4.5;
     doc.text('          + ' + c.formaPago2 + ' $' + (+c.montoPago2).toFixed(2), 123, yT); yT += 4.5;
-  } else { doc.text(L.forma + ': ' + (c.pagoFinal||'—'), 123, yT); yT += 4.5; }
+  } else {
+    let _fp = c.pagoFinal || '—';
+    if(_final) { const _ci = c.retencion.cierre, _fd = String(_ci.formaDif || '').replace(/^Zelle al .*/, 'Zelle'), _dia = monto - (+c.retencion.monto || 0); if(+_ci.diferencia > 0) _fp = _dia > 0.009 ? (_fp === _fd ? _fp : _fp + ' + ' + _fd) : _fd; }
+    doc.text(L.forma + ': ' + _fp, 123, yT); yT += 4.5;
+  }
   if(c.refPago) doc.text(L.ref + ': ' + c.refPago, 123, yT);
 
   y += altoBloque + 10;
@@ -9277,8 +9310,8 @@ function construirReciboPDF(c, idioma) {
   // ── FIRMAS: CLIENTE Y EMPRESA, LADO A LADO, MISMO TAMAÑO ──
   if(y > 215) { doc.addPage(); y = 20; }
   doc.setFontSize(9); doc.setFont('helvetica','bold'); doc.setTextColor(20,63,116);
-  doc.text(_garantia ? (idioma==='en' ? 'CUSTOMER ACKNOWLEDGMENT OF THE SERVICE, PAYMENT STATUS AND CONDITIONS' : 'CONFORMIDAD DEL CLIENTE CON EL SERVICIO, EL ESTADO DE PAGO Y LAS CONDICIONES') : L.firma_tit, 105, y, {align:'center'}); y += 6;
-  if(_garantia) {
+  doc.text((_garantia && !_final) ? (idioma==='en' ? 'CUSTOMER ACKNOWLEDGMENT OF THE SERVICE, PAYMENT STATUS AND CONDITIONS' : 'CONFORMIDAD DEL CLIENTE CON EL SERVICIO, EL ESTADO DE PAGO Y LAS CONDICIONES') : L.firma_tit, 105, y, {align:'center'}); y += 6;
+  if(_garantia && !_final) {
     const _acep = idioma==='en'
       ? 'By signing, the customer accepts the service received' + (retencionActiva(c) ? ', the amount withheld' : ', the payment status') + ((c.danos||[]).length ? ', the incident recorded' : '') + (retencionActiva(c) ? ' and the agreed conditions' : '') + ' described in this receipt.'
       : 'Con su firma, el cliente acepta el servicio recibido' + (retencionActiva(c) ? ', el monto retenido' : ', el estado de pago') + ((c.danos||[]).length ? ', la incidencia registrada' : '') + (retencionActiva(c) ? ' y las condiciones acordadas' : '') + ' que se describen en este recibo.';
@@ -9323,7 +9356,7 @@ function construirReciboPDF(c, idioma) {
   // ── TEXTO LEGAL ──
   doc.setDrawColor(200,200,200); doc.line(15,y,195,y); y+=4;
   doc.setFontSize(7); doc.setTextColor(110,110,110); doc.setFont('helvetica','normal');
-  const _legal = _garantia ? (idioma==='en'
+  const _legal = (_garantia && !_final) ? (idioma==='en'
     ? 'This document is the official proof of service provided by Mudanzas Express LA and records the payment status of the service described herein, including any amount withheld and the agreed conditions. Any damage claim must be reported on the day of service, before our crew departs, so it can be recorded and addressed. The company\'s liability is limited to the items declared in this document.'
     : 'Este documento constituye el comprobante oficial del servicio prestado por Mudanzas Express LA y registra el estado de pago del servicio aquí descrito, incluido cualquier monto retenido y las condiciones acordadas. Toda reclamación por daños deberá notificarse el mismo día del servicio, antes de que nuestro personal se retire, para su registro y atención. La responsabilidad de la empresa se limita a los artículos declarados en este documento.') : L.legal;
   const legalLines = doc.splitTextToSize(_legal, 178);
