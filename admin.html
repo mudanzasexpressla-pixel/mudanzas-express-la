@@ -422,7 +422,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
   <div class="logo">ME</div>
   <div>
     <div class="app-title">Mudanzas Express LA</div>
-    <div class="app-subtitle">Sistema de Gestión Profesional · v13.64</div>
+    <div class="app-subtitle">Sistema de Gestión Profesional · v13.65</div>
   </div>
   <div style="display:flex;align-items:center;gap:12px;margin-left:auto">
     <button onclick="toggleDarkMode()" id="btn-dark" title="Modo oscuro" style="background:none;border:none;font-size:20px;cursor:pointer;padding:4px">🌙</button>
@@ -860,6 +860,10 @@ table.data-table tr:hover td{background:#1A2A42!important}
       <button class="export-btn" onclick="exportarExcel('completo')">📥 Excel completo (todas las hojas)</button>
       <button class="export-btn" onclick="exportarExcel('terminados')">✅ Solo trabajos terminados</button>
       <button class="export-btn" onclick="exportarExcel('gastos')">💸 Solo gastos</button>
+    </div>
+    <div style="margin-top:10px;padding-top:10px;border-top:1px dashed rgba(255,255,255,.2);display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <button class="export-btn" style="background:transparent;border:1.5px solid #6ee7b7;color:#6ee7b7" onclick="exportarExcelContador()">🧾 Para el contador (sin datos de clientes)</button>
+      <span style="font-size:12px;opacity:.8">Solo números para impuestos: sin nombres, teléfonos, correos ni direcciones de clientes. Los botones de arriba siguen siendo tu Excel interno completo.</span>
     </div>
   </div>
   <div class="section-header">
@@ -6837,12 +6841,19 @@ function renderCapital() {
         <div style="font-size:12px;color:#b0c4d8;margin-top:2px">📅 ${c.fecha} · 🏦 ${c.origen}</div>
         ${c.destino ? `<div style="font-size:12px;color:#b0c4d8;margin-top:2px">📌 ${c.destino}</div>` : ''}
         ${c.notas ? `<div style="font-size:11px;color:#b0c4d8;margin-top:4px;font-style:italic">${c.notas}</div>` : ''}
+        ${capitalEsCamion(c) ? `<div style="font-size:12px;color:#6ee7b7;margin-top:6px;font-weight:700">🚚 Adquisición del camión — ${NOTA_CAMION_MX}</div>` : ''}
+        <button class="btn btn-sm" style="margin-top:6px" onclick="capitalMarcarCamion(${c._i})">${capitalEsCamion(c) ? 'No es del camión' : '🚚 Es la compra del camión'}</button>
       </div>
       <button onclick="eliminarCapital(${c._i})" style="background:none;border:none;color:#E24B4A;font-size:18px;cursor:pointer" title="Eliminar">🗑</button>
     </div>
   </div>`).join('');
 }
 
+function capitalMarcarCamion(idx) {
+  const d = getData(); const c = (d.capital || [])[idx]; if(!c) return;
+  c.esCamion = !capitalEsCamion(c);
+  saveData(d); renderCapital();
+}
 function eliminarCapital(idx) {
   if(!confirm('¿Eliminar esta aportación?')) return;
   const d = getData();
@@ -9883,6 +9894,161 @@ function exportarExcel(tipo) {
   const fecha = hoyLocal();
   const nombres = { completo:'MudanzasExpressLA_COMPLETO_', terminados:'MudanzasExpressLA_Terminados_', gastos:'MudanzasExpressLA_Gastos_' };
   XLSX.writeFile(wb, (nombres[tipo]||'MudanzasExpressLA_') + fecha + '.xlsx');
+}
+
+// ===================== v13.65: EXCEL PARA EL CONTADOR (sin datos de clientes) =====================
+// Botón aparte. El Excel interno de siempre no cambia.
+const NOTA_CAMION_MX = 'Todo el dinero con el que se adquirió el camión proviene de mis ahorros personales que guardé en México. No es ingreso del negocio.';
+function capitalEsCamion(c) { if(c.esCamion === false) return false; if(c.esCamion) return true; return /cami[oó]n|troca|ford|e-?\s?450|box\s*truck|veh[ií]cul|truck/i.test([c.destino, c.notas, c.origen].join(' ')); }
+// Quita nombres, teléfonos, correos y direcciones de clientes de cualquier texto
+function sanitizadorContador(d) {
+  const STOP = new Set(['MUDANZAS','EXPRESS','FORD','TACOMA','TOYOTA','UHAUL','HOME','DEPOT','AMAZON','CLIENTE','CLIENTA','SEÑOR','SEÑORA','SRA.','SR.','CASA','APARTAMENTO','TRABAJO','MUDANZA','ZELLE','EFECTIVO','TARJETA','SALA','CAMA']);
+  const frases = new Set(), tels = new Set(), mails = new Set();
+  const addDir = x => { x = String(x || '').trim(); if(x.length < 5) return; frases.add(x); const calle = x.split(',')[0].trim(); if(calle.length >= 6) frases.add(calle); };
+  const addNombre = n => { n = String(n || '').trim(); if(n.length < 3) return; frases.add(n); n.split(/\s+/).forEach(w => { w = w.replace(/[^\p{L}'-]/gu, ''); if(w.length >= 4 && !STOP.has(w.toUpperCase())) frases.add(w); }); };
+  (d.cots || []).forEach(c => {
+    const cl = c.cliente || {};
+    addNombre(cl.nombre); if(cl.email) mails.add(String(cl.email).toLowerCase());
+    if(cl.tel) tels.add(String(cl.tel).replace(/\D/g, '').slice(-10));
+    [c.origen, c.destino].forEach(addDir);
+    (c.paradas || []).forEach(p => addDir(typeof p === 'string' ? p : (p && (p.dir || p.direccion))));
+    if(c.canalNombre) addNombre(c.canalNombre);
+    const dc = c.datosCampo || {}; if(dc.nombreFirma) addNombre(dc.nombreFirma);
+    if(c.nombreFirma) addNombre(c.nombreFirma);
+  });
+  (d.danos || []).forEach(x => { addNombre(x.cliente); if(x.entrega) addNombre(x.entrega.nombreRecibe); if(x.firmaReconoce) addNombre(x.firmaReconoce.nombre); addDir(x.ubicacion); if(x.tel) tels.add(String(x.tel).replace(/\D/g, '').slice(-10)); });
+  const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const lista = Array.from(frases).filter(Boolean).sort((a, b) => b.length - a.length);
+  const rx = lista.length ? new RegExp('(?<![\\p{L}\\d])(?:' + lista.map(esc).join('|') + ')(?![\\p{L}\\d])', 'giu') : null;
+  const EMPRESA_TEL = '3239462008', EMPRESA_MAIL = 'mudanzasexpressla@gmail.com';
+  return function(v) {
+    if(v == null) return '';
+    if(typeof v !== 'string') return v;
+    let s = v;
+    s = s.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, m => m.toLowerCase() === EMPRESA_MAIL ? m : '[correo]');
+    s = s.replace(/(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/g, m => m.replace(/\D/g, '').slice(-10) === EMPRESA_TEL ? m : '[teléfono]');
+    if(rx) s = s.replace(rx, '[cliente]');
+    // por si queda una dirección escrita a mano: número + calle + tipo de calle
+    s = s.replace(/\b\d{2,6}\s+(?:[NSEW]\.?\s+)?[\p{L}\d.'-]+(?:\s+[\p{L}\d.'-]+){0,3}\s+(?:St|Street|Ave|Avenue|Blvd|Boulevard|Rd|Road|Dr|Drive|Ln|Lane|Way|Pl|Place|Ct|Court|Pkwy|Hwy|Cir|Ter|Calle|Av)\b\.?(?:[^,;|]*)?/giu, '[dirección]');
+    return s;
+  };
+}
+function exportarExcelContador() {
+  const d = getData(); const wb = XLSX.utils.book_new(); const S = sanitizadorContador(d);
+  const aviso = 'Archivo para el contador: no contiene nombres, teléfonos, correos ni direcciones de clientes.';
+  const iso = c => { const f = parseFechaTerminadoOrdenable(c); return f.getTime() > 0 ? fechaLocal(f) : ''; };
+  const mes = f => String(f || '').slice(0, 7);
+  const money = (ws, cols, r0, r1) => { for(let r = r0; r <= r1; r++) cols.forEach(ci => { const ref = XLSX.utils.encode_cell({ r, c: ci }); if(ws[ref] && typeof ws[ref].v === 'number') ws[ref].z = '$#,##0.00'; }); };
+  const term = (d.cots || []).filter(c => c.estatus === 'terminado').slice().sort((a, b) => parseFechaTerminadoOrdenable(a) - parseFechaTerminadoOrdenable(b));
+  const comPorCot = {}; (d.gg || []).forEach(g => { if(g.comisionCotId) comPorCot[g.comisionCotId] = (comPorCot[g.comisionCotId] || 0) + (+g.monto || 0); });
+
+  // 1) Ingresos
+  const hI = ['Folio recibo', 'Fecha', 'Precio del servicio', 'No cobrado (pendiente o aplicado a daño)', 'Cobrado', 'Propina', 'Total recibido', 'Forma de pago', 'Comisión tarjeta', 'Pago ayudante', 'Renta camión', 'Vehículo'];
+  const t = { p: 0, nc: 0, c: 0, pr: 0, tot: 0, com: 0, ay: 0, re: 0 };
+  const rI = term.map(c => {
+    const precio = +(c.montoFinal || c.total || 0), nc = noCobrado(c), cob = precio - nc, pr = +c.propina || 0, com = comPorCot[c.id] || 0;
+    t.p += precio; t.nc += nc; t.c += cob; t.pr += pr; t.tot += cob + pr; t.com += com; t.ay += +c.pagoAyudante || 0; t.re += +c.rentaCosto || 0;
+    return [c.folioTerminado || c.id, iso(c), +precio.toFixed(2), +nc.toFixed(2), +cob.toFixed(2), +pr.toFixed(2), +(cob + pr).toFixed(2), S(c.pagoFinal || ''), +com.toFixed(2), +(+c.pagoAyudante || 0).toFixed(2), +(+c.rentaCosto || 0).toFixed(2), vehNombrePorId(c.vehiculoId) || ''];
+  });
+  const wsI = XLSX.utils.aoa_to_sheet([['MUDANZAS EXPRESS LA — Ingresos por servicio'], [aviso], [], hI, ...rI, ['TOTALES', '', +t.p.toFixed(2), +t.nc.toFixed(2), +t.c.toFixed(2), +t.pr.toFixed(2), +t.tot.toFixed(2), '', +t.com.toFixed(2), +t.ay.toFixed(2), +t.re.toFixed(2), '']]);
+  wsI['!cols'] = [{ wch: 12 }, { wch: 11 }, { wch: 12 }, { wch: 18 }, { wch: 11 }, { wch: 9 }, { wch: 12 }, { wch: 16 }, { wch: 11 }, { wch: 11 }, { wch: 11 }, { wch: 16 }];
+  money(wsI, [2, 3, 4, 5, 6, 8, 9, 10], 4, 4 + rI.length);
+  XLSX.utils.book_append_sheet(wb, wsI, 'Ingresos');
+
+  // Ayudantes (lista combinada, igual que el Excel interno, pero sin clientes)
+  const ayJobs = term.filter(c => c.nombreAyudante && (+c.pagoAyudante || 0) > 0).map(c => ({ fecha: iso(c), nombre: c.nombreAyudante, tipo: 'Por trabajo', trabajo: c.folioTerminado || c.id, monto: +c.pagoAyudante || 0, notas: '' }));
+  const ya = new Set(term.filter(c => (+c.pagoAyudante || 0) > 0).map(c => c.id));
+  const ayMan = (d.ay || []).filter(a => !a.esAutoComprobante && (a.adicional || !(a.trabajo && ya.has(a.trabajo)))).map(a => ({ fecha: a.fecha, nombre: a.nombre, tipo: a.tipo || 'Manual', trabajo: a.trabajo || '', monto: +a.monto || 0, notas: S(a.notas || '') }));
+  const ayTodo = [...ayJobs, ...ayMan].sort((a, b) => (a.fecha || '') < (b.fecha || '') ? -1 : 1);
+
+  // 2) Resumen mensual
+  const meses = {};
+  const M = k => meses[k] || (meses[k] = { tr: 0, cob: 0, pr: 0, gas: 0, gg: 0, ay: 0, re: 0 });
+  term.forEach(c => { const m = M(mes(iso(c))); m.tr++; m.cob += (c.montoFinal || c.total || 0) - noCobrado(c); m.pr += +c.propina || 0; m.re += +c.rentaCosto || 0; });
+  (d.gas || []).forEach(g => { M(mes(g.fecha)).gas += +g.monto || 0; });
+  (d.gg || []).forEach(g => { M(mes(g.fecha)).gg += +g.monto || 0; });
+  ayTodo.forEach(a => { M(mes(a.fecha)).ay += a.monto; });
+  const rM = Object.keys(meses).filter(Boolean).sort().map(k => { const m = meses[k]; const ing = m.cob + m.pr, gas = m.gas + m.gg + m.ay + m.re; return [k, m.tr, +m.cob.toFixed(2), +m.pr.toFixed(2), +ing.toFixed(2), +m.gas.toFixed(2), +m.gg.toFixed(2), +m.ay.toFixed(2), +m.re.toFixed(2), +gas.toFixed(2), +(ing - gas).toFixed(2)]; });
+  const sumCol = i => +rM.reduce((s, r) => s + (+r[i] || 0), 0).toFixed(2);
+  const wsM = XLSX.utils.aoa_to_sheet([['Resumen mensual'], [aviso], [], ['Mes', 'Trabajos', 'Cobrado', 'Propinas', 'Total ingresos', 'Gasolina', 'Gastos generales', 'Ayudantes', 'Renta camión', 'Total gastos', 'Utilidad'], ...rM, ['TOTAL', sumCol(1), sumCol(2), sumCol(3), sumCol(4), sumCol(5), sumCol(6), sumCol(7), sumCol(8), sumCol(9), sumCol(10)]]);
+  wsM['!cols'] = [{ wch: 9 }, { wch: 9 }, ...Array(9).fill({ wch: 13 })];
+  money(wsM, [2, 3, 4, 5, 6, 7, 8, 9, 10], 4, 4 + rM.length);
+  XLSX.utils.book_append_sheet(wb, wsM, 'Resumen mensual');
+
+  // 3) Gastos por categoría
+  const cats = {};
+  (d.gg || []).forEach(g => { const k = g.cat || g.categoria || 'Otro'; cats[k] = (cats[k] || 0) + (+g.monto || 0); });
+  const totGas = (d.gas || []).reduce((s, g) => s + (+g.monto || 0), 0), totAy = ayTodo.reduce((s, a) => s + a.monto, 0), totRe = term.reduce((s, c) => s + (+c.rentaCosto || 0), 0);
+  const rC = [['Gasolina', +totGas.toFixed(2)], ['Ayudantes (mano de obra)', +totAy.toFixed(2)], ['Renta de camión', +totRe.toFixed(2)], ...Object.keys(cats).sort().map(k => [k, +cats[k].toFixed(2)])];
+  const totC = rC.reduce((s, r) => s + r[1], 0);
+  const wsC = XLSX.utils.aoa_to_sheet([['Gastos por categoría'], [aviso], [], ['Categoría', 'Total $'], ...rC, ['TOTAL GASTOS', +totC.toFixed(2)]]);
+  wsC['!cols'] = [{ wch: 36 }, { wch: 14 }]; money(wsC, [1], 4, 4 + rC.length);
+  XLSX.utils.book_append_sheet(wb, wsC, 'Gastos por categoría');
+
+  // 4) Gasolina
+  const rG = (d.gas || []).slice().sort((a, b) => (a.fecha || '') < (b.fecha || '') ? -1 : 1).map(g => [g.fecha, gasVehTexto(g.vehiculo), S(g.estacion || ''), +g.monto || 0, g.galones || 0, g.galones ? +(g.monto / g.galones).toFixed(3) : 0, tarjetaSegura(g.tarjeta)]);
+  const wsG = XLSX.utils.aoa_to_sheet([['Gasolina'], [aviso], [], ['Fecha', 'Vehículo', 'Estación', 'Monto $', 'Galones', '$/Galón', 'Pagado con'], ...rG, ['TOTAL', '', '', +totGas.toFixed(2)]]);
+  wsG['!cols'] = [{ wch: 11 }, { wch: 16 }, { wch: 18 }, { wch: 10 }, { wch: 9 }, { wch: 9 }, { wch: 18 }]; money(wsG, [3], 4, 4 + rG.length);
+  XLSX.utils.book_append_sheet(wb, wsG, 'Gasolina');
+
+  // 5) Gastos generales
+  const rGG = (d.gg || []).slice().sort((a, b) => (a.fecha || '') < (b.fecha || '') ? -1 : 1).map(g => [g.fecha, g.cat || g.categoria || '', S(g.desc || ''), +g.monto || 0, S(g.recibo || ''), tarjetaSegura(g.tarjeta), ((g.fotoIds || []).length || g.regId) ? 'Sí' : 'No']);
+  const totGG = (d.gg || []).reduce((s, g) => s + (+g.monto || 0), 0);
+  const wsGG = XLSX.utils.aoa_to_sheet([['Gastos generales'], [aviso], [], ['Fecha', 'Categoría', 'Descripción', 'Monto $', 'Recibo', 'Pagado con', 'Foto del recibo'], ...rGG, ['TOTAL', '', '', +totGG.toFixed(2)]]);
+  wsGG['!cols'] = [{ wch: 11 }, { wch: 28 }, { wch: 44 }, { wch: 10 }, { wch: 14 }, { wch: 18 }, { wch: 9 }]; money(wsGG, [3], 4, 4 + rGG.length);
+  XLSX.utils.book_append_sheet(wb, wsGG, 'Gastos generales');
+
+  // 6) Ayudantes
+  const wsA = XLSX.utils.aoa_to_sheet([['Pagos a ayudantes'], [aviso], [], ['Fecha', 'Ayudante', 'Tipo', 'Trabajo (folio)', 'Monto $', 'Notas'], ...ayTodo.map(a => [a.fecha, a.nombre, a.tipo, a.trabajo, +a.monto.toFixed(2), a.notas]), ['', '', '', 'TOTAL', +totAy.toFixed(2), '']]);
+  wsA['!cols'] = [{ wch: 11 }, { wch: 20 }, { wch: 16 }, { wch: 13 }, { wch: 10 }, { wch: 36 }]; money(wsA, [4], 4, 4 + ayTodo.length);
+  XLSX.utils.book_append_sheet(wb, wsA, 'Ayudantes');
+
+  // 7) Capital aportado + nota del camión
+  const capL = (d.capital || []).slice().sort((a, b) => a.fecha < b.fecha ? -1 : 1);
+  const rK = capL.map(c => [c.fecha, +c.monto || 0, S(c.origen || ''), S(c.destino || ''), S([c.notas || '', capitalEsCamion(c) ? NOTA_CAMION_MX : ''].filter(Boolean).join(' · '))]);
+  const totK = capL.reduce((s, c) => s + (+c.monto || 0), 0);
+  const wsK = XLSX.utils.aoa_to_sheet([['Capital aportado por el dueño'], [aviso], [], ['Fecha', 'Monto $', 'Origen del dinero', 'Destino / uso', 'Notas para el contador'], ...rK, ['TOTAL APORTADO', +totK.toFixed(2)], [], ['Nota:', NOTA_CAMION_MX], ['', 'Este dinero es capital aportado por el dueño, NO es ingreso del negocio.']]);
+  wsK['!cols'] = [{ wch: 15 }, { wch: 11 }, { wch: 26 }, { wch: 34 }, { wch: 70 }]; money(wsK, [1], 4, 4 + rK.length);
+  XLSX.utils.book_append_sheet(wb, wsK, 'Capital aportado');
+
+  // 8) Retiros del dueño
+  const rS = (d.sl || []).slice().sort((a, b) => (a.fecha || '') < (b.fecha || '') ? -1 : 1).map(s => [s.fecha, s.quien || '', +s.monto || 0, s.pago || '', S(s.notas || '')]);
+  const totS = (d.sl || []).reduce((s, x) => s + (+x.monto || 0), 0);
+  const wsS = XLSX.utils.aoa_to_sheet([['Retiros del dueño (no son gasto del negocio)'], [aviso], [], ['Fecha', 'Quién', 'Monto $', 'Forma', 'Notas'], ...rS, ['TOTAL', '', +totS.toFixed(2)]]);
+  wsS['!cols'] = [{ wch: 11 }, { wch: 16 }, { wch: 10 }, { wch: 14 }, { wch: 40 }]; money(wsS, [2], 4, 4 + rS.length);
+  XLSX.utils.book_append_sheet(wb, wsS, 'Retiros del dueño');
+
+  // 9) Millas (sin direcciones ni clientes)
+  const rMi = [], totMi = {};
+  (d.viajes || []).slice().sort((a, b) => a.fecha < b.fecha ? -1 : 1).forEach(v => (v.tramos || []).forEach(tr => {
+    const veh = gasVehTexto(tr.vehiculo) || tr.vehiculo || ''; const h = tr.hacia || {};
+    const cot = h.cotId ? (d.cots || []).find(c => c.id === h.cotId) : null;
+    rMi.push([v.fecha, veh, S(h.etiqueta || ''), cot ? (cot.folioTerminado || cot.id) : (h.cotId || ''), +(+tr.millas || 0).toFixed(1), tr.fuente === 'maps' ? 'Google Maps' : tr.fuente === 'aprox' ? 'GPS aprox.' : tr.fuente === 'manual' ? 'Escrito a mano' : (tr.fuente || '')]);
+    totMi[veh] = (totMi[veh] || 0) + (+tr.millas || 0);
+  }));
+  if(rMi.length) {
+    const wsMi = XLSX.utils.aoa_to_sheet([['Millas de trabajo'], [aviso], [], ['Fecha', 'Vehículo', 'Hacia', 'Trabajo (folio)', 'Millas', 'Cómo se midió'], ...rMi, [], ...Object.keys(totMi).map(k => ['TOTAL', k, '', '', +totMi[k].toFixed(1), ''])]);
+    wsMi['!cols'] = [{ wch: 11 }, { wch: 16 }, { wch: 22 }, { wch: 14 }, { wch: 8 }, { wch: 14 }];
+    XLSX.utils.book_append_sheet(wb, wsMi, 'Millas');
+  }
+
+  // 10) Resumen general
+  const ing = t.c + t.pr, gasT = totGas + totGG + totAy + totRe;
+  const wsR = XLSX.utils.aoa_to_sheet([
+    ['RESUMEN PARA EL CONTADOR — MUDANZAS EXPRESS LA', ''], [aviso, ''], ['', ''],
+    ['Ingresos por servicios (cobrados)', +t.c.toFixed(2)], ['Propinas', +t.pr.toFixed(2)], ['TOTAL INGRESOS', +ing.toFixed(2)], ['Trabajos terminados', term.length], ['', ''],
+    ['Gasolina', +totGas.toFixed(2)], ['Gastos generales', +totGG.toFixed(2)], ['   de ellos, comisiones de tarjeta', +t.com.toFixed(2)], ['Ayudantes', +totAy.toFixed(2)], ['Renta de camión', +totRe.toFixed(2)], ['TOTAL GASTOS', +gasT.toFixed(2)], ['', ''],
+    ['UTILIDAD DEL NEGOCIO', +(ing - gasT).toFixed(2)], ['', ''],
+    ['Capital aportado por el dueño (no es ingreso)', +totK.toFixed(2)], ['Retiros del dueño (no son gasto)', +totS.toFixed(2)], ['', ''],
+    ['Nota sobre el camión', NOTA_CAMION_MX], ['', ''],
+    ['Generado el', new Date().toLocaleDateString('es-US')]
+  ]);
+  wsR['!cols'] = [{ wch: 44 }, { wch: 70 }]; money(wsR, [1], 3, 5); money(wsR, [1], 8, 19);
+  XLSX.utils.book_append_sheet(wb, wsR, 'Resumen');
+  wb.SheetNames.unshift(wb.SheetNames.pop()); // Resumen primero
+
+  XLSX.writeFile(wb, 'MudanzasExpressLA_CONTADOR_' + hoyLocal() + '.xlsx');
+  try { toastV('✓ Excel para el contador listo (sin datos de clientes).', '#1D9E75'); } catch(e) {}
 }
 
 // ===================== CONFIG =====================
