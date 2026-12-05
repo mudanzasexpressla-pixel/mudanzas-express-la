@@ -422,7 +422,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
   <div class="logo">ME</div>
   <div>
     <div class="app-title">Mudanzas Express LA</div>
-    <div class="app-subtitle">Sistema de Gestión Profesional · v13.65</div>
+    <div class="app-subtitle">Sistema de Gestión Profesional · v13.66</div>
   </div>
   <div style="display:flex;align-items:center;gap:12px;margin-left:auto">
     <button onclick="toggleDarkMode()" id="btn-dark" title="Modo oscuro" style="background:none;border:none;font-size:20px;cursor:pointer;padding:4px">🌙</button>
@@ -863,7 +863,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
     </div>
     <div style="margin-top:10px;padding-top:10px;border-top:1px dashed rgba(255,255,255,.2);display:flex;align-items:center;gap:10px;flex-wrap:wrap">
       <button class="export-btn" style="background:transparent;border:1.5px solid #6ee7b7;color:#6ee7b7" onclick="exportarExcelContador()">🧾 Para el contador (sin datos de clientes)</button>
-      <span style="font-size:12px;opacity:.8">Solo números para impuestos: sin nombres, teléfonos, correos ni direcciones de clientes. Los botones de arriba siguen siendo tu Excel interno completo.</span>
+      <span style="font-size:12px;opacity:.8">Solo números para impuestos: sin nombres, teléfonos, correos ni direcciones de clientes. Los botones de arriba siguen siendo tu Excel interno completo. <a href="#" style="color:#6ee7b7" onclick="contadorNombresExtra();return false;">Ocultar otros nombres</a></span>
     </div>
   </div>
   <div class="section-header">
@@ -9906,7 +9906,7 @@ function sanitizadorContador(d) {
   const frases = new Set(), tels = new Set(), mails = new Set();
   const addDir = x => { x = String(x || '').trim(); if(x.length < 5) return; frases.add(x); const calle = x.split(',')[0].trim(); if(calle.length >= 6) frases.add(calle); };
   const addNombre = n => { n = String(n || '').trim(); if(n.length < 3) return; frases.add(n); n.split(/\s+/).forEach(w => { w = w.replace(/[^\p{L}'-]/gu, ''); if(w.length >= 4 && !STOP.has(w.toUpperCase())) frases.add(w); }); };
-  (d.cots || []).forEach(c => {
+  [].concat(d.cots || [], d.cancelados || []).forEach(c => {
     const cl = c.cliente || {};
     addNombre(cl.nombre); if(cl.email) mails.add(String(cl.email).toLowerCase());
     if(cl.tel) tels.add(String(cl.tel).replace(/\D/g, '').slice(-10));
@@ -9916,9 +9916,14 @@ function sanitizadorContador(d) {
     const dc = c.datosCampo || {}; if(dc.nombreFirma) addNombre(dc.nombreFirma);
     if(c.nombreFirma) addNombre(c.nombreFirma);
   });
+  (d.campo || []).forEach(r => { if(/^(GASTO|VIAJE|COMP|VJLOCK|VJDONE|USR|EQREV|EQRST|EQPIN|EQCFG|TERM|DIR|DANO|DANOENT|DANOCIERRE|DANOCOSTO|DANOFIRMA|JORNADA)-/.test(String(r.id || ''))) return; addNombre(r.nombre); addDir(r.direccion); if(r.tel) tels.add(String(r.tel).replace(/\D/g, '').slice(-10)); });
+  (d.gigs || []).forEach(g => { addDir(g.origen); addDir(g.destino); });
+  String(getCfg().ocultarContador || '').split(/[,\n;]+/).forEach(n => addNombre(n));
   (d.danos || []).forEach(x => { addNombre(x.cliente); if(x.entrega) addNombre(x.entrega.nombreRecibe); if(x.firmaReconoce) addNombre(x.firmaReconoce.nombre); addDir(x.ubicacion); if(x.tel) tels.add(String(x.tel).replace(/\D/g, '').slice(-10)); });
+  // los nombres de los ayudantes sí se quedan (el contador los necesita)
+  const ayud = new Set(); [].concat((d.ay || []).map(a => a.nombre), (d.cots || []).map(c => c.nombreAyudante), (d.jornadas || []).map(j => j.nombre), (d.adelantos || []).map(a => a.nombre)).forEach(n => String(n || '').toUpperCase().split(/\s+/).forEach(w => { if(w.length >= 4) ayud.add(w); }));
   const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const lista = Array.from(frases).filter(Boolean).sort((a, b) => b.length - a.length);
+  const lista = Array.from(frases).filter(f => f && !ayud.has(String(f).toUpperCase())).sort((a, b) => b.length - a.length);
   const rx = lista.length ? new RegExp('(?<![\\p{L}\\d])(?:' + lista.map(esc).join('|') + ')(?![\\p{L}\\d])', 'giu') : null;
   const EMPRESA_TEL = '3239462008', EMPRESA_MAIL = 'mudanzasexpressla@gmail.com';
   return function(v) {
@@ -9926,12 +9931,19 @@ function sanitizadorContador(d) {
     if(typeof v !== 'string') return v;
     let s = v;
     s = s.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, m => m.toLowerCase() === EMPRESA_MAIL ? m : '[correo]');
-    s = s.replace(/(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/g, m => m.replace(/\D/g, '').slice(-10) === EMPRESA_TEL ? m : '[teléfono]');
+    s = s.replace(/(?<![\dA-Za-z])(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?![\dA-Za-z])/g, m => { const dg = m.replace(/\D/g, '').slice(-10); return dg === EMPRESA_TEL ? m : (tels.has(dg) || /[\s().-]/.test(m) ? '[teléfono]' : m); });
+    // "ZELLE PAYMENT TO NOMBRE": se oculta el nombre de la persona si no es ayudante
+    s = s.replace(/(PAYMENT TO|PAGO A|ENVIO A|ENVÍO A)\s+([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑa-záéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑa-záéíóúñ]+){0,3})/g, (m, a, n) => { const ws = n.split(/\s+/); const esAy = ws.some(w => ayud.has(w.toUpperCase())); const comun = /^(MECANICO|MECÁNICO|AYUDANTE|CLIENTE|UHAUL|AMAZON|TIENDA|LA|EL|LOS|LAS|UN|UNA)$/i.test(ws[0]); return esAy || comun ? m : a + ' [persona]'; });
     if(rx) s = s.replace(rx, '[cliente]');
     // por si queda una dirección escrita a mano: número + calle + tipo de calle
     s = s.replace(/\b\d{2,6}\s+(?:[NSEW]\.?\s+)?[\p{L}\d.'-]+(?:\s+[\p{L}\d.'-]+){0,3}\s+(?:St|Street|Ave|Avenue|Blvd|Boulevard|Rd|Road|Dr|Drive|Ln|Lane|Way|Pl|Place|Ct|Court|Pkwy|Hwy|Cir|Ter|Calle|Av)\b\.?(?:[^,;|]*)?/giu, '[dirección]');
     return s;
   };
+}
+function contadorNombresExtra() {
+  const v = prompt('Nombres que también quieres ocultar en el Excel del contador (separados por coma).\nEjemplo: personas a las que les pagaste por Zelle que no son ayudantes.', getCfg().ocultarContador || '');
+  if(v === null) return; getCfg(); CFG.ocultarContador = v.trim(); saveCfg();
+  try { toastV('✓ Guardado. Se ocultarán en el próximo Excel del contador.', '#1D9E75'); } catch(e) {}
 }
 function exportarExcelContador() {
   const d = getData(); const wb = XLSX.utils.book_new(); const S = sanitizadorContador(d);
@@ -10023,7 +10035,9 @@ function exportarExcelContador() {
   (d.viajes || []).slice().sort((a, b) => a.fecha < b.fecha ? -1 : 1).forEach(v => (v.tramos || []).forEach(tr => {
     const veh = gasVehTexto(tr.vehiculo) || tr.vehiculo || ''; const h = tr.hacia || {};
     const cot = h.cotId ? (d.cots || []).find(c => c.id === h.cotId) : null;
-    rMi.push([v.fecha, veh, S(h.etiqueta || ''), cot ? (cot.folioTerminado || cot.id) : (h.cotId || ''), +(+tr.millas || 0).toFixed(1), tr.fuente === 'maps' ? 'Google Maps' : tr.fuente === 'aprox' ? 'GPS aprox.' : tr.fuente === 'manual' ? 'Escrito a mano' : (tr.fuente || '')]);
+    const et = String(h.etiqueta || ''), tp = h.tipo || (/Origen/i.test(et) ? 'origen' : /Destino/i.test(et) ? 'destino' : /Parada/i.test(et) ? 'parada' : /Mi casa/i.test(et) ? 'casa' : /ayudante|Gelacio/i.test(et) ? 'gelacio' : /Base/i.test(et) ? 'base' : 'otra');
+    const hacia = { origen: 'Origen del trabajo', destino: 'Destino del trabajo', parada: 'Parada del trabajo', casa: 'Mi casa', gelacio: 'Domicilio del ayudante', base: 'Base' }[tp] || 'Otra dirección';
+    rMi.push([v.fecha, veh, hacia, cot ? (cot.folioTerminado || cot.id) : (h.cotId || ''), +(+tr.millas || 0).toFixed(1), tr.fuente === 'maps' ? 'Google Maps' : tr.fuente === 'aprox' ? 'GPS aprox.' : tr.fuente === 'manual' ? 'Escrito a mano' : (tr.fuente || '')]);
     totMi[veh] = (totMi[veh] || 0) + (+tr.millas || 0);
   }));
   if(rMi.length) {
