@@ -422,7 +422,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
   <div class="logo">ME</div>
   <div>
     <div class="app-title">Mudanzas Express LA</div>
-    <div class="app-subtitle">Sistema de Gestión Profesional · v13.67</div>
+    <div class="app-subtitle">Sistema de Gestión Profesional · v13.68</div>
   </div>
   <div style="display:flex;align-items:center;gap:12px;margin-left:auto">
     <button onclick="toggleDarkMode()" id="btn-dark" title="Modo oscuro" style="background:none;border:none;font-size:20px;cursor:pointer;padding:4px">🌙</button>
@@ -648,6 +648,8 @@ table.data-table tr:hover td{background:#1A2A42!important}
           <option value="">— Sin especificar —</option>
           <option value="fb_ads">📘 Facebook / Meta Ads (escribe la campaña)</option>
           <option value="referido">🤝 Recomendado (escribe quién)</option>
+          <option value="google">🔍 Google (Business / Maps)</option>
+          <option value="web">🌐 Página web</option>
           <option value="otro">❓ Otro</option>
         </select>
       </div>
@@ -1204,7 +1206,9 @@ table.data-table tr:hover td{background:#1A2A42!important}
         <div><label>Destino / uso</label><input type="text" id="cap-destino" placeholder="Ej: Capital inicial al abrir cuenta de negocios"></div>
       </div>
       <div><label>Notas para el contador</label><textarea id="cap-notas" placeholder="Ej: Dinero de ahorros personales acumulados antes de iniciar el negocio. No relacionado con ingresos de Mudanzas Express LA." style="width:100%;border-radius:8px;padding:8px;font-size:13px;min-height:60px"></textarea></div>
-      <button class="btn btn-primary" style="margin-top:10px" onclick="guardarCapital()">💾 Guardar aportación</button>
+      <div id="cap-editando" style="display:none;margin-top:10px;background:rgba(239,159,39,.15);border-left:3px solid #EF9F27;padding:8px 10px;border-radius:8px;font-size:13px">✏️ Estás editando una aportación. Cambia lo que necesites y dale "Guardar cambios".</div>
+      <button class="btn btn-primary" id="cap-btn-guardar" style="margin-top:10px" onclick="guardarCapital()">💾 Guardar aportación</button>
+      <button class="btn btn-secondary" id="cap-btn-cancelar" style="margin-top:10px;display:none" onclick="cancelarEdicionCapital()">✖ Cancelar</button>
     </div>
     <div id="lista-capital"></div>
   </div>
@@ -4203,6 +4207,12 @@ function precioSugeridoWeb(s, millas) {
   } else det.push(['Millas: no se pudieron calcular (revisa la distancia)', 0]);
   return { calculado: Math.round(total), sugerido: P.bonito ? precioBonito(total) : Math.round(total), detalle: det, sinTamano: !key };
 }
+function _swCanal(s) {
+  const c = String(s.canal || '').toLowerCase(), n = String(s.notas || '');
+  if(c === 'google' || /\[Vino de Google\]/.test(n)) return 'google';
+  if(c === 'facebook' || /\[Vino de Facebook\]/.test(n)) return 'facebook';
+  return 'web';
+}
 function _swId(s) { return String(s.enviado || '') + '|' + String(s.tel || '').replace(/\D/g, ''); }
 function _swEnviadas() { try { return JSON.parse(localStorage.getItem(KEY + '_solWebEnviadas')) || {}; } catch(e) { return {}; } }
 function _swFotoOk(f) { return typeof f === 'string' && (/^data:image\/(jpeg|png|webp|gif);base64,/i.test(f) || /^https:\/\//i.test(f)); }
@@ -4283,7 +4293,7 @@ function renderSolicitudesWeb(solicitudes) {
     <div class="card" style="border-left:3px solid ${env[_swId(s)] ? '#1D9E75' : '#143F74'};margin-bottom:10px">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px">
         <div style="flex:1;min-width:240px">
-          <div style="font-weight:700;font-size:15px">🌐 ${escH(s.nombre || 'Sin nombre')}</div>
+          <div style="font-weight:700;font-size:15px">🌐 ${escH(s.nombre || 'Sin nombre')} <span style="font-size:11px;font-weight:600;background:rgba(255,255,255,.1);border-radius:999px;padding:2px 8px;margin-left:4px">${({google:'🔍 Google', facebook:'📘 Facebook', web:'🌐 Página web'})[_swCanal(s)]}</span></div>
           <div style="font-size:12px;color:#b0c4d8;margin-top:2px">📅 ${escH(s.fecha || '—')} · 📞 ${escH(s.tel || '—')}</div>
           <div style="font-size:12px;color:#b0c4d8;margin-top:4px">📍 ${escH(s.origen || '—')} → ${escH(s.destino || '—')}</div>
           ${s.tamano ? `<div style="font-size:12px;color:#b0c4d8;margin-top:2px">📦 ${escH(s.tamano)}</div>` : ''}
@@ -4332,6 +4342,7 @@ function convertirSolicitudACot(idx) {
     const tieneEscaleras = (s.escalerasOrigen||'').includes('scalera') || (s.escalerasDestino||'').includes('scalera');
     const escEl = document.getElementById('s-escaleras');
     if(escEl) escEl.checked = tieneEscaleras;
+    try { const cn = _swCanal(s), sel = document.getElementById('c-canal'); if(sel) { sel.value = cn === 'facebook' ? 'fb_ads' : cn; if(typeof toggleCanalNombre === 'function') toggleCanalNombre(); } } catch(e) {}
     // Trigger recalculation
     if(typeof calcTotal === 'function') calcTotal();
     // Pre-llenar tabla de articulos con lo que envio el cliente desde la web
@@ -6914,12 +6925,49 @@ function guardarSueldo() {
   renderGastos();
 }
 
+// v13.68: editar aportaciones
+let _capEditIdx = null;
+function editarCapital(idx) {
+  const d = getData(); const c = (d.capital || [])[idx]; if(!c) return;
+  _capEditIdx = idx;
+  document.getElementById('cap-fecha').value = c.fecha || '';
+  document.getElementById('cap-monto').value = (c.monto != null ? c.monto : '');
+  const sel = document.getElementById('cap-origen');
+  if(c.origen && !Array.from(sel.options).some(o => o.value === c.origen)) { const o = document.createElement('option'); o.textContent = c.origen; o.value = c.origen; sel.appendChild(o); }
+  sel.value = c.origen || sel.options[0].value;
+  document.getElementById('cap-destino').value = c.destino || '';
+  document.getElementById('cap-notas').value = c.notas || '';
+  document.getElementById('cap-btn-guardar').textContent = '💾 Guardar cambios';
+  document.getElementById('cap-btn-cancelar').style.display = '';
+  document.getElementById('cap-editando').style.display = '';
+  document.getElementById('cap-fecha').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+function cancelarEdicionCapital() {
+  _capEditIdx = null;
+  ['cap-monto', 'cap-destino', 'cap-notas'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+  document.getElementById('cap-btn-guardar').textContent = '💾 Guardar aportación';
+  document.getElementById('cap-btn-cancelar').style.display = 'none';
+  document.getElementById('cap-editando').style.display = 'none';
+}
 function guardarCapital() {
   const monto = parseFloat(document.getElementById('cap-monto').value);
   const fecha = document.getElementById('cap-fecha').value;
   if(!monto || !fecha) { alert('⚠️ Completa al menos fecha y monto'); return; }
   const d = getData();
   if(!d.capital) d.capital = [];
+  if(_capEditIdx !== null && d.capital[_capEditIdx]) {
+    const c = d.capital[_capEditIdx];
+    c.fecha = fecha; c.monto = monto;
+    c.origen = document.getElementById('cap-origen').value;
+    c.destino = document.getElementById('cap-destino').value.trim();
+    c.notas = document.getElementById('cap-notas').value.trim();
+    c.editado = new Date().toISOString();
+    saveData(d);
+    cancelarEdicionCapital();
+    alert('✅ Aportación actualizada');
+    renderCapital();
+    return;
+  }
   d.capital.push({
     fecha,
     monto,
@@ -6957,7 +7005,10 @@ function renderCapital() {
         ${capitalEsCamion(c) ? `<div style="font-size:12px;color:#6ee7b7;margin-top:6px;font-weight:700">🚚 Adquisición del camión — ${NOTA_CAMION_MX}</div>` : ''}
         <button class="btn btn-sm" style="margin-top:6px" onclick="capitalMarcarCamion(${c._i})">${capitalEsCamion(c) ? 'No es del camión' : '🚚 Es la compra del camión'}</button>
       </div>
-      <button onclick="eliminarCapital(${c._i})" style="background:none;border:none;color:#E24B4A;font-size:18px;cursor:pointer" title="Eliminar">🗑</button>
+      <div style="display:flex;gap:4px;align-items:center">
+        <button onclick="editarCapital(${c._i})" style="background:none;border:none;font-size:18px;cursor:pointer" title="Editar">✏️</button>
+        <button onclick="eliminarCapital(${c._i})" style="background:none;border:none;color:#E24B4A;font-size:18px;cursor:pointer" title="Eliminar">🗑</button>
+      </div>
     </div>
   </div>`).join('');
 }
@@ -6969,6 +7020,7 @@ function capitalMarcarCamion(idx) {
 }
 function eliminarCapital(idx) {
   if(!confirm('¿Eliminar esta aportación?')) return;
+  if(_capEditIdx !== null) cancelarEdicionCapital();
   const d = getData();
   d.capital.splice(idx,1);
   saveData(d);
