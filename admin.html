@@ -422,7 +422,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
   <div class="logo">ME</div>
   <div>
     <div class="app-title">Mudanzas Express LA</div>
-    <div class="app-subtitle">Sistema de Gestión Profesional · v13.66</div>
+    <div class="app-subtitle">Sistema de Gestión Profesional · v13.67</div>
   </div>
   <div style="display:flex;align-items:center;gap:12px;margin-left:auto">
     <button onclick="toggleDarkMode()" id="btn-dark" title="Modo oscuro" style="background:none;border:none;font-size:20px;cursor:pointer;padding:4px">🌙</button>
@@ -1379,6 +1379,10 @@ table.data-table tr:hover td{background:#1A2A42!important}
       <input type="text" id="cfg-link-resena" placeholder="https://www.facebook.com/profile.php?id=61573668335964&sk=reviews">
       <div style="font-size:11px;color:#b0c4d8;margin-top:4px">Es el link que se manda por WhatsApp al pedir reseña. Puedes poner el de Facebook o el de Google.</div>
     </div></div>
+    <div style="font-size:12px;font-weight:700;color:#EF9F27;margin:14px 0 6px">💲 Precio sugerido para solicitudes de la página web</div>
+    <div style="font-size:11px;color:#b0c4d8;margin-bottom:8px">Solo lo ves tú. El cliente no ve ningún precio en la página.</div>
+    <div class="form-row three"><div><label>Pocos artículos (Tacoma)</label><input type="number" id="cfg-pw-pocos" step="5" min="0" placeholder="160"></div><div><label>Estudio</label><input type="number" id="cfg-pw-estudio" step="5" min="0" placeholder="280"></div><div><label>1 recámara</label><input type="number" id="cfg-pw-1rec" step="5" min="0" placeholder="380"></div><div><label>2 recámaras</label><input type="number" id="cfg-pw-2rec" step="5" min="0" placeholder="480"></div><div><label>3 recámaras</label><input type="number" id="cfg-pw-3rec" step="5" min="0" placeholder="650"></div><div><label>4+ recámaras</label><input type="number" id="cfg-pw-4rec" step="5" min="0" placeholder="850"></div><div><label>Escaleras: por piso y por lado (+$)</label><input type="number" id="cfg-pw-piso" step="5" min="0" placeholder="40"></div><div><label>Elevador pequeño (+$)</label><input type="number" id="cfg-pw-elevSm" step="5" min="0" placeholder="30"></div><div><label>Millas incluidas</label><input type="number" id="cfg-pw-millasIncl" step="1" min="0" placeholder="15"></div><div><label>Cada milla extra (+$)</label><input type="number" id="cfg-pw-milla" step="0.5" min="0" placeholder="3"></div><div><label>Piano (+$)</label><input type="number" id="cfg-pw-piano" step="5" min="0" placeholder="150"></div><div><label>Caja fuerte (+$)</label><input type="number" id="cfg-pw-cajaFuerte" step="5" min="0" placeholder="100"></div><div><label>Cama para armar/desarmar (+$)</label><input type="number" id="cfg-pw-cama" step="5" min="0" placeholder="30"></div></div>
+    <label style="display:flex;align-items:center;gap:8px;margin:4px 0 14px;font-size:13px"><input type="checkbox" id="cfg-pw-bonito" style="width:auto"> Precio "no cerrado" (ej. $500 → $485, $600 → $585)</label>
     <button class="btn btn-primary" onclick="guardarConfig()">💾 Guardar configuración</button>
   </div>
   <div class="card">
@@ -4152,11 +4156,115 @@ async function sincronizarSolicitudesWeb() {
   if(btn) { btn.textContent = '🌐 Solicitudes web'; btn.disabled = false; }
 }
 
+// v13.67: precio sugerido para solicitudes de la página web (solo lo ve el dueño)
+const PRECIO_WEB_DEF = { pocos:160, estudio:280, '1rec':380, '2rec':480, '3rec':650, '4rec':850, piso:40, elevSm:30, millasIncl:15, milla:3, piano:150, cajaFuerte:100, cama:30, bonito:true };
+function precioWebCfg() {
+  const c = (getCfg() || {}).precioWeb || {};
+  const r = {}; Object.keys(PRECIO_WEB_DEF).forEach(k => { r[k] = (c[k] === undefined || c[k] === null || c[k] === '') ? PRECIO_WEB_DEF[k] : c[k]; });
+  return r;
+}
+// Precio "no cerrado": el número más alto (al menos $5 menos) que termine en 15, 35, 40, 45, 65, 70, 80 u 85
+function precioBonito(p) {
+  p = Math.round(+p || 0); if(p < 60) return p;
+  const fines = [15, 35, 40, 45, 65, 70, 80, 85];
+  for(let x = p - 5; x > p - 100; x--) { if(fines.includes(((x % 100) + 100) % 100)) return x; }
+  return p;
+}
+function _swTamanoKey(t) {
+  t = String(t || '').toLowerCase();
+  if(t.includes('pocos')) return 'pocos';
+  if(t.includes('estudio')) return 'estudio';
+  const m = t.match(/(\d)\s*\+?\s*rec/); if(m) { const n = +m[1]; return n >= 4 ? '4rec' : n + 'rec'; }
+  return null;
+}
+function _swAcceso(txt, P, lado, det) {
+  txt = String(txt || ''); const l = txt.toLowerCase();
+  const m = txt.match(/(\d+)\s*pis/) || txt.match(/piso\s*(\d+)/i); const pisos = m ? Math.max(1, +m[1]) : 1;
+  let s = 0;
+  if(l.includes('escalera') && !l.includes('sin escalera')) { s = pisos * P.piso; det.push(['Escaleras ' + lado + ' (' + pisos + (pisos === 1 ? ' piso' : ' pisos') + ')', s]); }
+  else if(l.includes('pequeno') || l.includes('pequeño')) { s = P.elevSm; det.push(['Elevador pequeño ' + lado, s]); }
+  return s;
+}
+function precioSugeridoWeb(s, millas) {
+  const P = precioWebCfg(), det = [];
+  const key = _swTamanoKey(s.tamano);
+  let total = key ? (+P[key] || 0) : 0;
+  det.push([key ? ('Base: ' + (s.tamano || key)) : 'Base: tamaño no indicado (revisar)', total]);
+  total += _swAcceso(s.escalerasOrigen, P, 'en origen', det);
+  total += _swAcceso(s.escalerasDestino, P, 'en destino', det);
+  const arts = (s.articulos || []).map(a => String(a).toLowerCase());
+  if(arts.some(a => a.includes('piano'))) { total += +P.piano; det.push(['Piano', +P.piano]); }
+  if(arts.some(a => a.includes('caja fuerte'))) { total += +P.cajaFuerte; det.push(['Caja fuerte', +P.cajaFuerte]); }
+  if(s.camaArmar || arts.some(a => a.includes('armar'))) { total += +P.cama; det.push(['Cama para armar/desarmar', +P.cama]); }
+  if(millas != null && !isNaN(millas)) {
+    const extra = Math.max(0, millas - (+P.millasIncl || 0));
+    if(extra > 0) { const c = Math.round(extra * (+P.milla || 0)); total += c; det.push([millas.toFixed(1) + ' millas (' + extra.toFixed(1) + ' extra)', c]); }
+    else det.push([millas.toFixed(1) + ' millas (incluidas)', 0]);
+  } else det.push(['Millas: no se pudieron calcular (revisa la distancia)', 0]);
+  return { calculado: Math.round(total), sugerido: P.bonito ? precioBonito(total) : Math.round(total), detalle: det, sinTamano: !key };
+}
+function _swId(s) { return String(s.enviado || '') + '|' + String(s.tel || '').replace(/\D/g, ''); }
+function _swEnviadas() { try { return JSON.parse(localStorage.getItem(KEY + '_solWebEnviadas')) || {}; } catch(e) { return {}; } }
+function _swFotoOk(f) { return typeof f === 'string' && (/^data:image\/(jpeg|png|webp|gif);base64,/i.test(f) || /^https:\/\//i.test(f)); }
+function _swMensaje(s, precio) {
+  const nombre = String(s.nombre || '').trim().split(/\s+/)[0] || '';
+  const en = s.idioma === 'en';
+  if(en) return 'Hi ' + nombre + '! Thank you for contacting Mudanzas Express LA 🚚\n\nWe reviewed your request' + (s.fecha ? ' for ' + s.fecha : '') + ':\n📍 ' + (s.origen || '') + ' → ' + (s.destino || '') + '\n📦 ' + (s.tamano || '') + '\n\nYour price: *$' + precio + '*\nIncludes loading, transport and unloading, plus blankets, stretch wrap and straps to protect your furniture.\n\nReply to this message to book your date. Thank you!';
+  return 'Hola ' + nombre + ', gracias por escribir a Mudanzas Express LA 🚚\n\nRevisamos tu solicitud' + (s.fecha ? ' para el ' + s.fecha : '') + ':\n📍 ' + (s.origen || '') + ' → ' + (s.destino || '') + '\n📦 ' + (s.tamano || '') + '\n\nTu precio es: *$' + precio + '*\nIncluye carga, transporte y descarga, además de cobijas, playo y correas para proteger tus muebles.\n\nContéstanos este mensaje para apartar tu fecha. ¡Gracias!';
+}
+function swActualizarMensaje(idx) {
+  const s = (window._solicitudesWeb || [])[idx]; if(!s) return;
+  const inp = document.getElementById('sw-precio-' + idx), ta = document.getElementById('sw-msg-' + idx);
+  if(inp && ta) ta.value = _swMensaje(s, Math.round(+inp.value || 0));
+}
+function swMandarWhatsApp(idx) {
+  const s = (window._solicitudesWeb || [])[idx]; if(!s) return;
+  const precio = Math.round(+(document.getElementById('sw-precio-' + idx) || {}).value || 0);
+  if(!precio) { alert('Escribe el precio primero.'); return; }
+  let tel = String(s.tel || '').replace(/\D/g, ''); if(tel.length === 10) tel = '1' + tel;
+  if(tel.length < 11) { alert('El teléfono de esta solicitud no se ve completo. Revísalo antes de mandar.'); return; }
+  const msg = (document.getElementById('sw-msg-' + idx) || {}).value || _swMensaje(s, precio);
+  const env = _swEnviadas(); env[_swId(s)] = { precio, fecha: new Date().toISOString() };
+  try { localStorage.setItem(KEY + '_solWebEnviadas', JSON.stringify(env)); } catch(e) {}
+  window.open('https://wa.me/' + tel + '?text=' + encodeURIComponent(msg), '_blank');
+  renderSolicitudesWeb(window._solicitudesWeb || []);
+}
+async function _swCalcularMillas(idx) {
+  const s = (window._solicitudesWeb || [])[idx]; if(!s) return;
+  let mi = (s.millasEstimadas != null && !isNaN(+s.millasEstimadas)) ? +s.millasEstimadas : null;
+  if(mi == null && s.origen && s.destino && typeof vjMillasMaps === 'function') { try { mi = await vjMillasMaps(s.origen + ', CA', s.destino + ', CA'); } catch(e) { mi = null; } }
+  s._millas = mi; s._millasListas = true;
+  const box = document.getElementById('sw-precio-box-' + idx); if(box) box.outerHTML = _swPrecioHTML(s, idx);
+}
+function _swPrecioHTML(s, idx) {
+  const env = _swEnviadas()[_swId(s)];
+  if(!s._millasListas) return `<div id="sw-precio-box-${idx}" style="margin-top:10px;font-size:12px;color:#b0c4d8">⏳ Calculando precio sugerido...</div>`;
+  const r = precioSugeridoWeb(s, s._millas);
+  const precio = env ? env.precio : r.sugerido;
+  const filas = r.detalle.map(d => `<div style="display:flex;justify-content:space-between;gap:10px"><span>${escH(d[0])}</span><span>${d[1] ? '$' + d[1] : '—'}</span></div>`).join('');
+  return `<div id="sw-precio-box-${idx}" style="margin-top:10px;background:rgba(29,158,117,.1);border:1px solid rgba(29,158,117,.4);border-radius:10px;padding:10px 12px">
+    <div style="font-weight:700;font-size:13px;margin-bottom:6px">💲 Precio sugerido (solo tú lo ves)</div>
+    <div style="font-size:12px;color:#b0c4d8;line-height:1.6">${filas}
+      <div style="display:flex;justify-content:space-between;border-top:1px solid rgba(255,255,255,.15);margin-top:4px;padding-top:4px"><span>Calculado</span><span>$${r.calculado}</span></div></div>
+    ${r.sinTamano ? '<div style="font-size:12px;color:#EF9F27;margin-top:4px">⚠️ El cliente no puso el tamaño: revisa las fotos y los artículos.</div>' : ''}
+    <div style="display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap">
+      <label style="margin:0;font-weight:700">Precio a mandar: $</label>
+      <input type="number" id="sw-precio-${idx}" value="${precio}" step="5" min="0" style="width:110px" oninput="swActualizarMensaje(${idx})">
+    </div>
+    <textarea id="sw-msg-${idx}" rows="7" style="width:100%;margin-top:8px;font-size:12px">${escH(_swMensaje(s, precio))}</textarea>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+      <button class="btn btn-primary btn-sm" onclick="swMandarWhatsApp(${idx})">${env ? '📲 Volver a mandar' : '✅ Aprobar y mandar por WhatsApp'}</button>
+    </div>
+    ${env ? `<div style="font-size:12px;color:#1D9E75;margin-top:6px">✅ Ya mandaste $${env.precio} el ${escH(new Date(env.fecha).toLocaleString('es-MX', {day:'numeric', month:'short', hour:'numeric', minute:'2-digit'}))}</div>` : ''}
+  </div>`;
+}
+
 function renderSolicitudesWeb(solicitudes) {
   const section = document.getElementById('solicitudes-web-section');
   const lista = document.getElementById('lista-solicitudes-web');
   const badge = document.getElementById('badge-solicitudes-web');
   if(!section || !lista) return;
+  window._solicitudesWeb = solicitudes;
 
   if(!solicitudes.length) {
     section.style.display = '';
@@ -4166,33 +4274,38 @@ function renderSolicitudesWeb(solicitudes) {
   }
 
   section.style.display = '';
-  badge.textContent = solicitudes.length;
+  const env = _swEnviadas();
+  badge.textContent = solicitudes.filter(s => !env[_swId(s)]).length;
 
-  lista.innerHTML = solicitudes.map((s, idx) => `
-    <div class="card" style="border-left:3px solid #143F74;margin-bottom:10px">
+  lista.innerHTML = solicitudes.map((s, idx) => {
+    const fotos = (s.fotos || []).filter(_swFotoOk);
+    return `
+    <div class="card" style="border-left:3px solid ${env[_swId(s)] ? '#1D9E75' : '#143F74'};margin-bottom:10px">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px">
-        <div>
-          <div style="font-weight:700;font-size:15px">🌐 ${s.nombre || 'Sin nombre'}</div>
-          <div style="font-size:12px;color:#b0c4d8;margin-top:2px">📅 ${s.fecha || '—'} · 📞 ${s.tel || '—'}</div>
-          <div style="font-size:12px;color:#b0c4d8;margin-top:4px">📍 ${s.origen || '—'} → ${s.destino || '—'}</div>
-          ${s.escalerasOrigen ? `<div style="font-size:11px;color:#b0c4d8">Origen: ${s.escalerasOrigen} · Destino: ${s.escalerasDestino}</div>` : ''}
-          ${s.articulos && s.articulos.length ? `<div style="font-size:12px;color:#b0c4d8;margin-top:4px">📦 ${s.articulos.join(', ')}</div>` : ''}
-          ${s.notas ? `<div style="font-size:12px;color:#b0c4d8;margin-top:4px;font-style:italic">${s.notas}</div>` : ''}
-          ${s.fotos && s.fotos.length ? `<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">${s.fotos.map(f=>`<img src="${f}" style="width:70px;height:70px;object-fit:cover;border-radius:6px;border:1px solid #ddd;cursor:pointer" onclick="verFotoSolicitud('${f}')">`).join('')}</div>` : ''}
+        <div style="flex:1;min-width:240px">
+          <div style="font-weight:700;font-size:15px">🌐 ${escH(s.nombre || 'Sin nombre')}</div>
+          <div style="font-size:12px;color:#b0c4d8;margin-top:2px">📅 ${escH(s.fecha || '—')} · 📞 ${escH(s.tel || '—')}</div>
+          <div style="font-size:12px;color:#b0c4d8;margin-top:4px">📍 ${escH(s.origen || '—')} → ${escH(s.destino || '—')}</div>
+          ${s.tamano ? `<div style="font-size:12px;color:#b0c4d8;margin-top:2px">📦 ${escH(s.tamano)}</div>` : ''}
+          ${s.escalerasOrigen ? `<div style="font-size:11px;color:#b0c4d8">Origen: ${escH(s.escalerasOrigen)} · Destino: ${escH(s.escalerasDestino || '—')}</div>` : ''}
+          ${s.articulos && s.articulos.length ? `<div style="font-size:12px;color:#b0c4d8;margin-top:4px">🛋️ ${escH((s.articulos || []).join(', '))}</div>` : ''}
+          ${s.notas ? `<div style="font-size:12px;color:#b0c4d8;margin-top:4px;font-style:italic">${escH(s.notas)}</div>` : ''}
+          ${fotos.length ? `<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">${fotos.map((f, k) => `<img src="${escH(f)}" style="width:70px;height:70px;object-fit:cover;border-radius:8px;cursor:pointer" onclick="verFotoSolicitud(window._solicitudesWeb[${idx}].fotos.filter(_swFotoOk)[${k}])">`).join('')}</div>` : ''}
+          ${_swPrecioHTML(s, idx)}
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button class="btn btn-primary btn-sm" onclick="convertirSolicitudACot(${idx})">➕ Crear cotización</button>
+          <button class="btn btn-secondary btn-sm" onclick="convertirSolicitudACot(${idx})">➕ Crear cotización</button>
           <button class="btn btn-secondary btn-sm" onclick="this.closest('.card').style.opacity='.4'">✓ Visto</button>
         </div>
       </div>
-    </div>
-  `).join('');
+    </div>`;
+  }).join('');
 
-  // Store solicitudes for later conversion
-  window._solicitudesWeb = solicitudes;
+  solicitudes.forEach((s, idx) => { if(!s._millasListas) _swCalcularMillas(idx); });
 }
 
 function verFotoSolicitud(src) {
+  if(!_swFotoOk(src)) return;
   const w = window.open('', '_blank');
   w.document.write('<img src="' + src + '" style="max-width:100%;max-height:100vh">');
   w.document.close();
@@ -4209,7 +4322,7 @@ function convertirSolicitudACot(idx) {
       'c-origen': s.origen || '',
       'c-destino': s.destino || '',
       'c-fecha-pref': s.fecha || '',
-      'c-notas': (s.articulos||[]).join(', ') + (s.notas ? '\n' + s.notas : '')
+      'c-notas': (s.articulos||[]).join(', ') + (s.notas ? '\n' + s.notas : '') + (function(){ try { const e = _swEnviadas()[_swId(s)]; const p = e ? e.precio : (s._millasListas ? precioSugeridoWeb(s, s._millas).sugerido : null); return p ? '\nPrecio ' + (e ? 'mandado' : 'sugerido') + ' (web): $' + p : ''; } catch(x) { return ''; } })()
     };
     Object.entries(campos).forEach(([id, val]) => {
       const el = document.getElementById(id);
@@ -10088,6 +10201,7 @@ function guardarConfig() {
   CFG.laborHorasIncl = parseFloat((document.getElementById('cfg-labor-horas')||{}).value)||2;
   CFG.dirCasa = (document.getElementById('cfg-casa').value||'').trim();
   CFG.linkResena = (document.getElementById('cfg-link-resena').value||'').trim();
+  try { const pw = {}; Object.keys(PRECIO_WEB_DEF).forEach(k => { if(k === 'bonito') return; const v = (document.getElementById('cfg-pw-' + k) || {}).value; pw[k] = (v === '' || v == null || isNaN(parseFloat(v))) ? PRECIO_WEB_DEF[k] : parseFloat(v); }); pw.bonito = !!(document.getElementById('cfg-pw-bonito') || {}).checked; CFG.precioWeb = pw; } catch(e) {}
   saveCfg();
   alert('✅ Configuración guardada');
 }
@@ -11582,6 +11696,7 @@ CRONO_TARIFA_AYUDANTE = CFG.tarifaAyudanteHr||23;
 const cfgTarifaAyEl = document.getElementById('cfg-tarifa-ayudante');
 if(cfgTarifaAyEl) cfgTarifaAyEl.value = CFG.tarifaAyudanteHr||22.50;
 try { const _cp = document.getElementById('cfg-comision-pct'), _cf = document.getElementById('cfg-comision-fija'); if(_cp) _cp.value = comisionCfg().pct; if(_cf) _cf.value = comisionCfg().fija.toFixed(2); } catch(e) {}
+try { const pw = precioWebCfg(); Object.keys(pw).forEach(k => { const el = document.getElementById('cfg-pw-' + k); if(!el) return; if(k === 'bonito') el.checked = !!pw.bonito; else el.value = pw[k]; }); } catch(e) {}
 // Cargar dirección de casa guardada
 const cfgCasaEl = document.getElementById('cfg-casa');
 if(cfgCasaEl && CFG.dirCasa) cfgCasaEl.value = CFG.dirCasa;
