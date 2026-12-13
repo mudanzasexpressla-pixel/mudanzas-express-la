@@ -422,7 +422,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
   <div class="logo">ME</div>
   <div>
     <div class="app-title">Mudanzas Express LA</div>
-    <div class="app-subtitle">Sistema de Gestión Profesional · v13.75</div>
+    <div class="app-subtitle">Sistema de Gestión Profesional · v13.76</div>
   </div>
   <div style="display:flex;align-items:center;gap:12px;margin-left:auto">
     <button onclick="toggleDarkMode()" id="btn-dark" title="Modo oscuro" style="background:none;border:none;font-size:20px;cursor:pointer;padding:4px">🌙</button>
@@ -10150,6 +10150,8 @@ function construirReciboPDF(c, idioma) {
     doc.text(_al, 105, y, {align:'center'}); y += _al.length*3.6 + 2;
   }
 
+  { const _tfm = fpTextoFirmaFinal(fpDeCot(c), idioma === 'en'); // v13.76
+    if(_tfm) { const _al2 = doc.splitTextToSize(_tfm, 176); doc.setFont('helvetica','normal'); doc.setFontSize(7.8); doc.setTextColor(60,66,74); doc.text(_al2, 105, y, {align:'center'}); y += _al2.length*3.6 + 2; } }
   const colLeft = 15, colRight = 105, colW = 90, boxH = 28;
   doc.setDrawColor(14,82,74); doc.setLineWidth(0.3);
 
@@ -13064,8 +13066,8 @@ initDarkMode();
       </div>
       <!-- v13.74: firmas, fotos y daños en cada dirección -->
       <div class="card" id="campo-firmas-card" style="display:none">
-        <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">✍️ Firmas en cada dirección <span id="campo-firmas-prog" style="font-size:12px;font-weight:700;color:#EF9F27"></span></div>
-        <div style="font-size:12px;color:#b0c4d8;margin-bottom:8px">Al recoger: fotos, daños que ya tenía y firma de quien entrega. Al entregar: firma de quien recibe. Se guarda fecha, hora y ubicación.</div>
+        <div class="card-title" style="display:flex;justify-content:space-between;align-items:center"><span id="campo-firmas-tit">✍️ Firmas en cada dirección</span> <span id="campo-firmas-prog" style="font-size:12px;font-weight:700;color:#EF9F27"></span></div>
+        <div id="campo-firmas-desc" style="font-size:12px;color:#b0c4d8;margin-bottom:8px">Al recoger: fotos, daños que ya tenía y firma de quien entrega. Al entregar: firma de quien recibe. Se guarda fecha, hora y ubicación.</div>
         <div id="campo-firmas-lista"></div>
       </div>
       <div id="campo-fotos-card" class="card" style="display:none">
@@ -13315,6 +13317,7 @@ initDarkMode();
     <div class="card" id="firma-card">
       <div class="card-title">✍️ Conformidad del cliente</div>
       <div class="notice notice-amber">Al firmar, el cliente confirma que el servicio se realizó conforme a lo acordado. Si hubo alguna incidencia, quedó registrada en su recibo y Mudanzas Express LA dará seguimiento hasta resolverla.</div>
+      <div id="firma-dec-mov" class="notice notice-amber" style="display:none"></div>
       <canvas id="firma-canvas" width="440" height="160"></canvas>
       <div class="firma-row">
         <button onclick="limpiarFirma()">🗑️ Limpiar firma</button>
@@ -14308,7 +14311,8 @@ function verFotoCompleta(src) {
 // fotos, fecha y hora exacta y la ubicación del celular. La firma final del cliente sigue igual.
 function fpEsCarga(t) { return !!t && (t.servicio === 'carga' || /^🚚 CARGA/.test(String(t.notas || ''))); }
 function fpParadasDe(t) { return ((t && t.paradas) || []).map(p => typeof p === 'string' ? p : (p && (p.dir || p.direccion)) || '').filter(s => String(s).trim()); }
-function fpAplica(t) { return !!t && (fpEsCarga(t) || fpParadasDe(t).length > 0); }
+function fpAplica(t) { return !!t; } // v13.76: carga = firma en cada dirección; mudanza = fotos y daños al recoger (firma única al final)
+function fpSinFirma(t) { return !!t && !fpEsCarga(t); }
 function fpPiezas(l) { return (l || []).reduce((s, a) => s + (+a.cantidad || 1), 0); }
 // Las firmas que pide el trabajo: una por cada dirección donde se recoge y una donde se entrega
 function fpPuntos(t) {
@@ -14320,7 +14324,7 @@ function fpPuntos(t) {
     if(!r.multi) { rec = s.key === 'o'; ent = s.key !== 'o'; }
     const base = { key: s.key, n: s.n, etq: s.etq, etqEn: s.etqEn, dir: s.dir || '' };
     if(rec) out.push(Object.assign({ id: s.key + '|recoge', tipo: 'recoge', esperadas: r.multi ? fpPiezas(s.recoge) : total, de: [] }, base));
-    if(ent) out.push(Object.assign({ id: s.key + '|entrega', tipo: 'entrega', esperadas: r.multi ? fpPiezas(s.entrega.map(x => x.a)) : (s.key === 'd' ? total : 0),
+    if(ent && !fpSinFirma(t)) out.push(Object.assign({ id: s.key + '|entrega', tipo: 'entrega', esperadas: r.multi ? fpPiezas(s.entrega.map(x => x.a)) : (s.key === 'd' ? total : 0),
       de: r.multi ? s.entrega.map(x => x.desde.key).filter((k, i, a) => a.indexOf(k) === i) : ['o'] }, base));
   });
   return out;
@@ -14421,6 +14425,14 @@ function fpDeclaracion(f, en) {
   const emp = (typeof CFG !== 'undefined' && CFG && CFG.nombre) || 'Mudanzas Express LA';
   const avisa = (f.aviso || '').trim();
   const nD = (f.danos || []).length;
+  if(f.tipo === 'recoge' && f.sinFirma) {
+    if(nD) return en
+      ? 'Before leaving, ' + (avisa ? avisa + ' of ' : '') + emp + ' showed the customer and told them about the ' + nD + ' pre-existing damage item' + (nD > 1 ? 's' : '') + ' their belongings already had, listed with photos. By signing this receipt, the customer accepts that their belongings left in that condition.'
+      : 'Antes de salir, ' + (avisa ? avisa + ' de ' : '') + emp + ' le mostró al cliente y le avisó ' + (nD > 1 ? 'de los ' + nD + ' daños' : 'del daño') + ' que ya tenían sus cosas, anotado' + (nD > 1 ? 's' : '') + ' con foto. Con su firma en este recibo, el cliente acepta que sus cosas salieron en ese estado.';
+    return en
+      ? 'At pickup, the customer checked their belongings' + (avisa ? ' with ' + avisa : '') + ' of ' + emp + ' and no pre-existing damage was reported. The customer confirms this by signing this receipt.'
+      : 'Al recoger, el cliente revisó sus cosas' + (avisa ? ' con ' + avisa : '') + ' de ' + emp + ' y no se reportaron daños previos. El cliente lo confirma con su firma en este recibo.';
+  }
   if(f.tipo === 'recoge') {
     if(nD) return en
       ? 'I, ' + nom + ', hand over ' + pz + ' at this address. Before leaving, ' + (avisa ? avisa + ' of ' : '') + emp + ' showed me and told me about the ' + nD + ' pre-existing damage item' + (nD > 1 ? 's' : '') + ' listed with photos. I accept that the load leaves in that condition, and I am responsible for what I sign.'
@@ -14435,20 +14447,35 @@ function fpDeclaracion(f, en) {
     : 'Yo, ' + nom + ', recibo ' + pz + ' en esta dirección' + (nota ? ' con estas observaciones: ' + nota : (f.piezas !== '' && f.piezas != null ? ', completas y sin observaciones' : ', completa y sin observaciones')) + '. Soy responsable de lo que firmo.';
 }
 
+// v13.76: lo que el cliente acepta con su firma al final, en mudanzas
+function fpTextoFirmaFinal(l, en) {
+  l = (l || []).filter(f => f && f.sinFirma && f.tipo === 'recoge'); if(!l.length) return '';
+  const nD = l.reduce((s, f) => s + (f.danos || []).length, 0);
+  if(nD) return en ? 'By signing, the customer also confirms that before leaving they were shown and told about the ' + nD + ' pre-existing damage item' + (nD > 1 ? 's' : '') + ' their belongings already had (listed with photos in this receipt), and accepts that their belongings left in that condition.'
+    : 'Con su firma, el cliente también confirma que antes de salir le mostraron y le avisaron ' + (nD > 1 ? 'de los ' + nD + ' daños' : 'del daño') + ' que ya tenían sus cosas (anotado' + (nD > 1 ? 's' : '') + ' con foto en este recibo), y acepta que salieron en ese estado.';
+  return en ? 'By signing, the customer also confirms that they checked their belongings with the crew at pickup and reported no pre-existing damage.'
+    : 'Con su firma, el cliente también confirma que revisó sus cosas con el equipo al recoger y no reportó daños previos.';
+}
 // ---------- App de campo: tarjeta con un botón por dirección ----------
 function fpPintar(t) {
   const card = document.getElementById('campo-firmas-card'), lista = document.getElementById('campo-firmas-lista'), prog = document.getElementById('campo-firmas-prog');
   if(!card || !lista) return;
   if(!fpAplica(t)) { card.style.display = 'none'; lista.innerHTML = ''; return; }
-  const puntos = fpPuntos(t), h = fpLeer(t.cotId);
+  const puntos = fpPuntos(t), h = fpLeer(t.cotId), sinF = fpSinFirma(t);
   const hechas = puntos.filter(p => h[p.id]).length;
   card.style.display = '';
-  if(prog) { prog.textContent = hechas + ' de ' + puntos.length; prog.style.color = hechas === puntos.length ? '#6ee7b7' : '#EF9F27'; }
+  try {
+    document.getElementById('campo-firmas-tit').textContent = sinF ? '📷 Fotos y daños al recoger' : '✍️ Firmas en cada dirección';
+    document.getElementById('campo-firmas-desc').textContent = sinF ? 'Antes de salir: fotos de las cosas y los daños que ya tenían. El cliente firma una sola vez, al final. Se guarda fecha, hora y ubicación.' : 'Al recoger: fotos, daños que ya tenía y firma de quien entrega. Al entregar: firma de quien recibe. Se guarda fecha, hora y ubicación.';
+    const fd = document.getElementById('firma-dec-mov');
+    if(fd) { const tx = sinF ? fpTextoFirmaFinal(puntos.map(p => h[p.id]).filter(Boolean)) : ''; fd.textContent = tx; fd.style.display = tx ? '' : 'none'; }
+  } catch(e) {}
+  if(prog) { prog.textContent = hechas + ' de ' + puntos.length + (sinF ? ' revisadas' : ''); prog.style.color = hechas === puntos.length ? '#6ee7b7' : '#EF9F27'; }
   lista.innerHTML = puntos.map(p => {
     const f = h[p.id], idq = "'" + p.id + "'", domId = 'fp-det-' + p.id.replace('|', '-');
     const cab = '<b style="color:#7ab8d8">' + p.n + '. ' + fpEsc(p.etq) + '</b> <span style="color:#b0c4d8">· ' + fpEsc(p.dir || '—') + '</span>';
     if(!f) {
-      const txt = p.tipo === 'recoge' ? '📦 Recoger' + (p.esperadas ? ' ' + p.esperadas + ' piezas' : '') + ': fotos, daños y firma' : '🏠 Entregar' + (p.esperadas ? ' ' + p.esperadas + ' piezas' : '') + ': quién recibe y firma';
+      const txt = p.tipo === 'recoge' ? '📦 Recoger' + (p.esperadas ? ' ' + p.esperadas + ' piezas' : '') + (sinF ? ': fotos y daños' : ': fotos, daños y firma') : '🏠 Entregar' + (p.esperadas ? ' ' + p.esperadas + ' piezas' : '') + ': quién recibe y firma';
       return '<div style="border:1px solid #2a3a4a;border-radius:10px;padding:8px 10px;margin-bottom:8px;background:#1a2535"><div style="font-size:12px;line-height:1.4">' + cab + '</div>'
         + '<button type="button" onclick="fpAbrir(' + idq + ')" style="width:100%;margin-top:6px;padding:10px;border-radius:8px;border:1px solid ' + (p.tipo === 'recoge' ? '#EF9F27;background:#EF9F2718;color:#fcd34d' : '#1D9E75;background:#1D9E7520;color:#6ee7b7') + ';font-weight:700;font-size:14px;cursor:pointer">' + txt + '</button></div>';
     }
@@ -14456,7 +14483,7 @@ function fpPintar(t) {
     const nF = (f.fotos || []).length, nD = (f.danos || []).length;
     const extra = (nF ? ' · 📷' + nF : '') + (nD ? ' · <span style="color:#fcd34d">⚠️' + nD + ' daño' + (nD > 1 ? 's' : '') + '</span>' : '');
     return '<div style="border:1px solid #1D9E75;border-radius:10px;margin-bottom:8px;background:#1a2535">'
-      + '<div onclick="fpToggle(\'' + domId + '\', this)" style="padding:8px 10px;font-size:12.5px;cursor:pointer;line-height:1.4">✅ <b style="color:#6ee7b7">' + p.n + '. ' + fpEsc(p.etq) + ' · ' + fpTipoTxt(f) + '</b> — ' + fpQuienTxt(f) + ': <b>' + fpEsc(f.nombre) + '</b> · ' + fpHora(f.fechaHora) + extra + dif + ' <span class="fp-fl" style="float:right;color:#7ab8d8">▸</span></div>'
+      + '<div onclick="fpToggle(\'' + domId + '\', this)" style="padding:8px 10px;font-size:12.5px;cursor:pointer;line-height:1.4">✅ <b style="color:#6ee7b7">' + p.n + '. ' + fpEsc(p.etq) + ' · ' + fpTipoTxt(f) + '</b> — ' + (f.sinFirma ? 'Revisó: <b>' + fpEsc(f.aviso || '—') + '</b>' : fpQuienTxt(f) + ': <b>' + fpEsc(f.nombre) + '</b>') + ' · ' + fpHora(f.fechaHora) + extra + dif + ' <span class="fp-fl" style="float:right;color:#7ab8d8">▸</span></div>'
       + '<div id="' + domId + '" style="display:none;padding:0 10px 10px;font-size:12px;color:#b0c4d8;line-height:1.55">'
       + '<div>' + fpEsc(p.dir || '—') + '</div>'
       + (f.rol ? '<div>Relación o puesto: <b>' + fpEsc(f.rol) + '</b></div>' : '')
@@ -14468,7 +14495,7 @@ function fpPintar(t) {
       + (nD ? '<div style="color:#fcd34d;margin-top:4px">⚠️ Daños que ya tenía:</div>' + f.danos.map((dn, i) => '<div>D' + (i + 1) + '. <b>' + fpEsc(dn.articulo) + '</b>' + (dn.desc ? ': ' + fpEsc(dn.desc) : '') + '</div>').join('') : '')
       + (nF || nD ? '<div style="margin-top:6px">' + fpFotosDe(f).map(x => fpImgTag(x.ph, 54, x.ref)).join('') + '</div>' : '')
       + (f.firma ? '<img src="' + f.firma + '" alt="Firma" style="display:block;margin-top:6px;max-width:220px;width:100%;border-radius:6px;background:#fff">' : '')
-      + '<button type="button" onclick="fpAbrir(' + idq + ', true)" style="margin-top:8px;padding:7px 12px;border-radius:8px;border:1px solid #33445E;background:none;color:#b0c4d8;font-size:12px;cursor:pointer">↺ Corregir y volver a firmar</button>'
+      + '<button type="button" onclick="fpAbrir(' + idq + ', true)" style="margin-top:8px;padding:7px 12px;border-radius:8px;border:1px solid #33445E;background:none;color:#b0c4d8;font-size:12px;cursor:pointer">' + (f.sinFirma ? '↺ Corregir fotos y daños' : '↺ Corregir y volver a firmar') + '</button>'
       + '</div></div>';
   }).join('');
   fpHidratar(lista);
@@ -14486,12 +14513,13 @@ function fpAbrir(pid, rehacer) {
   const t = trabajoActivo; if(!t) return;
   const p = fpPuntos(t).find(x => x.id === pid); if(!p) return;
   const h = fpLeer(t.cotId), prev = h[pid];
-  if(prev && rehacer && !confirm('Esta dirección ya tiene firma de ' + prev.nombre + '.\n\n¿Corregir y firmar de nuevo? Las fotos y los daños anotados se quedan.')) return;
+  const sinF = fpSinFirma(t) && p.tipo === 'recoge';
+  if(prev && rehacer && !confirm(sinF ? 'Esta dirección ya está revisada.\n\n¿Corregir? Las fotos y los daños anotados se quedan.' : 'Esta dirección ya tiene firma de ' + prev.nombre + '.\n\n¿Corregir y firmar de nuevo? Las fotos y los daños anotados se quedan.')) return;
   const esRec = p.tipo === 'recoge';
   const ubicP = fpUbicacion(15000); // se pide la ubicación desde que se abre, así ya está lista al firmar
   const cands = [];
   if(!esRec) p.de.forEach(k => { const f = h[k + '|recoge']; if(f && f.nombre && cands.indexOf(f.nombre) < 0) cands.push(f.nombre); });
-  fpForm = { t, p, esRec, ubic: null, fotos: prev ? JSON.parse(JSON.stringify(prev.fotos || [])) : [], danos: prev ? JSON.parse(JSON.stringify(prev.danos || [])) : [], fotoDano: null, destinoFoto: 'fotos' };
+  fpForm = { t, p, esRec, sinF, ubic: null, fotos: prev ? JSON.parse(JSON.stringify(prev.fotos || [])) : [], danos: prev ? JSON.parse(JSON.stringify(prev.danos || [])) : [], fotoDano: null, destinoFoto: 'fotos' };
   const ov = document.createElement('div');
   ov.id = 'fp-overlay';
   ov.style.cssText = 'position:fixed;inset:0;background:#000c;z-index:100010;display:flex;align-items:flex-start;justify-content:center;padding:10px;overflow:auto';
@@ -14500,7 +14528,7 @@ function fpAbrir(pid, rehacer) {
   const btnS = 'padding:9px 12px;border-radius:8px;font-weight:700;font-size:13.5px;cursor:pointer;';
   const sec = 'border:1px solid #d6e4df;border-radius:10px;padding:8px 10px;margin:0 0 10px;background:#F5FAF8';
   ov.innerHTML = '<div style="background:#fff;color:#14243a;border-radius:14px;padding:14px;width:100%;max-width:560px;margin-top:6px">'
-    + '<div style="font-weight:800;font-size:16px;color:#0E524A">' + (esRec ? '📦 Recoger en ' : '🏠 Entregar en ') + p.n + '. ' + fpEsc(p.etq) + '</div>'
+    + '<div style="font-weight:800;font-size:16px;color:#0E524A">' + (sinF ? '📷 Fotos y daños al recoger en ' : esRec ? '📦 Recoger en ' : '🏠 Entregar en ') + p.n + '. ' + fpEsc(p.etq) + '</div>'
     + '<div style="font-size:12.5px;color:#55657a;margin:2px 0 10px">' + fpEsc(p.dir || '—') + '</div>'
     // Fotos
     + '<div style="' + sec + '"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:13px;color:#0E524A">📷 Fotos ' + (esRec ? 'de la carga al recogerla' : 'al entregar (opcional)') + ' (<span id="fp-nf">0</span>)</b>'
@@ -14516,22 +14544,22 @@ function fpAbrir(pid, rehacer) {
       + '<label style="' + lbl + '">Qué tiene</label><input id="fp-dn-desc" placeholder="Ej. esquina rota, rayón en la tapa, caja abierta" style="' + inp + '">'
       + '<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><button type="button" id="fp-btn-dn-foto" style="' + btnS + 'border:1px solid #EF9F27;background:#fff;color:#8A5208">📷 Foto del daño</button><span id="fp-dn-foto-prev" style="font-size:12px;color:#55657a">Sin foto</span></div>'
       + '<div style="display:flex;gap:8px"><button type="button" id="fp-dn-ok" style="' + btnS + 'flex:2;border:none;background:#EF9F27;color:#fff">Agregar a la lista</button><button type="button" id="fp-dn-cancel" style="' + btnS + 'flex:1;border:1px solid #c8d3e0;background:#fff;color:#14243a">Cancelar</button></div></div></div>'
-      + '<label style="' + lbl + '">Del equipo, quién revisó la carga y avisó</label><input id="fp-aviso" value="' + fpEsc(prev && prev.aviso != null ? prev.aviso : fpQuienEquipo(t)) + '" style="' + inp + '">' : '')
+      + '<label style="' + lbl + '">' + (sinF ? 'Del equipo, quién revisó con el cliente y le avisó' : 'Del equipo, quién revisó la carga y avisó') + '</label><input id="fp-aviso" value="' + fpEsc(prev && prev.aviso != null ? prev.aviso : fpQuienEquipo(t)) + '" style="' + inp + '">' : '')
     + '<input id="fp-file" type="file" accept="image/*" capture="environment" style="display:none">'
-    + '<label style="' + lbl + '">' + (esRec ? 'Nombre de quien entrega la carga' : 'Nombre de quien recibe') + '</label>'
-    + '<input id="fp-nom" autocomplete="off" value="' + fpEsc(prev ? prev.nombre : '') + '" style="' + inp + '">'
+    + (sinF ? '' : '<label style="' + lbl + '">' + (esRec ? 'Nombre de quien entrega la carga' : 'Nombre de quien recibe') + '</label>'
+    + '<input id="fp-nom" autocomplete="off" value="' + fpEsc(prev ? prev.nombre : '') + '" style="' + inp + '">')
     + cands.map(nm => '<button type="button" data-nom="' + fpEsc(nm) + '" class="fp-misma" style="width:100%;' + btnS + 'margin:0 0 8px;border:1px solid #127868;background:#E8F4F0;color:#0E524A">👤 Es la misma persona que entregó: ' + fpEsc(nm) + '</button>').join('')
     + (esRec ? '' : '<label style="' + lbl + '">Relación o puesto (opcional)</label><input id="fp-rol" value="' + fpEsc(prev ? prev.rol || '' : '') + '" placeholder="Ej. dueño, encargado, recepción, familiar" style="' + inp + '">')
     + '<label style="' + lbl + '">' + (esRec ? 'Piezas recogidas aquí' : 'Piezas entregadas aquí') + '</label><input id="fp-pz" type="number" min="0" inputmode="numeric" value="' + (prev && prev.piezas !== '' && prev.piezas != null ? prev.piezas : (p.esperadas || '')) + '" style="' + inp + '">'
     + '<label style="' + lbl + '">' + (esRec ? 'Otra nota (opcional)' : 'Notas o daños al recibir (opcional)') + '</label>'
     + '<input id="fp-nota" value="' + fpEsc(prev ? prev.nota || '' : '') + '" placeholder="' + (esRec ? 'Ej. el cliente pidió cuidado con la tarima 3' : 'Ej. todo completo, 1 caja golpeada') + '" style="' + inp + '">'
     + '<div id="fp-decl" style="font-size:12.5px;line-height:1.5;background:#E8F4F0;border-left:4px solid #127868;border-radius:6px;padding:8px 10px;margin:2px 0 8px;color:#14243a"></div>'
-    + '<canvas id="fp-canvas" width="520" height="190" style="width:100%;height:170px;border:2px dashed #127868;border-radius:10px;touch-action:none;background:#fff;display:block"></canvas>'
-    + '<div style="font-size:11px;color:#6b7a90;text-align:center;margin:4px 0 6px">' + (esRec ? 'Firma de quien entrega la carga' : 'Firma de quien recibe') + '</div>'
+    + (sinF ? '' : '<canvas id="fp-canvas" width="520" height="190" style="width:100%;height:170px;border:2px dashed #127868;border-radius:10px;touch-action:none;background:#fff;display:block"></canvas>'
+    + '<div style="font-size:11px;color:#6b7a90;text-align:center;margin:4px 0 6px">' + (esRec ? 'Firma de quien entrega la carga' : 'Firma de quien recibe') + '</div>')
     + '<div id="fp-ubic" style="font-size:12px;color:#55657a;margin-bottom:10px">📍 Buscando la ubicación del celular...</div>'
     + '<div style="display:flex;gap:8px;flex-wrap:wrap">'
-    + '<button id="fp-ok" type="button" style="flex:2;padding:12px;border:none;border-radius:10px;background:#127868;color:#fff;font-weight:800;font-size:15px;cursor:pointer">✅ Guardar firma</button>'
-    + '<button id="fp-limpiar" type="button" style="flex:1;padding:12px;border:1px solid #c8d3e0;border-radius:10px;background:#fff;color:#14243a;cursor:pointer">Borrar firma</button>'
+    + '<button id="fp-ok" type="button" style="flex:2;padding:12px;border:none;border-radius:10px;background:#127868;color:#fff;font-weight:800;font-size:15px;cursor:pointer">' + (sinF ? '✅ Guardar' : '✅ Guardar firma') + '</button>'
+    + (sinF ? '' : '<button id="fp-limpiar" type="button" style="flex:1;padding:12px;border:1px solid #c8d3e0;border-radius:10px;background:#fff;color:#14243a;cursor:pointer">Borrar firma</button>')
     + '<button id="fp-cancelar" type="button" style="flex:1;padding:12px;border:1px solid #c8d3e0;border-radius:10px;background:#fff;color:#14243a;cursor:pointer">Cancelar</button></div></div>';
   document.body.appendChild(ov);
   const $q = s => ov.querySelector(s);
@@ -14547,7 +14575,7 @@ function fpAbrir(pid, rehacer) {
   }
   ubicP.then(u => { if(fpForm) fpForm.ubic = u; const el = $q('#fp-ubic'); if(el) { el.textContent = u.ok ? '📍 Ubicación lista (±' + u.prec + ' m)' : '📍 ' + fpUbicTxt({ ubicMotivo: u.motivo }) + '. Se puede firmar de todos modos.'; el.style.color = u.ok ? '#127868' : '#B06810'; } });
   fpFormPintar();
-  const cv = $q('#fp-canvas'), cx = cv.getContext('2d');
+  const cv = $q('#fp-canvas') || document.createElement('canvas'), cx = cv.getContext('2d');
   let dib = false, hay = false;
   cx.lineWidth = 2.6; cx.lineCap = 'round'; cx.lineJoin = 'round'; cx.strokeStyle = '#0F2F57';
   const pos = e => { const r = cv.getBoundingClientRect(); const q = e.touches ? e.touches[0] : e; return { x: (q.clientX - r.left) * cv.width / (r.width || cv.width), y: (q.clientY - r.top) * cv.height / (r.height || cv.height) }; };
@@ -14556,41 +14584,42 @@ function fpAbrir(pid, rehacer) {
   const fin = () => { dib = false; };
   cv.addEventListener('mousedown', ini); cv.addEventListener('mousemove', mov); window.addEventListener('mouseup', fin);
   cv.addEventListener('touchstart', ini, { passive: false }); cv.addEventListener('touchmove', mov, { passive: false }); cv.addEventListener('touchend', fin);
-  $q('#fp-limpiar').onclick = () => { cx.clearRect(0, 0, cv.width, cv.height); hay = false; };
+  if($q('#fp-limpiar')) $q('#fp-limpiar').onclick = () => { cx.clearRect(0, 0, cv.width, cv.height); hay = false; };
   $q('#fp-cancelar').onclick = () => { ov.remove(); fpForm = null; };
   $q('#fp-ok').onclick = async () => {
     const fechaHora = new Date().toISOString(); // hora exacta del momento en que se firma
     const reg = fpFormLeer();
-    if(!reg.nombre) { alert(esRec ? 'Escribe el nombre de quien entrega la carga.' : 'Escribe el nombre de quien recibe.'); return; }
+    if(!sinF && !reg.nombre) { alert(esRec ? 'Escribe el nombre de quien entrega la carga.' : 'Escribe el nombre de quien recibe.'); return; }
     if(esRec && reg.danos.length && !reg.aviso) { alert('Escribe quién del equipo avisó de los daños.'); return; }
-    if(!hay && !window._fpPrueba) { alert('Falta la firma.'); return; }
+    if(!sinF && !hay && !window._fpPrueba) { alert('Falta la firma.'); return; }
     if($q('#fp-dano-form') && $q('#fp-dano-form').style.display !== 'none' && ($q('#fp-dn-art').value || '').trim() && !confirm('Hay un daño escrito que no agregaste a la lista.\n\n¿Guardar sin ese daño?')) return;
-    if(esRec && !reg.fotos.length && !confirm('No tomaste fotos de la carga.\n\nLas fotos te protegen si alguien reclama después. ¿Guardar sin fotos?')) return;
+    if(esRec && !reg.fotos.length && !confirm((sinF ? 'No tomaste fotos de las cosas.' : 'No tomaste fotos de la carga.') + '\n\nLas fotos te protegen si alguien reclama después. ¿Guardar sin fotos?')) return;
     if(p.esperadas && reg.piezas !== '' && reg.piezas !== p.esperadas && !confirm('Se esperaban ' + p.esperadas + ' piezas y anotaste ' + reg.piezas + '.\n\n¿Guardar así? (Conviene escribir en la nota qué faltó o qué sobró.)')) return;
     const bt = $q('#fp-ok'); bt.disabled = true; bt.textContent = '⏳ Guardando...';
     const u = fpForm.ubic || await ubicP;
     let img = '';
-    try {
+    if(!sinF) try {
       const out = document.createElement('canvas'); out.width = 400; out.height = 146;
       const o = out.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, out.width, out.height); o.drawImage(cv, 0, 0, out.width, out.height);
       img = out.toDataURL('image/jpeg', 0.75);
     } catch(e) { img = ''; }
     Object.assign(reg, { id: pid, key: p.key, n: p.n, etq: p.etq, etqEn: p.etqEn, dir: p.dir, tipo: p.tipo, esperadas: p.esperadas || 0, firma: img, fechaHora,
       ubic: u && u.ok ? { lat: u.lat, lng: u.lng, prec: u.prec } : null, ubicMotivo: u && !u.ok ? u.motivo : '' });
+    if(sinF) { reg.sinFirma = true; reg.nombre = ''; }
     if(cands.indexOf(reg.nombre) >= 0) reg.misma = true;
     reg.declaracion = fpDeclaracion(reg);
     const h2 = fpLeer(t.cotId); h2[pid] = reg;
     if(!fpGuardar(t.cotId, h2)) { bt.disabled = false; bt.textContent = '✅ Guardar firma'; return; }
     ov.remove(); fpForm = null;
     fpPintar(t);
-    try { toastV('✅ Firma guardada · ' + fpHora(fechaHora) + (reg.ubic ? ' · con ubicación' : ' · sin ubicación'), reg.ubic ? '#1D9E75' : '#EF9F27'); } catch(e) {}
+    try { toastV((sinF ? '✅ Fotos y daños guardados · ' : '✅ Firma guardada · ') + fpHora(fechaHora) + (reg.ubic ? ' · con ubicación' : ' · sin ubicación'), reg.ubic ? '#1D9E75' : '#EF9F27'); } catch(e) {}
   };
 }
 function fpFormLeer() {
   const ov = document.getElementById('fp-overlay'), $q = s => ov && ov.querySelector(s), v = s => { const el = $q(s); return el ? (el.value || '').trim() : ''; };
   const pzTxt = v('#fp-pz');
   return { nombre: v('#fp-nom'), rol: v('#fp-rol'), aviso: fpForm && fpForm.esRec ? v('#fp-aviso') : '', piezas: pzTxt === '' ? '' : Math.max(0, parseInt(pzTxt, 10) || 0), nota: v('#fp-nota'),
-    fotos: fpForm ? fpForm.fotos.slice() : [], danos: fpForm ? fpForm.danos.slice() : [], tipo: fpForm ? fpForm.p.tipo : '' };
+    fotos: fpForm ? fpForm.fotos.slice() : [], danos: fpForm ? fpForm.danos.slice() : [], tipo: fpForm ? fpForm.p.tipo : '', sinFirma: !!(fpForm && fpForm.sinF) };
 }
 function fpFormPintar() {
   const ov = document.getElementById('fp-overlay'); if(!ov || !fpForm) return;
@@ -14604,7 +14633,7 @@ function fpFormPintar() {
       + '<div style="flex:1"><b>D' + (i + 1) + '. ' + fpEsc(dn.articulo) + '</b>' + (dn.desc ? '<div style="font-size:12px;color:#55657a">' + fpEsc(dn.desc) + '</div>' : '') + '</div>'
       + '<button type="button" onclick="fpFormQuitar(\'danos\',' + i + ')" style="border:none;background:none;color:#E24B4A;font-size:16px;cursor:pointer">✕</button></div>').join('');
   }
-  $q('#fp-decl').innerHTML = '<b>Lo que acepta al firmar:</b> ' + fpEsc(fpDeclaracion(fpFormLeer()));
+  $q('#fp-decl').innerHTML = (fpForm.sinF ? '<b>Lo que el cliente acepta con su firma al final:</b> ' : '<b>Lo que acepta al firmar:</b> ') + fpEsc(fpDeclaracion(fpFormLeer()));
   fpHidratar(ov);
 }
 function fpFormQuitar(lista, i) { if(!fpForm) return; if(!confirm(lista === 'fotos' ? '¿Quitar esta foto?' : '¿Quitar este daño de la lista?')) return; fpForm[lista].splice(i, 1); fpFormPintar(); }
@@ -14641,7 +14670,8 @@ function fpDeCot(c) { const l = (c && c.firmasParadas && c.firmasParadas.length 
 function fpBotonAdmin(c) {
   const l = fpDeCot(c); if(!l.length) return '';
   const nD = l.reduce((s, f) => s + (f.danos || []).length, 0);
-  return '<button class="btn btn-sm" onclick="fpVerAdmin(\'' + c.id + '\')">✍️ Firmas por dirección (' + l.length + ')' + (nD ? ' · ⚠️ ' + nD + ' daño' + (nD > 1 ? 's' : '') + ' previo' + (nD > 1 ? 's' : '') : '') + '</button>';
+  const _sf = l.every(f => f.sinFirma);
+  return '<button class="btn btn-sm" onclick="fpVerAdmin(\'' + c.id + '\')">' + (_sf ? '📷 Fotos y daños al recoger (' : '✍️ Firmas por dirección (') + l.length + ')' + (nD ? ' · ⚠️ ' + nD + ' daño' + (nD > 1 ? 's' : '') + ' previo' + (nD > 1 ? 's' : '') : '') + '</button>';
 }
 function fpVerAdmin(id) {
   const c = (getData().cots || []).find(x => x.id === id); if(!c) return;
@@ -14650,14 +14680,14 @@ function fpVerAdmin(id) {
   ov.style.cssText = 'position:fixed;inset:0;background:#000b;z-index:100005;overflow:auto;padding:16px';
   ov.onclick = e => { if(e.target === ov) ov.remove(); };
   ov.innerHTML = '<div class="card" style="max-width:680px;margin:20px auto">'
-    + '<div class="card-title" style="display:flex;justify-content:space-between;align-items:center">✍️ Firmas en cada dirección — ' + fpEsc(c.id) + '<button class="btn btn-sm" id="fp-adm-cerrar">✕</button></div>'
+    + '<div class="card-title" style="display:flex;justify-content:space-between;align-items:center">' + (l.length && l.every(f => f.sinFirma) ? '📷 Fotos y daños al recoger — ' : '✍️ Firmas en cada dirección — ') + fpEsc(c.id) + '<button class="btn btn-sm" id="fp-adm-cerrar">✕</button></div>'
     + (l.length ? l.map(f => {
       const url = fpMapsUrl(f), fotos = fpFotosDe(f);
       return '<div style="border:1px solid #2a3a4a;border-radius:10px;padding:10px;margin-bottom:10px">'
         + '<div style="display:flex;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:220px;font-size:13px;line-height:1.6">'
         + '<div style="font-weight:700;color:' + (f.tipo === 'recoge' ? '#fcd34d' : '#6ee7b7') + '">' + f.n + '. ' + fpEsc(f.etq) + ' · ' + fpTipoTxt(f) + '</div>'
         + '<div style="color:#b0c4d8">' + fpEsc(f.dir || '—') + '</div>'
-        + '<div>' + fpQuienTxt(f) + ': <b>' + fpEsc(f.nombre) + '</b>' + (f.rol ? ' (' + fpEsc(f.rol) + ')' : '') + '</div>'
+        + (f.sinFirma ? '<div>Firma: <b>la del cliente al final del recibo</b></div>' : '<div>' + fpQuienTxt(f) + ': <b>' + fpEsc(f.nombre) + '</b>' + (f.rol ? ' (' + fpEsc(f.rol) + ')' : '') + '</div>')
         + (f.aviso ? '<div>Revisó y avisó (equipo): <b>' + fpEsc(f.aviso) + '</b></div>' : '')
         + (f.piezas !== '' && f.piezas != null ? '<div>Piezas: <b>' + fpEsc(f.piezas) + '</b>' + (f.esperadas ? ' de ' + f.esperadas : '') + (f.esperadas && +f.piezas !== +f.esperadas ? ' ⚠️' : '') + '</div>' : '')
         + '<div>🕐 ' + fpEsc(fpFH(f.fechaHora)) + '</div>'
@@ -14688,7 +14718,8 @@ function fpPdfFirmas(doc, c, y, en, NAVY, TINT2) {
   if(y + 8 + Math.min(altoDe(l[0]), 120) > YMAX) y = nueva();
   doc.setFillColor(NAVY[0], NAVY[1], NAVY[2]); doc.rect(X, y - 4, W, 8, 'F');
   doc.setFont('helvetica', 'bold'); doc.setTextColor(255, 255, 255); doc.setFontSize(8.5);
-  doc.text(en ? 'SIGNATURES, PHOTOS AND CONDITION AT EACH ADDRESS' : 'FIRMAS, FOTOS Y ESTADO DE LA CARGA EN CADA DIRECCIÓN', 16, y + 0.5); y += 7;
+  const _sf = l.every(f => f.sinFirma);
+  doc.text(_sf ? (en ? 'PHOTOS AND CONDITION OF THE BELONGINGS AT PICKUP' : 'FOTOS Y ESTADO DE LAS COSAS AL RECOGER') : (en ? 'SIGNATURES, PHOTOS AND CONDITION AT EACH ADDRESS' : 'FIRMAS, FOTOS Y ESTADO DE LA CARGA EN CADA DIRECCIÓN'), 16, y + 0.5); y += 7;
   const ancho = (t, w) => doc.splitTextToSize(String(t || ''), w);
   l.forEach(f => {
     const tw = 122, fotos = fpFotosDe(f), danos = f.danos || [];
@@ -14719,7 +14750,8 @@ function fpPdfFirmas(doc, c, y, en, NAVY, TINT2) {
       else doc.text(t, X + 3 + lw, ty);
       ty += 3.4;
     };
-    fila(fpQuienTxt(f, en) + ':', f.nombre + (f.rol ? ' (' + f.rol + ')' : ''));
+    if(f.sinFirma) fila(en ? 'Signature:' : 'Firma:', en ? "the customer's, at the end of this receipt" : 'la del cliente, al final de este recibo');
+    else fila(fpQuienTxt(f, en) + ':', f.nombre + (f.rol ? ' (' + f.rol + ')' : ''));
     if(f.aviso) fila(en ? 'Checked and notified by (crew):' : 'Revisó y avisó (equipo):', f.aviso);
     fila(en ? 'Pieces:' : 'Piezas:', (f.piezas !== '' && f.piezas != null ? f.piezas : '—') + (f.esperadas && f.piezas !== '' && +f.piezas !== +f.esperadas ? (en ? ' of ' : ' de ') + f.esperadas + (en ? ' expected' : ' esperadas') : ''));
     fila(en ? 'Date and time:' : 'Fecha y hora:', fpFH(f.fechaHora, en));
@@ -14727,11 +14759,13 @@ function fpPdfFirmas(doc, c, y, en, NAVY, TINT2) {
     fila(en ? 'Photos:' : 'Fotos:', fotos.length ? fotos.length + (en ? ' (shown below)' : ' (abajo)') : (en ? 'none' : 'ninguna'));
     if(f.nota) fila(en ? 'Note:' : 'Nota:', f.nota);
     const ix = X + W - 58, iy = y - 3;
+    if(f.sinFirma) { y = ty + 1; } else {
     doc.setFillColor(255, 255, 255); doc.setDrawColor(210, 226, 220); doc.roundedRect(ix, iy, 55, 24, 1.2, 1.2, 'FD');
     if(f.firma) { try { doc.addImage(f.firma, 'JPEG', ix + 2, iy + 1.5, 51, 15.5); } catch(e) { try { doc.addImage(f.firma, 'PNG', ix + 2, iy + 1.5, 51, 15.5); } catch(e2) {} } }
     doc.setDrawColor(150, 160, 170); doc.line(ix + 3, iy + 18, ix + 52, iy + 18);
     doc.setFontSize(6.2); doc.setTextColor(110, 118, 128); doc.text(ancho((en ? 'Signature: ' : 'Firma: ') + f.nombre, 50)[0], ix + 27.5, iy + 21.6, { align: 'center' });
     y = Math.max(ty, iy + 26) + 1;
+    }
     // Daños que ya tenía
     if(danos.length) {
       if(y + hDan > YMAX) y = nueva();
@@ -14966,7 +15000,7 @@ async function enviarTerminado() {
   } catch(e) {}
   try {
     const _tf = trabajoActivo;
-    if(_tf && _tf.cotId === cotId && fpAplica(_tf)) { const _nf = fpFaltan(_tf); if(_nf > 0 && !confirm('✍️ Faltan ' + _nf + ' firma(s) en las direcciones (recoger o entregar).\n\nPresiona CANCELAR para hacerlas ahora.\n\nAceptar = terminar sin esas firmas.')) { switchTab('asignado'); setTimeout(() => { try { document.getElementById('campo-firmas-card').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch(e) {} }, 300); return; } }
+    if(_tf && _tf.cotId === cotId && fpAplica(_tf)) { const _nf = fpFaltan(_tf); if(_nf > 0 && !confirm(fpSinFirma(_tf) ? '📷 Faltan fotos y daños al recoger en ' + _nf + ' dirección(es).\n\nPresiona CANCELAR para hacerlo ahora.\n\nAceptar = terminar sin eso.' : '✍️ Faltan ' + _nf + ' firma(s) en las direcciones (recoger o entregar).\n\nPresiona CANCELAR para hacerlas ahora.\n\nAceptar = terminar sin esas firmas.')) { switchTab('asignado'); setTimeout(() => { try { document.getElementById('campo-firmas-card').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch(e) {} }, 300); return; } }
   } catch(e) {}
   document.getElementById('btn-terminar').disabled = true;
   let _fpListaEnvio = []; try { _fpListaEnvio = await fpListaCompleta(cotId); } catch(e) { try { _fpListaEnvio = fpLista(cotId); } catch(e2) {} }
