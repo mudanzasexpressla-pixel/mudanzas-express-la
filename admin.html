@@ -422,7 +422,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
   <div class="logo">ME</div>
   <div>
     <div class="app-title">Mudanzas Express LA</div>
-    <div class="app-subtitle">Sistema de Gestión Profesional · v13.74</div>
+    <div class="app-subtitle">Sistema de Gestión Profesional · v13.75</div>
   </div>
   <div style="display:flex;align-items:center;gap:12px;margin-left:auto">
     <button onclick="toggleDarkMode()" id="btn-dark" title="Modo oscuro" style="background:none;border:none;font-size:20px;cursor:pointer;padding:4px">🌙</button>
@@ -622,7 +622,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
       <div><label>Horas estimadas</label><input id="c-horas" type="number" value="3" step="0.5" min="1" oninput="calcTotal()"></div>
       <div><label>Descuento ($)</label><input id="c-descuento" type="number" value="0" min="0" oninput="calcTotal()"></div>
       <div><label>Forma de pago aceptada</label>
-        <select id="c-pago"><option>Efectivo o Zelle</option><option>Efectivo</option><option>Zelle</option><option>Tarjeta de crédito/débito</option><option>Cheque</option></select>
+        <select id="c-pago"><option>Zelle, Efectivo o Tarjeta</option><option>Zelle</option><option>Efectivo</option><option>Tarjeta</option></select>
       </div>
     </div>
     <!-- v13.44: hora extra por escrito en cada cotización -->
@@ -852,7 +852,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
     <div class="card-title">💵 Precio</div>
     <div class="form-row">
       <div><label>¿Cómo se cobra?</label><select id="k-modo" onchange="calcCarga()"><option value="tarima">Por tarima (incluye millas)</option><option value="hora">Por hora (cajas, varias paradas, carga a mano)</option></select></div>
-      <div><label>Forma de pago</label><select id="k-pago"><option>Efectivo o Zelle</option><option>Efectivo</option><option>Zelle</option><option>Tarjeta de crédito/débito</option><option>Cheque</option><option>Factura semanal (Zelle o cheque)</option></select></div>
+      <div><label>Forma de pago</label><select id="k-pago"><option>Zelle, Efectivo o Tarjeta</option><option>Zelle</option><option>Efectivo</option><option>Tarjeta</option><option>Factura semanal (Zelle)</option></select></div>
     </div>
     <div id="k-panel-tarima">
       <div class="form-row three">
@@ -1706,6 +1706,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
       <div><label>Forma de pago</label><select id="tm-pago" onchange="comisionHintTm()"><option>Efectivo</option><option>Zelle</option><option>Tarjeta</option><option>Cheque</option></select></div>
       <div><label>🔖 Referencia Zelle / cheque</label><input type="text" id="tm-ref" placeholder="Ej: ZL2024-789456"></div>
     </div>
+    <div id="tm-tj1" style="display:none;margin:-4px 0 6px"></div><input type="hidden" id="tm-tipo-tj1">
     <div id="tm-comision-hint" style="display:none;font-size:12.5px;font-weight:700;color:#2F74C0;margin:-4px 0 10px"></div>
     <div id="tm-pe-slot"></div>
 
@@ -1974,25 +1975,12 @@ function comisionCfg() { const c = getCfg(); return { pct: (c.comisionPct != nul
 function esTarjeta(f) { return /tarjeta|card|cr[eé]dito|d[eé]bito/i.test(String(f || '')); }
 function comisionDe(monto) { const k = comisionCfg(); return monto > 0 ? Math.round((monto * k.pct / 100 + k.fija) * 100) / 100 : 0; }
 // Cuánto se cobró con tarjeta en este trabajo (lista de cobros)
-function cobrosTarjeta(c) {
-  const out = [];
-  if(c.formaPago2 && +c.montoPago2 > 0) {
-    if(esTarjeta(c.formaPago1) && +c.montoPago1 > 0) out.push(+c.montoPago1);
-    if(esTarjeta(c.formaPago2)) out.push(+c.montoPago2);
-  } else if(esTarjeta(c.pagoFinal)) {
-    const _propDia = (+c.propina || 0) - (c.propinasPosteriores || []).reduce((s, p) => s + (+p.monto || 0), 0);
-    const hoy = +(((+c.montoFinal || +c.total || 0) - (pagoEsp(c) ? ((+c.montoFinal || +c.total || 0) - (+c.montoRecibido || 0) + (c.pagosPosteriores || []).reduce((s, p) => s + (+p.monto || 0), 0)) : 0) + _propDia).toFixed(2));
-    if(hoy > 0) out.push(hoy);
-  }
-  (c.pagosPosteriores || []).forEach(p => { if(esTarjeta(p.forma) && +p.monto > 0) out.push(+p.monto); });
-  (c.propinasPosteriores || []).forEach(p => { if(esTarjeta(p.forma) && +p.monto > 0) out.push(+p.monto); });
-  if(c.retencion && c.retencion.cierre && esTarjeta(c.retencion.cierre.formaDif) && +c.retencion.cierre.diferencia > 0) out.push(+c.retencion.cierre.diferencia);
-  return out;
-}
+function cobrosTarjeta(c) { return cobrosTarjetaDet(c).map(x => x.monto); }
 // Crea, actualiza o quita el gasto de comisión de un trabajo. Regresa el monto de la comisión.
 function comisionTarjetaSync(d, c) {
   if(!d.gg) d.gg = [];
   const cobros = c.estatus === 'terminado' ? cobrosTarjeta(c) : [];
+  try { if(c.estatus === 'terminado') { const _l = tjRegistro(c); if(_l.length) c.cobrosTarjetaReg = _l; else delete c.cobrosTarjetaReg; } else delete c.cobrosTarjetaReg; } catch(e) {}
   const total = Math.round(cobros.reduce((s, m) => s + comisionDe(m), 0) * 100) / 100;
   const base = Math.round(cobros.reduce((s, m) => s + m, 0) * 100) / 100;
   const i = d.gg.findIndex(g => g.comisionCotId === c.id);
@@ -2021,12 +2009,164 @@ function comisionesRecalcularTodas() {
 function comisionHintTm() {
   const el = document.getElementById('tm-comision-hint'); if(!el) return;
   const f = (document.getElementById('tm-pago') || {}).value || '';
-  if(!esTarjeta(f)) { el.style.display = 'none'; return; }
+  const _pEl = document.getElementById('tm-pago'), _lock = !!(_pEl && _pEl.disabled);
+  if(!esTarjeta(f)) { el.style.display = 'none'; try { tjWidget('tm', 1, 0, false); } catch(e) {} return; }
   const m = (parseFloat((document.getElementById('tm-monto') || {}).value) || 0) - (parseFloat((document.getElementById('tm-descuento') || {}).value) || 0) + (parseFloat((document.getElementById('tm-propina') || {}).value) || 0);
   const k = comisionDe(m);
+  try { tjWidget('tm', 1, m, !_lock, false); } catch(e) {}
   el.style.display = 'block';
-  el.textContent = '💳 Comisión de Chase (' + comisionCfg().pct + '% + $' + comisionCfg().fija.toFixed(2) + '): $' + k.toFixed(2) + ' · te llegan $' + (m - k).toFixed(2) + '. Se anota sola en Gastos.';
+  el.textContent = '💳 ' + (_lock ? tjFormaTxt(f, tjVal('tm', 1), false, true) + ' · ' : '') + 'Cobrado $' + m.toFixed(2) + ' · comisión de Chase (' + comisionCfg().pct + '% + $' + comisionCfg().fija.toFixed(2) + '): $' + k.toFixed(2) + ' · te llegan $' + (m - k).toFixed(2) + '. La comisión se anota sola en Gastos.';
 }
+window._tjRef = window._tjRef || {}; window._tjRef.tm = function() { comisionHintTm(); };
+
+// ===================== v13.75: COBRO CON TARJETA — CRÉDITO O DÉBITO, BRUTO, COMISIÓN Y NETO =====================
+// Cobros presenciales (acercando la tarjeta o el celular). Solo se guarda el tipo (Crédito o Débito) y los montos.
+// NUNCA se pide ni se guarda ningún número, fecha ni código de la tarjeta.
+// La comisión la absorbe el negocio: el cliente paga el mismo precio y al negocio le llega el neto.
+// La comisión se sigue anotando UNA sola vez en Gastos ("Comisiones bancarias") con comisionTarjetaSync.
+function tjNorm(t) { t = String(t || '').toLowerCase(); return /cr[eé]d/.test(t) ? 'Crédito' : (/d[eé]b/.test(t) ? 'Débito' : ''); }
+function tjCalc(bruto) {
+  const b = Math.round((+bruto || 0) * 100) / 100, com = comisionDe(b);
+  return { bruto: b, comision: com, neto: Math.round((b - com) * 100) / 100 };
+}
+function tjM(n) { return '$' + (+n || 0).toFixed(2); }
+function tjCfgTxt() { const k = comisionCfg(); return k.pct + '% + $' + (+k.fija).toFixed(2); }
+// "Tarjeta" → "Tarjeta de débito" (en inglés "Debit card"). Sin tipo: "Tarjeta" en el recibo, "Tarjeta (sin tipo)" dentro de la app.
+function tjFormaTxt(forma, tipo, en, interno) {
+  const f = String(forma || '');
+  if(!f || !esTarjeta(f)) return en ? pagoEN(f) : f;
+  const t = tjNorm(tipo);
+  if(t) return en ? (t === 'Crédito' ? 'Credit card' : 'Debit card') : 'Tarjeta de ' + t.toLowerCase();
+  return en ? 'Card' : (interno ? 'Tarjeta (sin tipo)' : 'Tarjeta');
+}
+// Forma de pago de un trabajo con el tipo de tarjeta ("Tarjeta de débito + Zelle")
+function tjPagoTxt(c, en, interno) {
+  const pf = String((c && c.pagoFinal) || '');
+  if(!pf) return '';
+  const partes = pf.split(' + ');
+  if(partes.length > 1) return partes.map((p, i) => tjFormaTxt(p, i === 0 ? c.tipoTarjeta1 : c.tipoTarjeta2, en, interno)).join(' + ');
+  return tjFormaTxt(pf, c.tipoTarjeta1, en, interno);
+}
+// Cada cobro con tarjeta del trabajo, con su tipo (misma cuenta que usa la comisión en Gastos)
+function cobrosTarjetaDet(c) {
+  const out = [], add = (m, tipo, etq) => out.push({ monto: +m, tipo: tjNorm(tipo), etq });
+  if(c.formaPago2 && +c.montoPago2 > 0) {
+    if(esTarjeta(c.formaPago1) && +c.montoPago1 > 0) add(c.montoPago1, c.tipoTarjeta1, 'Pago 1');
+    if(esTarjeta(c.formaPago2)) add(c.montoPago2, c.tipoTarjeta2, 'Pago 2');
+  } else if(esTarjeta(c.pagoFinal)) {
+    const _propDia = (+c.propina || 0) - (c.propinasPosteriores || []).reduce((s, p) => s + (+p.monto || 0), 0);
+    const hoy = +(((+c.montoFinal || +c.total || 0) - (pagoEsp(c) ? ((+c.montoFinal || +c.total || 0) - (+c.montoRecibido || 0) + (c.pagosPosteriores || []).reduce((s, p) => s + (+p.monto || 0), 0)) : 0) + _propDia).toFixed(2));
+    if(hoy > 0) add(hoy, c.tipoTarjeta1, 'Cobro del día');
+  }
+  (c.pagosPosteriores || []).forEach(p => { if(esTarjeta(p.forma) && +p.monto > 0) add(p.monto, p.tipoTarjeta, 'Pago posterior ' + (p.fecha || '')); });
+  (c.propinasPosteriores || []).forEach(p => { if(esTarjeta(p.forma) && +p.monto > 0) add(p.monto, p.tipoTarjeta, 'Propina posterior ' + (p.fecha || '')); });
+  if(c.retencion && c.retencion.cierre && esTarjeta(c.retencion.cierre.formaDif) && +c.retencion.cierre.diferencia > 0) add(c.retencion.cierre.diferencia, c.retencion.cierre.tipoTarjeta, 'Diferencia de la garantía');
+  return out;
+}
+// Lista para guardar en el trabajo: [{etq, forma, tipo, bruto, comision, neto}]
+function tjRegistro(c) { return cobrosTarjetaDet(c).map(x => Object.assign({ etq: x.etq, forma: 'Tarjeta', tipo: x.tipo }, tjCalc(x.monto))); }
+// Lo guardado en el trabajo; si es un trabajo de antes de esta versión, se calcula
+function tjLista(c) {
+  if(!c) return [];
+  if(Array.isArray(c.cobrosTarjetaReg) && c.cobrosTarjetaReg.length) return c.cobrosTarjetaReg;
+  if(c.estatus === 'terminado') { try { return tjRegistro(c); } catch(e) { return []; } }
+  return [];
+}
+function tjTotales(c) {
+  const l = tjLista(c), r = { n: l.length, tipos: '', bruto: 0, comision: 0, neto: 0 };
+  const ts = []; l.forEach(x => { r.bruto += +x.bruto || 0; r.comision += +x.comision || 0; r.neto += +x.neto || 0; const t = tjNorm(x.tipo) || 'Sin tipo'; if(!ts.includes(t)) ts.push(t); });
+  r.tipos = ts.join(' + '); r.bruto = +r.bruto.toFixed(2); r.comision = +r.comision.toFixed(2); r.neto = +r.neto.toFixed(2);
+  return r;
+}
+// Línea para la app (nunca en el recibo del cliente)
+function tjResumenTxt(l) {
+  return (l || []).map(x => '💳 ' + tjFormaTxt('Tarjeta', x.tipo, false, true) + ': cobrado ' + tjM(x.bruto) + ' · comisión ' + tjM(x.comision) + ' · neto ' + tjM(x.neto)).join('\n');
+}
+function tjResumenHtml(c) {
+  const l = tjLista(c); if(!l.length) return '';
+  return '<div class="list-item-detail" style="color:#2F74C0;font-weight:600">' + l.map(x => '💳 ' + escH(tjFormaTxt('Tarjeta', x.tipo, false, true)) + ' · cobrado ' + tjM(x.bruto) + ' · comisión ' + tjM(x.comision) + ' · <b>neto ' + tjM(x.neto) + '</b>').join('<br>') + '</div>';
+}
+
+// ── Selector Crédito / Débito (sirve en el celular y en la computadora) ──
+// Contenedor: <div id="{pref}-tj{n}">  ·  valor elegido: <input type="hidden" id="{pref}-tipo-tj{n}">
+window._tjRef = window._tjRef || {};
+function tjVal(pref, n) { return tjNorm((document.getElementById(pref + '-tipo-tj' + n) || {}).value); }
+function tjElegir(pref, n, tipo) {
+  const h = document.getElementById(pref + '-tipo-tj' + n); if(h) h.value = tipo;
+  try { if(window._tjRef[pref]) window._tjRef[pref](); } catch(e) {}
+  try { if(pref === 't') guardarBorradorCampo(); } catch(e) {}
+}
+function tjWidget(pref, n, bruto, visible, conCalc) {
+  const box = document.getElementById(pref + '-tj' + n); if(!box) return;
+  if(!visible) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  const tipo = tjVal(pref, n);
+  const bt = t => '<button type="button" onclick="tjElegir(\'' + pref + '\',' + n + ',\'' + t + '\')" style="flex:1;padding:11px 8px;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;'
+    + (tipo === t ? 'background:#0E524A;color:#fff;border:2px solid #0E524A' : 'background:#fff;color:#0E524A;border:2px solid #9DC9BE') + '">' + (tipo === t ? '✓ ' : '') + t + '</button>';
+  let h = '<div style="background:#EEF6F3;border:1px solid #9DC9BE;border-radius:10px;padding:10px;margin:6px 0 10px">'
+    + '<div style="font-size:13px;font-weight:700;color:#0E524A;margin-bottom:6px">💳 ¿Tarjeta de crédito o de débito?' + (tipo ? '' : ' <span style="color:#B06810">(elige una)</span>') + '</div>'
+    + '<div style="display:flex;gap:8px">' + bt('Crédito') + bt('Débito') + '</div>';
+  if(conCalc !== false) {
+    const k = tjCalc(bruto);
+    h += k.bruto > 0
+      ? '<div style="font-size:13px;color:#24423B;margin-top:8px;line-height:1.5">Se cobra: <b>' + tjM(k.bruto) + '</b><br>Comisión (' + tjCfgTxt() + '): <b style="color:#B03A2E">−' + tjM(k.comision) + '</b><br>Te llegan: <b style="color:#0E7A5A">' + tjM(k.neto) + '</b></div>'
+      : '<div style="font-size:12px;color:#5d7a72;margin-top:6px">Escribe el monto para ver la comisión y lo que te llega.</div>';
+    h += '<div style="font-size:11px;color:#5d7a72;margin-top:6px">Solo acerca la tarjeta o el celular. No se anota ningún número de la tarjeta.</div>';
+  }
+  box.innerHTML = h + '</div>';
+  box.style.display = '';
+}
+
+// ── App de campo ──
+function tjCampoBrutos() {
+  const v = id => parseFloat((document.getElementById(id) || {}).value) || 0;
+  const p2 = document.getElementById('t-pago2-activo') && document.getElementById('t-pago2-activo').checked;
+  if(p2) return [v('t-monto-pago1'), v('t-monto-pago2')];
+  const monto = v('t-monto') || (trabajoActivo ? (+trabajoActivo.monto || 0) : 0), propina = v('t-propina');
+  let hoy = monto;
+  try { const pe = leerPagoEstado('t', monto); if(pe.ok && pe.datos) hoy = +pe.datos.montoRecibido || 0; } catch(e) {}
+  return [+(hoy + propina).toFixed(2), 0];
+}
+function tjCampoUsa() {
+  const p2 = document.getElementById('t-pago2-activo') && document.getElementById('t-pago2-activo').checked;
+  return [esTarjeta((document.getElementById('t-pago') || {}).value), !!(p2 && esTarjeta((document.getElementById('t-pago2') || {}).value))];
+}
+function tjCampoPintar() {
+  if(!document.getElementById('t-tj1')) return;
+  const b = tjCampoBrutos(), u = tjCampoUsa();
+  tjWidget('t', 1, b[0], u[0]);
+  tjWidget('t', 2, b[1], u[1]);
+}
+window._tjRef.t = tjCampoPintar;
+function tjCampoFalta() {
+  const u = tjCampoUsa();
+  if(u[0] && !tjVal('t', 1)) return 1;
+  if(u[1] && !tjVal('t', 2)) return 2;
+  return 0;
+}
+function tjCampoRegistro() {
+  const b = tjCampoBrutos(), u = tjCampoUsa(), l = [];
+  const p2 = document.getElementById('t-pago2-activo') && document.getElementById('t-pago2-activo').checked;
+  if(u[0] && b[0] > 0) l.push(Object.assign({ etq: p2 ? 'Pago 1' : 'Cobro del día', forma: 'Tarjeta', tipo: tjVal('t', 1) }, tjCalc(b[0])));
+  if(u[1] && b[1] > 0) l.push(Object.assign({ etq: 'Pago 2', forma: 'Tarjeta', tipo: tjVal('t', 2) }, tjCalc(b[1])));
+  return l;
+}
+function tjCampoLimpiar() { ['t-tipo-tj1', 't-tipo-tj2'].forEach(i => { const e = document.getElementById(i); if(e) e.value = ''; }); try { tjCampoPintar(); } catch(e) {} }
+
+// ── Cotizaciones: formas de pago aceptadas (sin cheque por ahora) ──
+const PAGO_COT_DEF = 'Zelle, Efectivo o Tarjeta';
+function pagoCot(p) {
+  const s = String(p || '').trim();
+  if(!s || /^(efectivo o zelle|cash or zelle|cheque|check)$/i.test(s)) return PAGO_COT_DEF;
+  if(/^factura semanal/i.test(s)) return 'Factura semanal (Zelle)';
+  if(/^tarjeta de cr[eé]dito\/d[eé]bito$/i.test(s)) return 'Tarjeta';
+  return s;
+}
+function selPago(id, v) {
+  const el = document.getElementById(id); if(!el) return;
+  if(!Array.from(el.options).some(o => o.value === v)) { const o = document.createElement('option'); o.textContent = v; el.appendChild(o); }
+  el.value = v;
+}
+
 // v13.61: va aquí arriba para que exista desde que abre la página (antes, al arrancar, a veces todavía no existía)
 function urlAppsScript() {
   const cfg = getCfg();
@@ -2367,7 +2507,7 @@ function limpiarForm(silencioso) {
   document.getElementById('c-descuento').value = '0';
   document.getElementById('c-fecha-pref').value = '';
   document.getElementById('c-hora').value = '';
-  document.getElementById('c-pago').value = 'Efectivo o Zelle';
+  document.getElementById('c-pago').value = PAGO_COT_DEF;
   { const he = document.getElementById('c-hora-extra'); if(he) he.value = ''; }
   const canalEl = document.getElementById('c-canal'); if(canalEl) canalEl.value = '';
   const canalNEl = document.getElementById('c-canal-nombre'); if(canalNEl) canalNEl.value = '';
@@ -2739,7 +2879,7 @@ function editarCot(id) {
   document.getElementById('c-base').value = cot.base || 150;
   document.getElementById('c-horas').value = cot.horas || 3;
   document.getElementById('c-descuento').value = cot.descuento || 0;
-  document.getElementById('c-pago').value = cot.pago || 'Efectivo o Zelle';
+  selPago('c-pago', pagoCot(cot.pago));
   { const he = document.getElementById('c-hora-extra'); if(he) he.value = cot.horaExtra || ''; }
   const cEd = document.getElementById('c-canal'); if(cEd) { if(cot.canal && ![...cEd.options].some(o => o.value === cot.canal)) { const op = document.createElement('option'); op.value = cot.canal; op.textContent = canalLabel(cot.canal); cEd.appendChild(op); } cEd.value = cot.canal || ''; }
   const cnEd = document.getElementById('c-canal-nombre'); if(cnEd) cnEd.value = cot.canalNombre || '';
@@ -4862,7 +5002,7 @@ function renderCots() {
         </div>
       </div>
       <div style="font-size:12px;color:#b0c4d8;margin-bottom:10px">
-        ${c.servicio === 'carga' ? cargaResumenLista(c) : serviciosList(c.servicios)} &nbsp;|&nbsp; 🛣️ ${(c.millas+c.millasX).toFixed(1)} mi &nbsp;|&nbsp; 💳 ${c.pago}
+        ${c.servicio === 'carga' ? cargaResumenLista(c) : serviciosList(c.servicios)} &nbsp;|&nbsp; 🛣️ ${(c.millas+c.millasX).toFixed(1)} mi &nbsp;|&nbsp; 💳 ${pagoCot(c.pago)}
       </div>
       <div class="btn-row">
         <button class="btn btn-primary btn-sm" onclick="generarPDF('${c.id}')">📄 PDF Cotización</button>
@@ -5089,7 +5229,7 @@ function renderTrabajos() {
           ${rsLinea(c)}
           ${veh ? '<div class="list-item-detail">🚛 Vehículo: <strong>'+veh.nombre+'</strong></div>' : ''}
           ${(c.choferId || (c.acompanantes||[]).length) ? equipoLineaCot(c) : (c.usaAyudante==='si' && c.nombreAyudante ? '<div class="list-item-detail">Ayudante: <strong>'+c.nombreAyudante+'</strong></div>' : equipoLineaCot(c))}
-          ${c.pagoFinal ? '<div class="list-item-detail">💳 Forma de pago: <strong>'+c.pagoFinal+'</strong></div>' : ''}
+          ${c.pagoFinal ? '<div class="list-item-detail">💳 Forma de pago: <strong>'+escH(tjPagoTxt(c, false, true))+'</strong></div>' + tjResumenHtml(c) : ''}
           ${c.propina>0 ? '<div class="list-item-detail" style="color:#EF9F27">🎁 Propina: <strong>$'+Number(c.propina).toFixed(2)+'</strong></div>' : ''}
           ${c.notas?'<div class="list-item-detail">📝 '+c.notas+'</div>':''}
         </div>
@@ -5221,7 +5361,8 @@ function renderTerminados() {
         <div>
           <div class="list-item-title">${c.folioTerminado||c.id} — ${c.cliente.nombre} ${canalBadge}</div>
           ${c.folioTerminado?'<div class="list-item-detail" style="color:#9ab">📋 Cotización: '+c.id+'</div>':''}
-          <div class="list-item-detail">📅 Terminado: ${c.fechaTerminado||c.fechaAgendada} &nbsp;|&nbsp; 💳 ${c.pagoFinal||'Efectivo'}</div>
+          <div class="list-item-detail">📅 Terminado: ${c.fechaTerminado||c.fechaAgendada} &nbsp;|&nbsp; 💳 ${escH(tjPagoTxt(c, false, true)||'Efectivo')}</div>
+          ${tjResumenHtml(c)}
           <div class="list-item-detail">📍 ${rutaTxt(c)}</div>
           ${propina>0?'<div class="list-item-detail" style="color:#EF9F27">🎁 Propina: $'+propina.toFixed(2)+'</div>':''}
           ${pagoAy>0?'<div class="list-item-detail" style="color:#E24B4A">Ayudante: -$'+pagoAy.toFixed(2)+'</div>':''}
@@ -6696,6 +6837,7 @@ function abrirTerminar(id) {
     const opciones = Array.from(pagoEl.options).map(o=>o.value);
     pagoEl.value = opciones.includes(pagoTexto) ? pagoTexto : (dc && dc.formaPago1 ? dc.formaPago1 : 'Efectivo');
     pagoEl.disabled = tieneCampo;
+    { const _th = document.getElementById('tm-tipo-tj1'); if(_th) _th.value = dc ? (dc.tipoTarjeta1 || '') : ''; }
     pagoEl.style.background = tieneCampo ? '#f0f7f0' : '';
   }
   if(refEl) { refEl.value = dc ? (dc.refPago||'') : ''; refEl.disabled = false; refEl.style.background = ''; refEl.placeholder = 'Puedes agregarla aquí si no se puso en campo'; }
@@ -6709,14 +6851,15 @@ function abrirTerminar(id) {
   const datosBanner = document.getElementById('tm-campo-datos-banner');
   if(datosBanner) {
     if(tieneCampo) {
-      const pago2txt = dc.formaPago2 ? (' <span style="opacity:.7">+</span> '+dc.formaPago2+(dc.montoPago2?' $'+dc.montoPago2.toFixed(2):'')) : '';
+      const pago2txt = dc.formaPago2 ? (' <span style="opacity:.7">+</span> '+escH(tjFormaTxt(dc.formaPago2, dc.tipoTarjeta2, false, true))+(dc.montoPago2?' $'+dc.montoPago2.toFixed(2):'')) : '';
       const refTxt = dc.refPago ? (' · Ref: <strong>'+dc.refPago+'</strong>') : '';
       datosBanner.style.display = 'block';
       datosBanner.innerHTML = '✅ <strong>Fase 1 recibida desde la app de campo.</strong><br>'
         + '💵 Cobrado: <strong>$'+dc.montoFinal.toFixed(2)+'</strong>'
         + (dc.propina > 0 ? ' + Propina $'+dc.propina.toFixed(2) : '')
         + (dc.pagoEstado && dc.pagoEstado !== 'Pagado' ? ' · <strong style="color:#B06810">' + escH(dc.pagoEstado) + (dc.retencion ? ' $' + (+dc.retencion.monto).toFixed(2) : '') + '</strong>' : '')
-        + ' · Pago: <strong>'+(dc.formaPago1||dc.formaPago)+'</strong>'+pago2txt+refTxt+'<br>'
+        + ' · Pago: <strong>'+escH(tjFormaTxt(dc.formaPago1||dc.formaPago, dc.tipoTarjeta1, false, true))+'</strong>'+pago2txt+refTxt+'<br>'
+        + ((dc.cobrosTarjetaReg||[]).length ? '<span style="color:#2F74C0;font-weight:700">' + escH(tjResumenTxt(dc.cobrosTarjetaReg)).replace(/\n/g, '<br>') + '</span><br>' : '')
         + (dc.horasTrabajadas > 0 ? '⏱️ Horas del cronómetro: <strong>'+dc.horasTrabajadas.toFixed(2)+' hrs</strong><br>' : '⚠️ Sin horas de cronómetro — ajusta abajo si trabajó con ayudante.<br>')
         + '<button type="button" class="btn btn-sm" style="margin:6px 0" onclick="corregirPagoFase1()">💳 Corregir forma de pago</button><br>'
         + '<span style="color:var(--money-dark);font-weight:700">→ Solo completa: Vehículo · Ayudante · Camión rentado</span>';
@@ -7011,6 +7154,7 @@ function confirmarTerminar() {
   if(!dc && pago === 'Zelle' && !ref.trim()) {
     if(!confirm('⚠️ No ingresaste la referencia de Zelle. ¿Continuar sin referencia?')) return;
   }
+  if(!dc && esTarjeta(pago) && !tjVal('tm', 1)) { alert('💳 Elige si fue tarjeta de Crédito o de Débito.'); try { document.getElementById('tm-tj1').scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch(e) {} return; }
 
   // Fase 2 — datos que solo el jefe puede completar
   const usaAyudante   = document.getElementById('tm-ayudante').value;
@@ -7034,6 +7178,8 @@ function confirmarTerminar() {
   cot.montoFinal    = monto;
   cot.propina       = propina;
   cot.pagoFinal     = pago;
+  cot.tipoTarjeta1  = dc ? (esTarjeta(dc.formaPago1 || pago) ? tjNorm(dc.tipoTarjeta1) : '') : (esTarjeta(pago) ? tjVal('tm', 1) : '');
+  cot.tipoTarjeta2  = (dc && dc.formaPago2 && esTarjeta(dc.formaPago2)) ? tjNorm(dc.tipoTarjeta2) : '';
   cot.refPago       = ref;
   cot.obsFinales    = obsConDetalles('tm-detalles', document.getElementById('tm-obs').value || (dc ? dc.observaciones : ''));
   cot.descuentoFinal = +(((dc && dc.descuentoFinal) || 0) + _descAdmin).toFixed(2);
@@ -7168,7 +7314,7 @@ function regresarAAgenda(id) {
   if(/^\d{4}-\d{2}-\d{2}$/.test(fechaNueva.trim())) c.fechaAgendada = fechaNueva.trim();
   ['montoFinal','propina','pagoAyudante','rentaCosto','horasTrabajadas','horasExtra','cargoExtraHoras','gananciaReal','bonoAyudante','propinaAyudante'].forEach(k => { c[k] = 0; });
   ['pagoFinal','refPago','obsFinales','fechaTerminado','fechaTerminadoISO','rentaTipo','firmaCliente','firmasParadas','usaAyudante','resenaPedida',
-   'formaPago2','refPago2','formaPagoAyudante','fechaPagoAyudante','bonoNotaAyudante'].forEach(k => { delete c[k]; });
+   'formaPago2','refPago2','formaPagoAyudante','fechaPagoAyudante','bonoNotaAyudante','tipoTarjeta1','tipoTarjeta2','cobrosTarjetaReg'].forEach(k => { delete c[k]; });
   c.rentoVehiculo = 'no';
   c.huboDificultad = false;
   c.ayudantePendiente = false;
@@ -7231,7 +7377,7 @@ function waCliente(id) {
   if(c.fechaAgendada) msg += `📅 *Fecha:* ${c.fechaAgendada} a las ${c.horaAgendada}\n`;
   msg += `💵 *Total:* $${(c.montoFinal||c.total).toFixed(2)}\n`;
   msg += `━━━━━━━━━━━━━━━━━\n`;
-  msg += `💳 *Formas de pago:*\n• Efectivo\n• Zelle: ${cfg.tel}\n`;
+  msg += `💳 *Formas de pago:*\n• Zelle: ${cfg.tel}\n• Efectivo\n• Tarjeta (crédito o débito)\n`;
   msg += `━━━━━━━━━━━━━━━━━\n`;
   msg += `Quedamos a sus órdenes para cualquier duda.\n`;
   msg += `📞 ${cfg.tel}\n✉️ ${cfg.email}`;
@@ -7590,8 +7736,8 @@ function condicionesServicio(c, en) {
                              : 'Incluye UN solo viaje: ' + ruta + '. Otra dirección, parada o un segundo viaje se cotiza y se acuerda por escrito antes de hacerlo.');
   if((c.articulosDetalle || []).length) r.push(en ? 'The price is for the items listed in this quote. Large items not on the list may change the price.'
                                                   : 'El precio es para los artículos de la lista de esta cotización. Artículos grandes que no estén en la lista pueden cambiar el precio.');
-  r.push(en ? 'Payment: ' + (c.pago || 'Cash or Zelle') + '. Full payment before unloading.'
-            : 'Forma de pago: ' + (c.pago || 'Efectivo o Zelle') + '. Pago completo antes de descargar.');
+  r.push(en ? 'Payment: ' + pagoEN(pagoCot(c.pago)) + '. Full payment before unloading.'
+            : 'Forma de pago: ' + pagoCot(c.pago) + '. Pago completo antes de descargar.');
   return r;
 }
 function terminosEN(t) { return TERMINOS_EN_MAP[String(t||'').trim()] || ''; }
@@ -7818,7 +7964,7 @@ function versionIngles(c) {
   if(c.carga) x.carga = Object.assign({}, c.carga, { mercancia: g('mercancia', c.carga.mercancia), cargoDesc: c.carga.cargoDesc ? g('descCargo', c.carga.cargoDesc) : '' });
   x.articulosDetalle = (c.articulosDetalle||[]).map((a, i) => Object.assign({}, a, { articulo: g('art_' + i, a.articulo) }));
   // v13.14: forma de pago y fechas en formato de EE. UU.
-  x.pago = pagoEN(c.pago);
+  x.pago = pagoEN(pagoCot(c.pago));
   x.pagoFinal = pagoEN(c.pagoFinal);
   x.cliente = Object.assign({}, c.cliente || {}, { fechaPref: fechaUS((c.cliente||{}).fechaPref) });
   x.fechaAgendada = fechaUS(c.fechaAgendada);
@@ -7858,7 +8004,7 @@ function generarPDF(id, idioma) {
       subidaEsc: 'Subida/bajada de escaleras', armadoDesarmado: 'Armado / desarmado de muebles',
       manejoPiano: 'Manejo de piano u objeto especial / muy pesado', almacTemp: 'Almacenaje temporal',
       articulos: 'ARTÍCULOS A MOVER', inventario: 'INVENTARIO / NOTAS DEL TRABAJO',
-      pagos: 'Pagos: Efectivo · Zelle: (323) 946-2008',
+      pagos: 'Aceptamos: Zelle (323) 946-2008 · Efectivo · Tarjeta',
       condServ: 'CONDICIONES DE ESTE SERVICIO', hastaHoras: 'Precio para hasta', horaExtraLbl: 'Hora extra',
       terminos: 'TÉRMINOS Y CONDICIONES', resumenServ: 'RESUMEN DEL SERVICIO', folio: 'Folio',
       totalEst: 'Total estimado', cliente: 'Cliente', fechaServ: 'Fecha del servicio',
@@ -7885,7 +8031,7 @@ function generarPDF(id, idioma) {
       subidaEsc: 'Stairs (up/down)', armadoDesarmado: 'Furniture assembly / disassembly',
       manejoPiano: 'Piano or special / very heavy item handling', almacTemp: 'Temporary storage',
       articulos: 'ITEMS TO MOVE', inventario: 'INVENTORY / JOB NOTES',
-      pagos: 'Payments: Cash · Zelle: (323) 946-2008',
+      pagos: 'We accept: Zelle (323) 946-2008 · Cash · Card',
       condServ: 'CONDITIONS FOR THIS SERVICE', hastaHoras: 'Price for up to', horaExtraLbl: 'Additional hour',
       terminos: 'TERMS AND CONDITIONS', resumenServ: 'SERVICE SUMMARY', folio: 'Folio',
       totalEst: 'Total estimate', cliente: 'Customer', fechaServ: 'Service date',
@@ -7994,7 +8140,7 @@ function generarPDF(id, idioma) {
   y+=16;
 
   doc.setTextColor(0,0,0); doc.setFontSize(9); doc.setFont('helvetica','normal');
-  doc.text(L.formaPago + ': ' + c.pago, 15, y); y+=5;
+  doc.text(L.formaPago + ': ' + pagoCot(c.pago), 15, y); y+=5;
   // v13.44: hora extra por escrito
   doc.setFont('helvetica','bold'); doc.setTextColor(14,82,74);
   if(_K) doc.text(cargaLineaTiempo(c, idioma==='en'), 15, y);
@@ -8782,9 +8928,17 @@ function pagoRegistrarForm(cotId) {
   const monto = +(parseFloat(m) || 0).toFixed(2); if(!(monto > 0)) return;
   if(monto > falta + 0.009) { alert('Es más que el saldo pendiente.'); return; }
   const forma = prompt('¿Cómo pagó? (Efectivo, Zelle, Tarjeta, Cheque)', 'Zelle') || '';
+  let tipoTj = '';
+  if(esTarjeta(forma)) {
+    const r = prompt('💳 ¿Fue tarjeta de crédito o de débito?\nEscribe C (crédito) o D (débito).', 'D'); if(r === null) return;
+    tipoTj = /^c/i.test(r.trim()) ? 'Crédito' : (/^d/i.test(r.trim()) ? 'Débito' : '');
+    if(!tipoTj) { alert('Escribe C para crédito o D para débito.'); return; }
+    const k = tjCalc(monto);
+    if(!confirm('💳 ' + tjFormaTxt('Tarjeta', tipoTj) + '\nSe cobra: ' + tjM(k.bruto) + '\nComisión (' + tjCfgTxt() + '): ' + tjM(k.comision) + '\nTe llegan: ' + tjM(k.neto) + '\n\n¿Guardar el pago?')) return;
+  }
   const d2 = getData(); const c2 = (d2.cots || []).find(x => x.id === cotId);
   c2.montoRecibido = +((+c2.montoRecibido || 0) + monto).toFixed(2);
-  c2.pagosPosteriores = (c2.pagosPosteriores || []).concat([{ fecha: hoyLocal(), monto, forma }]);
+  c2.pagosPosteriores = (c2.pagosPosteriores || []).concat([Object.assign({ fecha: hoyLocal(), monto, forma }, tipoTj ? { tipoTarjeta: tipoTj } : {})]);
   c2.gananciaReal = +((+c2.gananciaReal || 0) + monto).toFixed(2);
   if(noCobrado(c2) <= 0.009) { c2.pagoEstado = 'Pagado'; delete c2.montoRecibido; }
   else c2.pagoEstado = 'Parcial';
@@ -8840,16 +8994,21 @@ function propinaAgregar(cotId) {
     + '<div style="font-size:13px;margin-bottom:8px">Propina actual: <b>$' + (+c.propina || 0).toFixed(2) + '</b></div>' + ant
     + '<label>Propina que mandó ahora ($)</label><input id="pr-monto" type="number" step="0.01" min="0" inputmode="decimal" style="' + inp + '">'
     + '<label>¿Cómo la mandó?</label><select id="pr-forma" style="' + inp + '"><option>Zelle</option><option>Efectivo</option><option>Tarjeta</option><option>Cheque</option></select>'
+    + '<div id="pr-tj1" style="display:none"></div><input type="hidden" id="pr-tipo-tj1">'
     + '<label>Fecha</label><input id="pr-fecha" type="date" value="' + hoyLocal() + '" style="' + inp + '">'
     + '<div class="btn-row" style="margin-top:6px"><button class="btn btn-primary" id="pr-ok">Guardar</button><button class="btn" onclick="document.getElementById(\'pr-ov\').remove()">Cancelar</button></div></div>';
   document.body.appendChild(ov);
+  const _prR = () => tjWidget('pr', 1, parseFloat(document.getElementById('pr-monto').value) || 0, esTarjeta(document.getElementById('pr-forma').value));
+  window._tjRef.pr = _prR; document.getElementById('pr-forma').onchange = _prR; document.getElementById('pr-monto').oninput = _prR;
   document.getElementById('pr-ok').onclick = () => {
     const monto = +(parseFloat(document.getElementById('pr-monto').value) || 0).toFixed(2);
     if(!(monto > 0)) { alert('Escribe la propina.'); return; }
     const forma = document.getElementById('pr-forma').value, fecha = document.getElementById('pr-fecha').value || hoyLocal();
+    const tipoTj = esTarjeta(forma) ? tjVal('pr', 1) : '';
+    if(esTarjeta(forma) && !tipoTj) { alert('💳 Elige si fue tarjeta de Crédito o de Débito.'); return; }
     const d2 = getData(); const c2 = (d2.cots || []).find(x => x.id === cotId); if(!c2) return;
     c2.propina = +((+c2.propina || 0) + monto).toFixed(2);
-    c2.propinasPosteriores = (c2.propinasPosteriores || []).concat([{ fecha, monto, forma, registrado: new Date().toISOString() }]);
+    c2.propinasPosteriores = (c2.propinasPosteriores || []).concat([Object.assign({ fecha, monto, forma, registrado: new Date().toISOString() }, tipoTj ? { tipoTarjeta: tipoTj } : {})]);
     c2.gananciaReal = +((+c2.gananciaReal || 0) + monto).toFixed(2);
     const _cm = comisionTarjetaSync(d2, c2);
     saveData(d2); ov.remove();
@@ -9437,6 +9596,7 @@ function pagoEstadoCambio(pfx) {
   if(v === 'Parcial') { const r = parseFloat(g('-recibido').value) || 0; txt = 'Paga hoy $' + r.toFixed(2) + ' · Queda pendiente $' + Math.max(0, precio - r).toFixed(2) + '.'; }
   if(v === 'Retenido en garantía') { const r = parseFloat(g('-monto').value) || 0; txt = 'Precio $' + precio.toFixed(2) + ' · Retiene $' + r.toFixed(2) + ' · El cliente paga hoy $' + Math.max(0, precio - r).toFixed(2) + ' (más propina, si da).'; }
   info.textContent = txt; info.style.display = txt ? 'block' : 'none';
+  try { if(pfx === 't') tjCampoPintar(); } catch(e) {}
   const box = g('-box'); if(box) box.style.borderColor = v === 'Pagado' ? '#8aa0b8' : '#EF9F27';
 }
 // Lee el formulario. Para "Pagado" no regresa nada (el trabajo queda exactamente como antes).
@@ -9911,8 +10071,8 @@ function construirReciboPDF(c, idioma) {
       : 'Agradecemos su confianza. ' + (_rec > 0 ? 'Monto recibido: $' + _rec.toFixed(2) + ' mediante ' + (c.pagoFinal||'—') + '. ' : '') + 'Consulte el resumen de cobro' + (_danos.length ? ', la incidencia registrada' : '') + (retencionActiva(c) ? ' y las condiciones acordadas' : '') + ' en este recibo.');
   } else
   notasPartes.push(idioma==='en'
-    ? 'We appreciate your trust. Payment received in full via ' + (c.pagoFinal||'—') + '. ' + (_danos.length ? 'Your belongings were transported and delivered as agreed, except for the incident recorded in this receipt, which Mudanzas Express LA will resolve as described.' : 'Your belongings were transported and delivered as agreed.')
-    : 'Agradecemos su confianza. Pago recibido en su totalidad mediante ' + (c.pagoFinal||'—') + '. ' + (_danos.length ? 'Sus pertenencias fueron transportadas y entregadas conforme a lo acordado, con excepción de la incidencia registrada en este recibo, que Mudanzas Express LA atenderá según lo descrito.' : 'Sus pertenencias fueron transportadas y entregadas conforme a lo acordado.'));
+    ? 'We appreciate your trust. Payment received in full via ' + (tjPagoTxt(c, true)||'—') + '. ' + (_danos.length ? 'Your belongings were transported and delivered as agreed, except for the incident recorded in this receipt, which Mudanzas Express LA will resolve as described.' : 'Your belongings were transported and delivered as agreed.')
+    : 'Agradecemos su confianza. Pago recibido en su totalidad mediante ' + (tjPagoTxt(c, false)||'—') + '. ' + (_danos.length ? 'Sus pertenencias fueron transportadas y entregadas conforme a lo acordado, con excepción de la incidencia registrada en este recibo, que Mudanzas Express LA atenderá según lo descrito.' : 'Sus pertenencias fueron transportadas y entregadas conforme a lo acordado.'));
   let notasLines = [];
   notasPartes.forEach(t => { notasLines = notasLines.concat(doc.splitTextToSize(t, 90)); });
 
@@ -9965,12 +10125,12 @@ function construirReciboPDF(c, idioma) {
   doc.setFont('helvetica','normal'); doc.setFontSize(7.6); doc.setTextColor(GRIS[0],GRIS[1],GRIS[2]);
   if(_split) {
     const f1 = c.formaPago1 || String(c.pagoFinal || '').split(' + ')[0] || '—';
-    doc.text(L.forma + ': ' + f1 + ' $' + (+c.montoPago1 || 0).toFixed(2), 123, yT); yT += 4.5;
-    doc.text('          + ' + c.formaPago2 + ' $' + (+c.montoPago2).toFixed(2), 123, yT); yT += 4.5;
+    doc.text(L.forma + ': ' + tjFormaTxt(f1, c.tipoTarjeta1, idioma === 'en') + ' $' + (+c.montoPago1 || 0).toFixed(2), 123, yT); yT += 4.5;
+    doc.text('          + ' + tjFormaTxt(c.formaPago2, c.tipoTarjeta2, idioma === 'en') + ' $' + (+c.montoPago2).toFixed(2), 123, yT); yT += 4.5;
   } else {
     let _fp = c.pagoFinal || '—';
     if(_final) { const _ci = c.retencion.cierre, _fd = String(_ci.formaDif || '').replace(/^Zelle al .*/, 'Zelle'), _dia = monto - (+c.retencion.monto || 0); if(+_ci.diferencia > 0) _fp = _dia > 0.009 ? (_fp === _fd ? _fp : _fp + ' + ' + _fd) : _fd; }
-    doc.text(L.forma + ': ' + _fp, 123, yT); yT += 4.5;
+    doc.text(L.forma + ': ' + (_fp === (c.pagoFinal || '—') ? (tjPagoTxt(c, idioma === 'en') || '—') : _fp), 123, yT); yT += 4.5;
   }
   if(c.refPago) doc.text(L.ref + ': ' + c.refPago, 123, yT);
 
@@ -10310,8 +10470,8 @@ function exportarExcel(tipo) {
     const term = d.cots.filter(c=>c.estatus==='terminado')
       .slice()
       .sort((a,b) => parseFechaTerminadoOrdenable(a) - parseFechaTerminadoOrdenable(b));
-    const h = ['Folio Recibo','ID Cotización','Fecha Terminado','Cliente','Teléfono','Origen','Destino','Canal','Cobrado','Propina','Total Cobrado','Pago Ayudante','Renta Camión','Ganancia Real','Forma Pago','Ref. Zelle','Vehículo','Ayudante Nombre','Tipo Renta','Notas','Observaciones'];
-    let totCobrado=0, totPropina=0, totTotalCobrado=0, totAyudante=0, totRenta=0, totGanancia=0;
+    const h = ['Folio Recibo','ID Cotización','Fecha Terminado','Cliente','Teléfono','Origen','Destino','Canal','Cobrado','Propina','Total Cobrado','Pago Ayudante','Renta Camión','Ganancia Real','Forma Pago','Ref. Zelle','Vehículo','Ayudante Nombre','Tipo Renta','Notas','Observaciones','Tipo de tarjeta','Cobrado con tarjeta (bruto)','Comisión de tarjeta','Neto de tarjeta'];
+    let totCobrado=0, totPropina=0, totTotalCobrado=0, totAyudante=0, totRenta=0, totGanancia=0, totTjB=0, totTjC=0, totTjN=0;
     const rows = term.map(c => {
       const cobrado = +((c.montoFinal||c.total||0) - noCobrado(c)).toFixed(2);
       const propina = +(c.propina||0).toFixed(2);
@@ -10323,12 +10483,13 @@ function exportarExcel(tipo) {
       totCobrado+=cobrado; totPropina+=propina; totTotalCobrado+=totalCobrado; totAyudante+=pagoAy; totRenta+=renta; totGanancia+=gananciaReal;
       return [c.folioTerminado||'', c.id, c.fechaTerminado, c.cliente.nombre, c.cliente.tel, c.origen, ((c.paradas||[]).length ? 'Paradas: ' + c.paradas.join(' | ') + ' → ' : '') + c.destino,
         canalStr, cobrado, propina, totalCobrado, pagoAy, renta, gananciaReal,
-        c.pagoFinal||'', c.refPago||'', vehNombrePorId(c.vehiculoId)||'', c.nombreAyudante||'', c.rentaTipo||'',
-        c.notas||'', c.obsFinales||''];
+        tjPagoTxt(c, false, true)||'', c.refPago||'', vehNombrePorId(c.vehiculoId)||'', c.nombreAyudante||'', c.rentaTipo||'',
+        c.notas||'', c.obsFinales||'',
+        ...(function(){ const T = tjTotales(c); totTjB += T.bruto; totTjC += T.comision; totTjN += T.neto; return T.n ? [T.tipos, T.bruto, T.comision, T.neto] : ['', '', '', '']; })()];
     });
     const fechas = term.map(parseFechaTerminadoOrdenable).filter(f=>f.getTime()>0);
     const periodo = fechas.length ? (fechas[0].toLocaleDateString('es-US') + '  a  ' + fechas[fechas.length-1].toLocaleDateString('es-US')) : '—';
-    const totalesRow = ['', '', 'TOTALES', '', '', '', '', '', +totCobrado.toFixed(2), +totPropina.toFixed(2), +totTotalCobrado.toFixed(2), +totAyudante.toFixed(2), +totRenta.toFixed(2), +totGanancia.toFixed(2), '', '', '', '', '', '', ''];
+    const totalesRow = ['', '', 'TOTALES', '', '', '', '', '', +totCobrado.toFixed(2), +totPropina.toFixed(2), +totTotalCobrado.toFixed(2), +totAyudante.toFixed(2), +totRenta.toFixed(2), +totGanancia.toFixed(2), '', '', '', '', '', '', '', '', +totTjB.toFixed(2), +totTjC.toFixed(2), +totTjN.toFixed(2)];
     const aoa = [
       ['MUDANZAS EXPRESS LA'],
       ['Reporte de Trabajos Terminados'],
@@ -10339,14 +10500,14 @@ function exportarExcel(tipo) {
       totalesRow
     ];
     const ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws['!cols']=[{wch:11},{wch:12},{wch:13},{wch:22},{wch:14},{wch:24},{wch:32},{wch:22},{wch:9},{wch:9},{wch:11},{wch:11},{wch:11},{wch:11},{wch:9},{wch:14},{wch:16},{wch:18},{wch:12},{wch:30},{wch:30}];
+    ws['!cols']=[{wch:11},{wch:12},{wch:13},{wch:22},{wch:14},{wch:24},{wch:32},{wch:22},{wch:9},{wch:9},{wch:11},{wch:11},{wch:11},{wch:11},{wch:9},{wch:14},{wch:16},{wch:18},{wch:12},{wch:30},{wch:30},{wch:16},{wch:14},{wch:12},{wch:12}];
     ws['!merges'] = [
       { s:{r:0,c:0}, e:{r:0,c:h.length-1} },
       { s:{r:1,c:0}, e:{r:1,c:h.length-1} },
       { s:{r:2,c:0}, e:{r:2,c:h.length-1} }
     ];
     // Columnas de moneda ahora corren +1 por la nueva columna Canal
-    const colsMoneda = [8,9,10,11,12,13];
+    const colsMoneda = [8,9,10,11,12,13,22,23,24];
     const headerRowIdx = 5;
     for (let r = headerRowIdx; r < headerRowIdx + rows.length + 1; r++) {
       colsMoneda.forEach(cIdx => {
@@ -10683,8 +10844,8 @@ function cargaCondiciones(c, en) {
   const cnt = cargaConteoTxt(c, en);
   if(cnt) r.push(en ? 'The price is for the load in this quote (' + cnt + '). A larger or different load may change the price.'
                     : 'El precio es para la carga de esta cotización (' + cnt + '). Si la carga es mayor o distinta, el precio puede cambiar.');
-  r.push(en ? 'Payment: ' + (c.pago || 'Cash or Zelle') + '. Full payment on delivery, unless a weekly invoice was agreed in writing.'
-            : 'Forma de pago: ' + (c.pago || 'Efectivo o Zelle') + '. Pago completo al entregar, salvo que se acuerde factura semanal por escrito.');
+  r.push(en ? 'Payment: ' + pagoEN(pagoCot(c.pago)).replace('Factura semanal', 'Weekly invoice') + '. Full payment on delivery, unless a weekly invoice was agreed in writing.'
+            : 'Forma de pago: ' + pagoCot(c.pago) + '. Pago completo al entregar, salvo que se acuerde factura semanal por escrito.');
   return r;
 }
 function cargaTerminosDef(K, en) {
@@ -10838,7 +10999,7 @@ function limpiarCarga(silencioso) {
   document.getElementById('k-tarifa-milla').value = K.milla;
   document.getElementById('k-precio-parada').value = K.parada;
   document.getElementById('k-horas').value = K.horasMin;
-  document.getElementById('k-pago').value = 'Efectivo o Zelle';
+  document.getElementById('k-pago').value = PAGO_COT_DEF;
   document.getElementById('k-terminos').value = cargaTerminos();
   document.getElementById('k-lineas').innerHTML = '';
   cargaEditandoId = null;
@@ -10878,7 +11039,7 @@ function guardarCarga() {
     horas: p.modo === 'hora' ? r.horasCobradas : 2,
     descuento: _m2(r.lineas.filter(x => x[1] < 0).reduce((s, x) => s - x[1], 0)), descuentoFrecuentePct: 0,
     calcCosto: null,
-    pago: _kv('k-pago') || 'Efectivo o Zelle',
+    pago: _kv('k-pago') || PAGO_COT_DEF,
     horaExtra: p.modo === 'hora' ? p.tarifaHora : cfgCarga().espera * 2,
     notas: _kv('k-notas'),
     terminos: _kv('k-terminos'),
@@ -10934,7 +11095,7 @@ function editarCarga(id) {
   set('k-cargo', k.cargo || ''); set('k-cargo-desc', k.cargoDesc || '');
   set('k-descuento', k.descuento || '');
   document.getElementById('k-fijo').checked = !!k.fijo;
-  set('k-pago', c.pago || 'Efectivo o Zelle');
+  selPago('k-pago', pagoCot(c.pago));
   set('k-notas', c.notas); set('k-terminos', c.terminos || cargaTerminos());
   document.getElementById('k-lineas').innerHTML = '';
   cargaPonerParadas(c.paradas || []);
@@ -11081,16 +11242,17 @@ function exportarExcelContador() {
   const comPorCot = {}; (d.gg || []).forEach(g => { if(g.comisionCotId) comPorCot[g.comisionCotId] = (comPorCot[g.comisionCotId] || 0) + (+g.monto || 0); });
 
   // 1) Ingresos
-  const hI = ['Folio recibo', 'Fecha', 'Precio del servicio', 'No cobrado (pendiente o aplicado a daño)', 'Cobrado', 'Propina', 'Total recibido', 'Forma de pago', 'Comisión tarjeta', 'Pago ayudante', 'Renta camión', 'Vehículo'];
-  const t = { p: 0, nc: 0, c: 0, pr: 0, tot: 0, com: 0, ay: 0, re: 0 };
+  const hI = ['Folio recibo', 'Fecha', 'Precio del servicio', 'No cobrado (pendiente o aplicado a daño)', 'Cobrado', 'Propina', 'Total recibido', 'Forma de pago', 'Comisión tarjeta', 'Pago ayudante', 'Renta camión', 'Vehículo', 'Tipo de tarjeta', 'Cobrado con tarjeta (bruto)', 'Neto de tarjeta'];
+  const t = { p: 0, nc: 0, c: 0, pr: 0, tot: 0, com: 0, ay: 0, re: 0, tjb: 0, tjn: 0 };
   const rI = term.map(c => {
     const precio = +(c.montoFinal || c.total || 0), nc = noCobrado(c), cob = precio - nc, pr = +c.propina || 0, com = comPorCot[c.id] || 0;
     t.p += precio; t.nc += nc; t.c += cob; t.pr += pr; t.tot += cob + pr; t.com += com; t.ay += +c.pagoAyudante || 0; t.re += +c.rentaCosto || 0;
-    return [c.folioTerminado || c.id, iso(c), +precio.toFixed(2), +nc.toFixed(2), +cob.toFixed(2), +pr.toFixed(2), +(cob + pr).toFixed(2), S(c.pagoFinal || ''), +com.toFixed(2), +(+c.pagoAyudante || 0).toFixed(2), +(+c.rentaCosto || 0).toFixed(2), vehNombrePorId(c.vehiculoId) || ''];
+    return [c.folioTerminado || c.id, iso(c), +precio.toFixed(2), +nc.toFixed(2), +cob.toFixed(2), +pr.toFixed(2), +(cob + pr).toFixed(2), S(tjPagoTxt(c, false, true) || ''), +com.toFixed(2), +(+c.pagoAyudante || 0).toFixed(2), +(+c.rentaCosto || 0).toFixed(2), vehNombrePorId(c.vehiculoId) || '',
+      ...(function(){ const T = tjTotales(c); t.tjb += T.bruto; t.tjn += T.neto; return T.n ? [T.tipos, T.bruto, T.neto] : ['', '', '']; })()];
   });
-  const wsI = XLSX.utils.aoa_to_sheet([['MUDANZAS EXPRESS LA — Ingresos por servicio'], [aviso], [], hI, ...rI, ['TOTALES', '', +t.p.toFixed(2), +t.nc.toFixed(2), +t.c.toFixed(2), +t.pr.toFixed(2), +t.tot.toFixed(2), '', +t.com.toFixed(2), +t.ay.toFixed(2), +t.re.toFixed(2), '']]);
-  wsI['!cols'] = [{ wch: 12 }, { wch: 11 }, { wch: 12 }, { wch: 18 }, { wch: 11 }, { wch: 9 }, { wch: 12 }, { wch: 16 }, { wch: 11 }, { wch: 11 }, { wch: 11 }, { wch: 16 }];
-  money(wsI, [2, 3, 4, 5, 6, 8, 9, 10], 4, 4 + rI.length);
+  const wsI = XLSX.utils.aoa_to_sheet([['MUDANZAS EXPRESS LA — Ingresos por servicio'], [aviso], [], hI, ...rI, ['TOTALES', '', +t.p.toFixed(2), +t.nc.toFixed(2), +t.c.toFixed(2), +t.pr.toFixed(2), +t.tot.toFixed(2), '', +t.com.toFixed(2), +t.ay.toFixed(2), +t.re.toFixed(2), '', '', +t.tjb.toFixed(2), +t.tjn.toFixed(2)]]);
+  wsI['!cols'] = [{ wch: 12 }, { wch: 11 }, { wch: 12 }, { wch: 18 }, { wch: 11 }, { wch: 9 }, { wch: 12 }, { wch: 16 }, { wch: 11 }, { wch: 11 }, { wch: 11 }, { wch: 16 }, { wch: 15 }, { wch: 14 }, { wch: 12 }];
+  money(wsI, [2, 3, 4, 5, 6, 8, 9, 10, 13, 14], 4, 4 + rI.length);
   XLSX.utils.book_append_sheet(wb, wsI, 'Ingresos');
 
   // Ayudantes (lista combinada, igual que el Excel interno, pero sin clientes)
@@ -12535,6 +12697,7 @@ async function verificarTerminadosCampo() {
           formaPago:    t.formaPago    || 'Efectivo',
           formaPago1:   t.formaPago1   || t.formaPago || 'Efectivo',
           formaPago2:   t.formaPago2   || '',
+          tipoTarjeta1: t.tipoTarjeta1 || '', tipoTarjeta2: t.tipoTarjeta2 || '', cobrosTarjetaReg: t.cobrosTarjetaReg || [],
           montoPago1:   t.montoPago1   || 0,
           montoPago2:   t.montoPago2   || 0,
           refPago:      t.refPago      || '',
@@ -12579,6 +12742,7 @@ async function verificarTerminadosCampo() {
             formaPago:    t.formaPago    || 'Efectivo',
             formaPago1:   t.formaPago1   || t.formaPago || 'Efectivo',
             formaPago2:   t.formaPago2   || '',
+            tipoTarjeta1: t.tipoTarjeta1 || '', tipoTarjeta2: t.tipoTarjeta2 || '', cobrosTarjetaReg: t.cobrosTarjetaReg || [],
             montoPago1:   t.montoPago1   || 0,
             montoPago2:   t.montoPago2   || 0,
             refPago:      t.refPago      || '',
@@ -13086,6 +13250,8 @@ initDarkMode();
         <option>Cheque</option>
       </select>
 
+      <!-- v13.75: crédito o débito, con lo que se cobra, la comisión y lo que te llega -->
+      <div id="t-tj1" style="display:none"></div><input type="hidden" id="t-tipo-tj1">
       <!-- QR Zelle — aparece solo cuando se elige Zelle -->
       <div id="zelle-qr-block" style="display:none;text-align:center;background:#f8f0ff;border-radius:14px;padding:16px;margin-bottom:8px">
         <div style="font-size:13px;font-weight:700;color:#6B21A8;margin-bottom:8px">📱 Pide al cliente que escanee este código con su app bancaria</div>
@@ -13113,6 +13279,7 @@ initDarkMode();
             <option>Tarjeta</option>
             <option>Cheque</option>
           </select>
+          <div id="t-tj2" style="display:none"></div><input type="hidden" id="t-tipo-tj2">
           <div id="zelle-qr-block2" style="display:none;text-align:center;background:#f8f0ff;border-radius:10px;padding:10px;margin-bottom:8px">
             <div style="font-size:12px;font-weight:700;color:#6B21A8;margin-bottom:6px">Zelle: (323) 946-2008</div>
           </div>
@@ -14673,6 +14840,7 @@ function mostrarQRZelle() {
   const pago = document.getElementById('t-pago').value;
   const qrBlock = document.getElementById('zelle-qr-block');
   if(qrBlock) qrBlock.style.display = pago === 'Zelle' ? '' : 'none';
+  try { tjCampoPintar(); } catch(e) {}
 }
 
 function togglePago2() {
@@ -14686,6 +14854,7 @@ function mostrarQRZelle2() {
   const pago = document.getElementById('t-pago2').value;
   const qrBlock = document.getElementById('zelle-qr-block2');
   if(qrBlock) qrBlock.style.display = pago === 'Zelle' ? '' : 'none';
+  try { tjCampoPintar(); } catch(e) {}
 }
 
 // v13.30: lo que sobra entre las dos formas de pago se vuelve cobro extra o propina
@@ -14750,6 +14919,7 @@ function actualizarTotalCampo() {
   } else if(resumenPago) {
     resumenPago.style.display = 'none';
   }
+  try { tjCampoPintar(); } catch(e) {}
 }
 
 async function enviarTerminado() {
@@ -14783,6 +14953,7 @@ async function enviarTerminado() {
     }
     if(diff < -0.009 && !confirm('⚠️ Entre los dos pagos faltan $' + Math.abs(diff).toFixed(2) + ' para el total ($' + debe.toFixed(2) + ').\n\n¿Terminar de todos modos?')) return;
   }
+  { const _tjF = tjCampoFalta(); if(_tjF) { alert('💳 Elige si el ' + (_tjF === 2 ? 'segundo pago' : 'pago') + ' con tarjeta fue de Crédito o de Débito.'); try { document.getElementById('t-tj' + _tjF).scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch(e) {} return; } }
   if(pago === 'Zelle' && !document.getElementById('t-ref').value.trim()) {
     if(!confirm('ℹ️ No pusiste la referencia de Zelle.\n\nNo pasa nada: la puedes agregar después desde la computadora (Fase 2).\n\n¿Continuar?')) return;
   }
@@ -14820,6 +14991,8 @@ async function enviarTerminado() {
   const horasTrabajadas = horasManual > 0 ? horasManual : (horasCrono > 0 ? Math.round(horasCrono * 100) / 100 : 0);
   const huboDificultad = document.getElementById('campo-crono-dificil') && document.getElementById('campo-crono-dificil').checked;
   const formaPagoCompleta = pago2Activo ? (pago + ' + ' + pago2) : pago;
+  const _tjTipo1 = esTarjeta(pago) ? tjVal('t', 1) : '', _tjTipo2 = (pago2 && esTarjeta(pago2)) ? tjVal('t', 2) : '';
+  let _tjReg = []; try { _tjReg = tjCampoRegistro(); } catch(e) {}
 
   const payload = {
     action: 'terminarTrabajo',
@@ -14830,6 +15003,9 @@ async function enviarTerminado() {
     formaPago: formaPagoCompleta,
     formaPago1: pago,
     formaPago2: pago2,
+    tipoTarjeta1: _tjTipo1,
+    tipoTarjeta2: _tjTipo2,
+    cobrosTarjetaReg: _tjReg,
     montoPago1,
     montoPago2,
     refPago: document.getElementById('t-ref').value,
@@ -14881,6 +15057,9 @@ async function enviarTerminado() {
           formaPago:      formaPagoCompleta,
           formaPago1:     pago,
           formaPago2:     pago2,
+          tipoTarjeta1:   _tjTipo1,
+          tipoTarjeta2:   _tjTipo2,
+          cobrosTarjetaReg: _tjReg,
           montoPago1,
           montoPago2,
           refPago:        document.getElementById('t-ref').value,
@@ -14960,7 +15139,8 @@ async function enviarTerminado() {
 
   if(ok) {
     try { jorTrabajoCobrado(cotId, horasTrabajadas); } catch(e) {}
-    mostrarEstado('terminar-status', '✅ Trabajo terminado. Buscando el siguiente trabajo...', 'ok');
+    mostrarEstado('terminar-status', '✅ Trabajo terminado.' + (_tjReg.length ? ' ' + tjResumenTxt(_tjReg).replace(/\n/g, ' · ') + '.' : '') + ' Buscando el siguiente trabajo...', 'ok');
+    if(_tjReg.length) { try { toastV('✅ Guardado. ' + tjResumenTxt(_tjReg).replace(/\n/g, ' · '), '#2F74C0'); } catch(e) {} }
     borrarBorradorCampo();
     try { localStorage.removeItem(fpClave(cotId)); } catch(e) {}
     document.getElementById('badge-terminar').style.display = '';
@@ -14984,6 +15164,7 @@ async function enviarTerminado() {
     const mp1 = document.getElementById('t-monto-pago1'); if(mp1) mp1.value='';
     const mp2 = document.getElementById('t-monto-pago2'); if(mp2) mp2.value='';
     const r2 = document.getElementById('t-ref2'); if(r2) r2.value='';
+    try { tjCampoLimpiar(); } catch(e) {}
     campoCronoReset(true);
     limpiarFirma();
     // Volver a la pestaña de trabajo asignado y revisar si ya hay uno nuevo
@@ -15217,11 +15398,11 @@ function imprimirRecibo(idioma) {
   <div class="pago-box" style="flex-direction:column;gap:6px">
     <div style="font-size:9px;font-weight:700;color:#646C76;text-transform:uppercase;letter-spacing:.4px;width:100%">${t2('Forma de pago','Payment method')}</div>
     <div style="display:flex;justify-content:space-between;width:100%;font-size:13px">
-      <span>${icono} ${pagoTxt(pago)}</span>
+      <span>${icono} ${tjFormaTxt(pago, tjVal('t', 1), E)}</span>
       <strong style="color:#0E524A">$${montoPago1.toFixed(2)}${ref?' <small style="color:#646C76;font-weight:400">· Ref: '+ref+'</small>':''}</strong>
     </div>
     <div style="display:flex;justify-content:space-between;width:100%;font-size:13px;border-top:1px solid #ddd;padding-top:6px">
-      <span>${pagoIconos[pago2]||'💳'} ${pagoTxt(pago2)}</span>
+      <span>${pagoIconos[pago2]||'💳'} ${tjFormaTxt(pago2, tjVal('t', 2), E)}</span>
       <strong style="color:#0E524A">$${montoPago2.toFixed(2)}${ref2?' <small style="color:#646C76;font-weight:400">· Ref: '+ref2+'</small>':''}</strong>
     </div>
   </div>` : `
@@ -15229,7 +15410,7 @@ function imprimirRecibo(idioma) {
     <div class="pago-icono">${icono}</div>
     <div>
       <div class="pago-lbl">${t2('Forma de pago','Payment method')}</div>
-      <div class="pago-val">${pagoTxt(pago)}</div>
+      <div class="pago-val">${tjFormaTxt(pago, tjVal('t', 1), E)}</div>
       ${ref?'<div class="pago-ref">Ref: '+ref+'</div>':''}
     </div>
   </div>`}
@@ -15354,6 +15535,7 @@ async function reciboCampoPDF(idioma) {
     pagoFinal: p2 ? pago + ' + ' + g('t-pago2') : pago, refPago: g('t-ref'),
     formaPago1: p2 ? pago : '', formaPago2: p2 ? g('t-pago2') : '', montoPago1: p2 ? (parseFloat(g('t-monto-pago1')) || 0) : 0, montoPago2: p2 ? (parseFloat(g('t-monto-pago2')) || 0) : 0,
     descuentoFinal: descuentoCampo(), firmaCliente: obtenerFirmaBase64(),
+    tipoTarjeta1: esTarjeta(pago) ? tjVal('t', 1) : '', tipoTarjeta2: (p2 && esTarjeta(g('t-pago2'))) ? tjVal('t', 2) : '',
     horasTrabajadas: parseFloat(g('campo-crono-horas')) || 0,
     danos: (function(){ try { return danosDeTrabajo(t.cotId); } catch(e) { return []; } })()
   };
@@ -15386,7 +15568,7 @@ function abrirReciboAparte(html) {
 
 // ===================== v12.4: BORRADOR DEL CIERRE (no perder lo capturado) =====================
 const BORRADOR_KEY = 'campo_borrador_terminar';
-const BORRADOR_CAMPOS = ['t-extra','t-extra-motivo','t-descuento','t-propina','t-pago','t-ref','t-monto-pago1','t-pago2','t-monto-pago2','t-ref2','t-obs','campo-crono-horas'];
+const BORRADOR_CAMPOS = ['t-extra','t-extra-motivo','t-descuento','t-propina','t-pago','t-ref','t-monto-pago1','t-pago2','t-monto-pago2','t-ref2','t-obs','campo-crono-horas','t-tipo-tj1','t-tipo-tj2'];
 const BORRADOR_CHECKS = ['t-pago2-activo','campo-crono-dificil'];
 let _restaurandoBorrador = false;
 function guardarBorradorCampo() {
@@ -16561,11 +16743,11 @@ function corregirPagoTerminado(id) {
   abrirCorrectorPago({
     titulo: (c.folioTerminado || c.id) + ' · ' + ((c.cliente && c.cliente.nombre) || ''),
     total: +(((+c.montoFinal || +c.total || 0) + (+c.propina || 0)).toFixed(2)), propina: +c.propina || 0,
-    actual: { pagoFinal: c.pagoFinal, f1: c.formaPago1, f2: c.formaPago2, m1: c.montoPago1, m2: c.montoPago2, ref: c.refPago },
+    actual: { pagoFinal: c.pagoFinal, f1: c.formaPago1, f2: c.formaPago2, m1: c.montoPago1, m2: c.montoPago2, ref: c.refPago, t1: c.tipoTarjeta1, t2: c.tipoTarjeta2 },
     guardar: v => {
       const dd = getData(); const cc = (dd.cots || []).find(x => x.id === id); if(!cc) return;
       const antes = cc.pagoFinal || '';
-      cc.pagoFinal = v.pagoFinal; cc.formaPago1 = v.f1; cc.formaPago2 = v.f2; cc.montoPago1 = v.m1; cc.montoPago2 = v.m2; cc.refPago = v.ref;
+      cc.pagoFinal = v.pagoFinal; cc.formaPago1 = v.f1; cc.formaPago2 = v.f2; cc.montoPago1 = v.m1; cc.montoPago2 = v.m2; cc.refPago = v.ref; cc.tipoTarjeta1 = v.t1 || ''; cc.tipoTarjeta2 = v.t2 || '';
       if(!cc.historialPago) cc.historialPago = []; cc.historialPago.push({ fecha: new Date().toISOString(), antes, despues: cc.pagoFinal });
       const _cm = comisionTarjetaSync(dd, cc);
       saveData(dd); comisionAviso(_cm, cc); try { renderTerminados(); } catch(e) {} try { renderDashboard(); } catch(e) {}
@@ -16580,13 +16762,14 @@ function corregirPagoFase1() {
   abrirCorrectorPago({
     titulo: c.id + ' · ' + ((c.cliente && c.cliente.nombre) || '') + ' (lo que mandó el celular)',
     total: +((+dc.montoFinal || 0) + (+dc.propina || 0)).toFixed(2), propina: +dc.propina || 0,
-    actual: { pagoFinal: dc.formaPago, f1: dc.formaPago1, f2: dc.formaPago2, m1: dc.montoPago1, m2: dc.montoPago2, ref: dc.refPago },
+    actual: { pagoFinal: dc.formaPago, f1: dc.formaPago1, f2: dc.formaPago2, m1: dc.montoPago1, m2: dc.montoPago2, ref: dc.refPago, t1: dc.tipoTarjeta1, t2: dc.tipoTarjeta2 },
     guardar: v => {
       const ids = ['tm-vehiculo','tm-ayudante','tm-ayudante-nombre','tm-rento-vehiculo','tm-renta-tipo','tm-renta-costo','tm-obs','crono-horas','tm-descuento'];
       const vals = {}; ids.forEach(i => { const e = document.getElementById(i); if(e) vals[i] = e.type === 'checkbox' ? e.checked : e.value; });
       const dd = getData(); const cc = (dd.cots || []).find(x => x.id === currentId); if(!cc || !cc.datosCampo) return;
       const x = cc.datosCampo; const antes = x.formaPago || '';
-      x.formaPago = v.pagoFinal; x.formaPago1 = v.f1; x.formaPago2 = v.f2; x.montoPago1 = v.m1; x.montoPago2 = v.m2; x.refPago = v.ref;
+      x.formaPago = v.pagoFinal; x.formaPago1 = v.f1; x.formaPago2 = v.f2; x.montoPago1 = v.m1; x.montoPago2 = v.m2; x.refPago = v.ref; x.tipoTarjeta1 = v.t1 || ''; x.tipoTarjeta2 = v.t2 || '';
+      try { const _tmp = Object.assign({}, x, { pagoFinal: x.formaPago, estatus: 'terminado', montoFinal: +x.montoFinal || 0, propina: +x.propina || 0 }); x.cobrosTarjetaReg = tjRegistro(_tmp); } catch(e) {}
       if(!cc.historialPago) cc.historialPago = []; cc.historialPago.push({ fecha: new Date().toISOString(), antes, despues: v.pagoFinal, fase: 1 });
       saveData(dd);
       try { abrirTerminar(currentId); } catch(e) {}
@@ -16610,10 +16793,12 @@ function abrirCorrectorPago(o) {
   m.innerHTML = '<div class="card" style="width:100%;max-width:460px;margin-top:30px"><div class="card-title">💳 Corregir forma de pago</div>'
     + '<div style="font-size:12px;color:var(--ink-faint);margin-bottom:8px">' + escH(o.titulo) + ' · Total cobrado <b>$' + total.toFixed(2) + '</b>' + (o.propina > 0 ? ' (incluye propina $' + o.propina.toFixed(2) + ')' : '') + '<br>Ahora dice: <b>' + escH(a0.pagoFinal || '—') + '</b></div>'
     + '<label>Forma de pago</label><select id="cp-f1" style="' + inp + '">' + opt(actual1) + '</select>'
+    + '<div id="cp-tj1" style="display:none"></div><input type="hidden" id="cp-tipo-tj1" value="' + escH(tjNorm(a0.t1)) + '">'
     + '<label style="display:flex;align-items:center;gap:8px;margin-top:10px"><input type="checkbox" id="cp-div"' + (dividido ? ' checked' : '') + ' style="width:auto"> Pagó con dos formas</label>'
     + '<div id="cp-dw" style="' + (dividido ? '' : 'display:none') + '">'
     + '<label>Monto con la primera ($)</label><input type="number" step="0.01" id="cp-m1" value="' + (dividido ? (+a0.m1 || '') : '') + '" style="' + inp + '">'
     + '<label>Segunda forma</label><select id="cp-f2" style="' + inp + '">' + opt(actual2) + '</select>'
+    + '<div id="cp-tj2" style="display:none"></div><input type="hidden" id="cp-tipo-tj2" value="' + escH(tjNorm(a0.t2)) + '">'
     + '<label>Monto con la segunda ($)</label><input type="number" step="0.01" id="cp-m2" value="' + (dividido ? (+a0.m2 || '') : '') + '" style="' + inp + '">'
     + '<div id="cp-sum" style="font-size:12px;margin-top:6px"></div></div>'
     + '<label>Referencia (Zelle / tarjeta)</label><input id="cp-ref" value="' + escH(a0.ref || '') + '" style="' + inp + '">'
@@ -16626,8 +16811,14 @@ function abrirCorrectorPago(o) {
   $('cp-m2').oninput = suma;
   $('cp-div').onchange = () => { $('cp-dw').style.display = $('cp-div').checked ? '' : 'none'; suma(); };
   suma();
+  const tjR = () => { const a = parseFloat($('cp-m1').value) || 0, b = parseFloat($('cp-m2').value) || 0, dv = $('cp-div').checked;
+    tjWidget('cp', 1, dv ? a : total, esTarjeta($('cp-f1').value)); tjWidget('cp', 2, b, dv && esTarjeta($('cp-f2').value)); };
+  window._tjRef.cp = tjR; $('cp-f1').addEventListener('change', tjR); $('cp-f2').addEventListener('change', tjR);
+  ['cp-m1', 'cp-m2'].forEach(i => $(i).addEventListener('input', tjR)); $('cp-div').addEventListener('change', tjR); tjR();
   $('cp-ok').onclick = () => {
     const f1 = $('cp-f1').value, div = $('cp-div').checked, ref = $('cp-ref').value.trim();
+    const t1 = esTarjeta(f1) ? tjVal('cp', 1) : '', t2 = (div && esTarjeta($('cp-f2').value)) ? tjVal('cp', 2) : '';
+    if((esTarjeta(f1) && !t1) || (div && esTarjeta($('cp-f2').value) && !t2)) { alert('💳 Elige si la tarjeta fue de Crédito o de Débito.'); return; }
     let v;
     if(div) {
       const a = parseFloat($('cp-m1').value) || 0, b = parseFloat($('cp-m2').value) || 0, f2 = $('cp-f2').value;
@@ -16636,6 +16827,7 @@ function abrirCorrectorPago(o) {
       if(Math.abs(a + b - total) >= 0.01 && !confirm('Los dos montos suman $' + (a + b).toFixed(2) + ' y el total es $' + total.toFixed(2) + '. ¿Guardar así?')) return;
       v = { pagoFinal: f1 + ' + ' + f2, f1, f2, m1: +a.toFixed(2), m2: +b.toFixed(2), ref };
     } else v = { pagoFinal: f1, f1: '', f2: '', m1: 0, m2: 0, ref };
+    v.t1 = t1; v.t2 = div ? t2 : '';
     m.remove(); o.guardar(v);
   };
 }
