@@ -422,7 +422,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
   <div class="logo">ME</div>
   <div>
     <div class="app-title">Mudanzas Express LA</div>
-    <div class="app-subtitle">Sistema de Gestión Profesional · v13.70</div>
+    <div class="app-subtitle">Sistema de Gestión Profesional · v13.71</div>
   </div>
   <div style="display:flex;align-items:center;gap:12px;margin-left:auto">
     <button onclick="toggleDarkMode()" id="btn-dark" title="Modo oscuro" style="background:none;border:none;font-size:20px;cursor:pointer;padding:4px">🌙</button>
@@ -2265,7 +2265,7 @@ const OPCIONES_ARTICULOS_ADMIN = [
   'Cajas', 'Lámpara', 'Espejo', 'Piano', 'Caja fuerte'
 ];
 
-// v13.70: con paradas, los muebles se capturan en una SECCIÓN por cada dirección donde se recogen.
+// v13.71: con paradas, los muebles se capturan en una SECCIÓN por cada dirección donde se recogen.
 // Cada sección tiene su botón "+ Agregar mueble aquí" y un solo "Todo esto se entrega en".
 // Sin paradas se ve como siempre (una sola lista). Los datos se guardan igual:
 //   recoger / entregar = 'o' | 'p1' | 'p2' | 'd' (solo si no es lo normal origen → destino).
@@ -3852,7 +3852,7 @@ function agregarParada() {
 function quitarParada(i) {
   const ps = paradasForm();
   const v = (document.getElementById('c-parada-' + i)||{}).value || '';
-  // v13.70: la parada que se quita tiene un número entre las paradas con texto
+  // v13.71: la parada que se quita tiene un número entre las paradas con texto
   try { moverDirsArticulosAlQuitar(i); } catch(e) {}
   ponerParadasForm(ps.filter(p => p !== v.trim()));
 }
@@ -3864,7 +3864,61 @@ function destinoConParadas(c, en) {
   if(!ps.length) return c.destino || '—';
   return ps.map((p, i) => (en ? 'Stop ' : 'Parada ') + (i+2) + ': ' + p).join('\n') + '\n' + (en ? 'Final: ' : 'Final: ') + (c.destino || '—');
 }
-// ===================== v13.70: MUEBLES POR DIRECCIÓN =====================
+// v13.71: con paradas, el cuadro de arriba del PDF muestra la ruta en orden
+// (1. Origen › 2. Parada 2 › 3. Parada 3 › 4. Destino) y no junta las paradas bajo DESTINO.
+function etqRutaPDF(s, en) {
+  if(s.key === 'o') return s.n + '. ' + (en ? 'ORIGIN' : 'ORIGEN');
+  if(s.key === 'd') return s.n + '. ' + (en ? 'DESTINATION' : 'DESTINO');
+  return s.n + '. ' + (en ? 'STOP ' : 'PARADA ') + s.n;
+}
+function pdfBandaConParadas(doc, c, y, o) {
+  const dirs = dirsDeTrabajo(c);
+  const n = dirs.length, x0 = 16, ancho = 178, gap = 7;
+  const colW = (ancho - gap * (n - 1)) / n;
+  const TINT = o.TINT, BRAND = o.BRAND;
+  doc.setFont('helvetica','bold'); doc.setFontSize(8.3);
+  const nomL = doc.splitTextToSize((c.cliente && c.cliente.nombre) || '—', 80);
+  doc.setFont('helvetica','normal'); doc.setFontSize(7.5);
+  const dirL = dirs.map(s => doc.splitTextToSize(s.dir || '—', colW));
+  const maxL = Math.max(1, ...dirL.map(l => l.length));
+  const yFila1 = y + 6 + (nomL.length - 1) * 3.6;
+  const yExtra = o.extra ? yFila1 + 5 : 0;
+  const yDiv = (o.extra ? yExtra : yFila1) + 4;
+  const yLbl = yDiv + 5, yVal = yLbl + 5;
+  const yFin = yVal + (maxL - 1) * 3.6 + 4;
+  const bandaH = yFin - (y - 4);
+  doc.setFillColor(TINT[0],TINT[1],TINT[2]);
+  if(doc.roundedRect) doc.roundedRect(12, y - 4, 186, bandaH, 2, 2, 'F'); else doc.rect(12, y - 4, 186, bandaH, 'F');
+  // Fila 1: cliente y teléfono
+  doc.setFontSize(6.8); doc.setFont('helvetica','bold'); doc.setTextColor(BRAND[0],BRAND[1],BRAND[2]);
+  doc.text(o.en ? 'CUSTOMER' : 'CLIENTE', x0, y + 1);
+  doc.text(o.en ? 'PHONE' : 'TELÉFONO', 100, y + 1);
+  doc.setFontSize(8.3); doc.setTextColor(25,30,38);
+  doc.text(nomL, x0, y + 6);
+  doc.text((c.cliente && c.cliente.tel) || '—', 100, y + 6);
+  if(o.extra) {
+    doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(100,108,118);
+    doc.text(o.extra, x0, yExtra);
+  }
+  // Línea divisoria
+  doc.setDrawColor(200,215,235); doc.setLineWidth(0.3); doc.line(x0, yDiv, x0 + ancho, yDiv);
+  // Fila 2: la ruta en orden
+  dirs.forEach((s, i) => {
+    const x = x0 + i * (colW + gap);
+    doc.setFontSize(6.8); doc.setFont('helvetica','bold'); doc.setTextColor(BRAND[0],BRAND[1],BRAND[2]);
+    doc.text(etqRutaPDF(s, o.en), x, yLbl);
+    doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(25,30,38);
+    doc.text(dirL[i], x, yVal);
+    if(i < n - 1) {
+      const ax = x + colW + gap / 2, ay = yLbl - 1.1;
+      doc.setFillColor(BRAND[0],BRAND[1],BRAND[2]);
+      if(doc.triangle) doc.triangle(ax - 1.1, ay - 1.4, ax - 1.1, ay + 1.4, ax + 1.3, ay, 'F');
+      else { doc.setTextColor(BRAND[0],BRAND[1],BRAND[2]); doc.text('>', ax, ay + 1, {align:'center'}); }
+    }
+  });
+  return bandaH;
+}
+// ===================== v13.71: MUEBLES POR DIRECCIÓN =====================
 // Cada artículo puede decir dónde se RECOGE y dónde se ENTREGA:
 //   recoger / entregar = 'o' (origen), 'p1' / 'p2' (paradas 2 y 3) o 'd' (destino).
 // Si un artículo no lo trae (trabajos viejos), se toma origen → destino.
@@ -7689,32 +7743,41 @@ function generarPDF(id, idioma) {
   y = 46;
 
   // ── BANDA DE DATOS: CLIENTE | TELÉFONO | ORIGEN | DESTINO ──
-  const colX = [16, 62, 100, 150];
-  const origenLB = doc.splitTextToSize(c.origen||'—', 46);
-  const destinoLB = doc.splitTextToSize(destinoConParadas(c, idioma==='en'), 44);
-  const bandaLineas = Math.max(1, origenLB.length, destinoLB.length);
-  const filaExtraBanda = (c.cliente.email || c.cliente.fechaPref) ? 5 : 0;
-  const bandaH = 9 + bandaLineas*3.6 + filaExtraBanda + 3;
-  doc.setFillColor(TINT[0],TINT[1],TINT[2]); RR(12,y-4,186,bandaH,'F');
-  doc.setFontSize(6.8); doc.setFont('helvetica','bold'); doc.setTextColor(BRAND[0],BRAND[1],BRAND[2]);
-  doc.text(idioma==='en'?'CUSTOMER':'CLIENTE', colX[0], y+1);
-  doc.text(idioma==='en'?'PHONE':'TELÉFONO', colX[1], y+1);
-  doc.text(L.origen, colX[2], y+1);
-  doc.text(L.destino, colX[3], y+1);
-  doc.setFontSize(8.3); doc.setTextColor(25,30,38);
-  doc.text(doc.splitTextToSize(c.cliente.nombre||'—', 42), colX[0], y+6);
-  doc.text(c.cliente.tel||'—', colX[1], y+6);
-  doc.setFont('helvetica','normal'); doc.setFontSize(7.5);
-  doc.text(origenLB, colX[2], y+6);
-  doc.text(destinoLB, colX[3], y+6);
-  if(c.cliente.email || c.cliente.fechaPref) {
-    doc.setFontSize(7.5); doc.setTextColor(GRIS[0],GRIS[1],GRIS[2]);
-    const extraLinea = [];
-    if(c.cliente.email) extraLinea.push('Email: ' + c.cliente.email);
-    if(c.cliente.fechaPref) extraLinea.push(L.fechaPref + ': ' + c.cliente.fechaPref + (c.hora ? '  ·  ' + L.hora + ': ' + convertirHora12(c.hora) : ''));
-    doc.text(extraLinea.join('   ·   '), colX[0], y+6+bandaLineas*3.6+2);
+  // v13.71: con paradas, la ruta sale en su propia fila
+  if(dirsDeTrabajo(c).length > 2) {
+    const _ext = [];
+    if(c.cliente.email) _ext.push('Email: ' + c.cliente.email);
+    if(c.cliente.fechaPref) _ext.push(L.fechaPref + ': ' + c.cliente.fechaPref + (c.hora ? '  ·  ' + L.hora + ': ' + convertirHora12(c.hora) : ''));
+    const _bh = pdfBandaConParadas(doc, c, y, { en: idioma==='en', extra: _ext.join('   ·   '), TINT, BRAND });
+    y = y - 4 + _bh + 8;
+  } else {
+    const colX = [16, 62, 100, 150];
+    const origenLB = doc.splitTextToSize(c.origen||'—', 46);
+    const destinoLB = doc.splitTextToSize(destinoConParadas(c, idioma==='en'), 44);
+    const bandaLineas = Math.max(1, origenLB.length, destinoLB.length);
+    const filaExtraBanda = (c.cliente.email || c.cliente.fechaPref) ? 5 : 0;
+    const bandaH = 9 + bandaLineas*3.6 + filaExtraBanda + 3;
+    doc.setFillColor(TINT[0],TINT[1],TINT[2]); RR(12,y-4,186,bandaH,'F');
+    doc.setFontSize(6.8); doc.setFont('helvetica','bold'); doc.setTextColor(BRAND[0],BRAND[1],BRAND[2]);
+    doc.text(idioma==='en'?'CUSTOMER':'CLIENTE', colX[0], y+1);
+    doc.text(idioma==='en'?'PHONE':'TELÉFONO', colX[1], y+1);
+    doc.text(L.origen, colX[2], y+1);
+    doc.text(L.destino, colX[3], y+1);
+    doc.setFontSize(8.3); doc.setTextColor(25,30,38);
+    doc.text(doc.splitTextToSize(c.cliente.nombre||'—', 42), colX[0], y+6);
+    doc.text(c.cliente.tel||'—', colX[1], y+6);
+    doc.setFont('helvetica','normal'); doc.setFontSize(7.5);
+    doc.text(origenLB, colX[2], y+6);
+    doc.text(destinoLB, colX[3], y+6);
+    if(c.cliente.email || c.cliente.fechaPref) {
+      doc.setFontSize(7.5); doc.setTextColor(GRIS[0],GRIS[1],GRIS[2]);
+      const extraLinea = [];
+      if(c.cliente.email) extraLinea.push('Email: ' + c.cliente.email);
+      if(c.cliente.fechaPref) extraLinea.push(L.fechaPref + ': ' + c.cliente.fechaPref + (c.hora ? '  ·  ' + L.hora + ': ' + convertirHora12(c.hora) : ''));
+      doc.text(extraLinea.join('   ·   '), colX[0], y+6+bandaLineas*3.6+2);
+    }
+    y = y - 4 + bandaH + 8;
   }
-  y = y - 4 + bandaH + 8;
 
   // ── TABLA DE DESGLOSE: DESCRIPCIÓN | CANT. | PRECIO | TOTAL ──
   doc.setFillColor(NAVY[0],NAVY[1],NAVY[2]); doc.rect(12,y-5,186,8,'F');
@@ -7817,7 +7880,7 @@ function generarPDF(id, idioma) {
     doc.setFontSize(9); doc.setFont('helvetica','bold'); doc.setTextColor(20,63,116);
     doc.text(L.articulos, 15, y); y+=5;
     doc.setFont('helvetica','normal'); doc.setTextColor(0,0,0); doc.setFontSize(8);
-    // v13.70: con paradas, qué se recoge y qué se entrega en cada dirección
+    // v13.71: con paradas, qué se recoge y qué se entrega en cada dirección
     const _porDir = lineasPorDireccion(c, idioma==='en');
     if(_porDir) y = pdfLineasPorDireccion(doc, _porDir, y, 15, 180, { yMax: 270, yNueva: 15 }) - 4.2;
     else c.articulosDetalle.forEach(it => {
@@ -8341,7 +8404,7 @@ async function danoSubirCierre(id) {
     return true;
   } catch(e) { return false; }
 }
-// v13.70: registrar el costo del daño desde el celular (la pieza, el técnico...) con foto del recibo
+// v13.71: registrar el costo del daño desde el celular (la pieza, el técnico...) con foto del recibo
 let danoCostoFotoTmp = '';
 function danoCostoTotalCampo(x) { return (x.costosCampo || []).reduce((s, k) => s + (+k.monto || 0), 0); }
 function danoCostoCampo(id) {
@@ -9501,28 +9564,34 @@ function construirReciboPDF(c, idioma) {
   let y = 48;
 
   // ── BANDA DE DATOS: CLIENTE | TELÉFONO | ORIGEN | DESTINO ──
-  const colX = [16, 62, 100, 150];
-  const origenL = doc.splitTextToSize(c.origen||'—', 46);
-  const destinoL = doc.splitTextToSize(destinoConParadas(c, idioma==='en'), 44);
-  const bandaLineas = Math.max(1, origenL.length, destinoL.length);
-  const bandaH = 9 + bandaLineas*3.6 + (c.cliente.email?5:0) + 3;
-  doc.setFillColor(TINT[0],TINT[1],TINT[2]); RR(12,y-4,186,bandaH,'F');
-  doc.setFontSize(6.8); doc.setFont('helvetica','bold'); doc.setTextColor(BRAND[0],BRAND[1],BRAND[2]);
-  doc.text(idioma==='en'?'CUSTOMER':'CLIENTE', colX[0], y+1);
-  doc.text(idioma==='en'?'PHONE':'TELÉFONO', colX[1], y+1);
-  doc.text(idioma==='en'?'FROM':'ORIGEN', colX[2], y+1);
-  doc.text(idioma==='en'?'TO':'DESTINO', colX[3], y+1);
-  doc.setFontSize(8.3); doc.setTextColor(25,30,38);
-  doc.text(doc.splitTextToSize(c.cliente.nombre||'—', 42), colX[0], y+6);
-  doc.text(c.cliente.tel||'—', colX[1], y+6);
-  doc.setFont('helvetica','normal'); doc.setFontSize(7.5);
-  doc.text(origenL, colX[2], y+6);
-  doc.text(destinoL, colX[3], y+6);
-  if(c.cliente.email) {
-    doc.setFontSize(7.5); doc.setTextColor(GRIS[0],GRIS[1],GRIS[2]);
-    doc.text('Email: ' + c.cliente.email, colX[0], y+6+bandaLineas*3.6+2);
+  // v13.71: con paradas, la ruta sale en su propia fila
+  if(dirsDeTrabajo(c).length > 2) {
+    const _bh = pdfBandaConParadas(doc, c, y, { en: idioma==='en', extra: c.cliente.email ? 'Email: ' + c.cliente.email : '', TINT, BRAND });
+    y = y - 4 + _bh + 8;
+  } else {
+    const colX = [16, 62, 100, 150];
+    const origenL = doc.splitTextToSize(c.origen||'—', 46);
+    const destinoL = doc.splitTextToSize(destinoConParadas(c, idioma==='en'), 44);
+    const bandaLineas = Math.max(1, origenL.length, destinoL.length);
+    const bandaH = 9 + bandaLineas*3.6 + (c.cliente.email?5:0) + 3;
+    doc.setFillColor(TINT[0],TINT[1],TINT[2]); RR(12,y-4,186,bandaH,'F');
+    doc.setFontSize(6.8); doc.setFont('helvetica','bold'); doc.setTextColor(BRAND[0],BRAND[1],BRAND[2]);
+    doc.text(idioma==='en'?'CUSTOMER':'CLIENTE', colX[0], y+1);
+    doc.text(idioma==='en'?'PHONE':'TELÉFONO', colX[1], y+1);
+    doc.text(idioma==='en'?'FROM':'ORIGEN', colX[2], y+1);
+    doc.text(idioma==='en'?'TO':'DESTINO', colX[3], y+1);
+    doc.setFontSize(8.3); doc.setTextColor(25,30,38);
+    doc.text(doc.splitTextToSize(c.cliente.nombre||'—', 42), colX[0], y+6);
+    doc.text(c.cliente.tel||'—', colX[1], y+6);
+    doc.setFont('helvetica','normal'); doc.setFontSize(7.5);
+    doc.text(origenL, colX[2], y+6);
+    doc.text(destinoL, colX[3], y+6);
+    if(c.cliente.email) {
+      doc.setFontSize(7.5); doc.setTextColor(GRIS[0],GRIS[1],GRIS[2]);
+      doc.text('Email: ' + c.cliente.email, colX[0], y+6+bandaLineas*3.6+2);
+    }
+    y = y - 4 + bandaH + 8;
   }
-  y = y - 4 + bandaH + 8;
 
   // ── TABLA: DESCRIPCIÓN | CANT. | PRECIO | TOTAL ──
   const tipoTrabajo = (c.millas > 50) ? L.foranea : L.locales;
@@ -9599,7 +9668,7 @@ function construirReciboPDF(c, idioma) {
     doc.setFont('helvetica','normal'); doc.setTextColor(30,30,30); doc.setFontSize(8.5);
     const _porDirR = tieneDetalle ? lineasPorDireccion(c, idioma==='en') : null;
     if(_porDirR) {
-      // v13.70: qué se recogió y qué se entregó en cada dirección
+      // v13.71: qué se recogió y qué se entregó en cada dirección
       y = pdfLineasPorDireccion(doc, _porDirR, y + 1, 16, 178, { yMax: 270, yNueva: 20 }) - 2;
     } else if(tieneDetalle) {
       c.articulosDetalle.forEach((it, i) => {
@@ -12298,7 +12367,7 @@ initDarkMode();
   <!-- ===================== TAB TERMINAR ===================== -->
   <div id="tab-terminar" class="hidden">
     <style>
-      /* v13.70: secciones que se abren y se cierran en la app de campo */
+      /* v13.71: secciones que se abren y se cierran en la app de campo */
       .plg { border:1px solid #2a3a4a; border-radius:10px; background:#1a2535; margin:4px 0 12px; }
       .plg > summary { cursor:pointer; list-style:none; padding:10px 12px; font-weight:700; font-size:13px; color:#7ab8d8; user-select:none; }
       .plg > summary::-webkit-details-marker { display:none; }
@@ -12317,7 +12386,7 @@ initDarkMode();
     <div id="info-fase1" class="notice notice-green info-txt" style="display:none;margin-bottom:12px;font-size:12px">
       ✅ En esta sección se realiza el cobro al cliente y se genera su recibo. La administración completa los costos internos posteriormente.
     </div>
-    <!-- v13.70: atajo directo a la firma -->
+    <!-- v13.71: atajo directo a la firma -->
     <button type="button" id="btn-ir-firma" onclick="irAFirma()" style="width:100%;padding:12px;margin-bottom:12px;border-radius:10px;border:1px solid #1D9E75;background:#1D9E7520;color:#6ee7b7;font-weight:700;font-size:15px;cursor:pointer">✍️ Ir directo a la firma del cliente ⬇</button>
 
     <!-- Cronómetro -->
@@ -12354,7 +12423,7 @@ initDarkMode();
         <input id="t-monto" type="hidden" value="0">
       </div>
 
-      <!-- v13.70: opcionales plegados (se abren solos si ya tienen algo) -->
+      <!-- v13.71: opcionales plegados (se abren solos si ya tienen algo) -->
       <details id="plg-ajustes" class="plg">
         <summary>➕ Descuento, cobro extra o propina <span class="plg-res" id="plg-ajustes-res"></span></summary>
         <div class="plg-body">
@@ -13338,7 +13407,7 @@ function mostrarTrabajo(t, pendientes) {
   document.getElementById('campo-origen').textContent = t.origen || '—';
   document.getElementById('campo-destino').textContent = t.destino || '—';
   const cpEl = document.getElementById('campo-paradas');
-  // v13.70: debajo de cada dirección, cuántas piezas se recogen y se entregan ahí
+  // v13.71: debajo de cada dirección, cuántas piezas se recogen y se entregan ahí
   const _tRes = Object.assign({}, t, { articulosDetalle: (typeof campoArticulos === 'function' ? campoArticulos(t) : (t.articulosDetalle || [])) });
   const _rd = k => { let r = ''; try { r = resumenDireccion(_tRes, k, false); } catch(e) {} return r ? '<div style="font-size:12px;font-weight:700;color:#fcd34d;margin:2px 0 0 4px">' + r + '</div>' : ''; };
   if(cpEl) { const ps = t.paradas || []; cpEl.style.display = ps.length ? '' : 'none'; cpEl.innerHTML = ps.map((p, i) => '<div style="margin-bottom:4px"><span style="font-weight:700;color:#7ab8d8">📍 Parada ' + (i+2) + ':</span> ' + String(typeof p === 'string' ? p : (p && (p.dir || p.direccion)) || '').replace(/</g,'&lt;') + _rd('p' + (i+1)) + '</div>').join(''); }
@@ -13408,7 +13477,7 @@ function campoPintarMuebles(t) {
   const total = arts.reduce((s, x) => s + (+x.cantidad || 1), 0);
   w.style.display = '';
   l.style.display = 'none';
-  // v13.70: con paradas, la lista sale agrupada por dirección
+  // v13.71: con paradas, la lista sale agrupada por dirección
   const porDir = lineasPorDireccion(Object.assign({}, t, { articulosDetalle: arts }), false, arts);
   b.dataset.txt = '🛋️ Muebles' + (porDir ? ' por dirección' : '') + ' (' + total + ')';
   b.textContent = b.dataset.txt + '  ▸';
@@ -13861,7 +13930,13 @@ function imprimirRecibo(idioma) {
   const _horC = horarioRecibo(Object.assign({ horaAgendada: hora, horasTrabajadas: horasCrono }, campoHorario()));
   const horTxt = _horC ? '<br>' + t2('Hora de inicio','Start time') + ': <b>' + _horC.ini + '</b> · ' + t2('Hora de fin','End time') + ': <b>' + _horC.fin + '</b> · ' + t2('Tiempo total','Total time') + ': <b>' + _horC.horasTxt + '</b>' : '';
   window._reciboIdioma = idioma;
-  // v13.70: con paradas, el recibo muestra qué se recogió y entregó en cada dirección
+  // v13.71: con paradas, el cuadro de arriba muestra la ruta en orden (1. Origen, 2. Parada 2, ... Destino)
+  let _bandaRutaRec = '';
+  try {
+    const _dR = trabajoActivo ? dirsDeTrabajo(trabajoActivo) : [];
+    if(_dR.length > 2) _bandaRutaRec = _dR.map(s => '<div class="banda-col"><div class="lbl">' + etqRutaPDF(s, E) + '</div><div class="val">' + String(s.dir || '—').replace(/&/g,'&amp;').replace(/</g,'&lt;') + '</div></div>').join('');
+  } catch(e) { _bandaRutaRec = ''; }
+  // v13.71: con paradas, el recibo muestra qué se recogió y entregó en cada dirección
   let _porDirRec = null;
   try {
     const _artsRec = (typeof campoArticulos === 'function' && trabajoActivo) ? campoArticulos(trabajoActivo).map(a => { const k = String(a.articulo || '').toLowerCase(); return (E && typeof DIC_EN !== 'undefined' && DIC_EN[k]) ? Object.assign({}, a, { articulo: DIC_EN[k] }) : a; }) : [];
@@ -13971,8 +14046,8 @@ function imprimirRecibo(idioma) {
   <div class="banda">
     <div class="banda-col"><div class="lbl">${t2('Cliente','Customer')}</div><div class="val">${nombre}</div></div>
     <div class="banda-col"><div class="lbl">${t2('Teléfono','Phone')}</div><div class="val">${tel||'—'}</div></div>
-    <div class="banda-col"><div class="lbl">${t2('Origen','From')}</div><div class="val">${origen}</div></div>
-    <div class="banda-col"><div class="lbl">${t2('Destino','To')}</div><div class="val">${destino}</div></div>
+    ${_bandaRutaRec || `<div class="banda-col"><div class="lbl">${t2('Origen','From')}</div><div class="val">${origen}</div></div>
+    <div class="banda-col"><div class="lbl">${t2('Destino','To')}</div><div class="val">${destino}</div></div>`}
   </div>
 
   <table>
@@ -14226,7 +14301,7 @@ function restaurarBorradorCampo() {
   } catch(e) { _restaurandoBorrador = false; }
 }
 try { const _b = JSON.parse(localStorage.getItem('campo_borrador_terminar') || 'null'); if(_b && !_b.tieneDatos) localStorage.removeItem('campo_borrador_terminar'); } catch(e) {}
-// ===================== v13.70: HOJA DE CAMPO MÁS CORTA =====================
+// ===================== v13.71: HOJA DE CAMPO MÁS CORTA =====================
 function infoToggle(id, btn) {
   const el = document.getElementById(id); if(!el) return;
   const abrir = el.style.display === 'none';
