@@ -2378,7 +2378,8 @@ function limpiarArticulosAdmin() {
 function refrescarDirsArticulos() {
   const cont = document.getElementById('articulos-admin-body');
   if (!cont) return;
-  const hayParadas = dirsDelFormulario().length > 2;
+  // Se muestran en cuanto hay una parada abierta (aunque todavía no tenga dirección)
+  const hayParadas = dirsDelFormulario().length > 2 || [1, 2].some(i => { const r = document.getElementById('c-parada-' + i + '-row'); return r && r.style.display !== 'none'; });
   cont.querySelectorAll('.articulo-row').forEach(row => {
     const r = row.querySelector('.art-rec'), e = row.querySelector('.art-ent'), box = row.querySelector('.art-dirs');
     if(r) { const v = r.value; r.innerHTML = opcionesDirArticulo(v, 'rec'); }
@@ -2416,6 +2417,8 @@ function resumenDirsArticulosAdmin() {
   el.innerHTML = '<div style="font-size:12px;font-weight:700;color:#7ab8d8;margin-bottom:2px">👀 Así se verá en el PDF y en la app de campo</div>' + htmlLineasPorDireccion(lineas, true);
 }
 document.addEventListener('input', e => { if(e.target && /^c-(origen|destino|parada-\d)$/.test(e.target.id || '')) refrescarDirsArticulos(); });
+// Al elegir una dirección de la lista de Google no hay evento "input": se actualiza al salir del campo
+document.addEventListener('focusout', e => { if(e.target && /^c-(origen|destino|parada-\d)$/.test(e.target.id || '')) setTimeout(refrescarDirsArticulos, 300); });
 document.addEventListener('change', e => { if(e.target && /^c-(origen|destino|parada-\d)$/.test(e.target.id || '')) refrescarDirsArticulos(); });
 
 function guardarCotizacion() {
@@ -3792,6 +3795,7 @@ function agregarParada() {
   }
   const visibles = [1,2].filter(i => (document.getElementById('c-parada-' + i + '-row')||{style:{}}).style.display !== 'none').length;
   const b = document.getElementById('btn-agregar-parada'); if(b) b.style.display = visibles >= 2 ? 'none' : '';
+  try { refrescarDirsArticulos(); } catch(e) {}
 }
 function quitarParada(i) {
   const ps = paradasForm();
