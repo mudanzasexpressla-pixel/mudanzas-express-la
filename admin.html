@@ -422,7 +422,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
   <div class="logo">ME</div>
   <div>
     <div class="app-title">Mudanzas Express LA</div>
-    <div class="app-subtitle">Sistema de Gestión Profesional · v13.71</div>
+    <div class="app-subtitle">Sistema de Gestión Profesional · v13.72</div>
   </div>
   <div style="display:flex;align-items:center;gap:12px;margin-left:auto">
     <button onclick="toggleDarkMode()" id="btn-dark" title="Modo oscuro" style="background:none;border:none;font-size:20px;cursor:pointer;padding:4px">🌙</button>
@@ -2265,7 +2265,7 @@ const OPCIONES_ARTICULOS_ADMIN = [
   'Cajas', 'Lámpara', 'Espejo', 'Piano', 'Caja fuerte'
 ];
 
-// v13.71: con paradas, los muebles se capturan en una SECCIÓN por cada dirección donde se recogen.
+// v13.72: con paradas, los muebles se capturan en una SECCIÓN por cada dirección donde se recogen.
 // Cada sección tiene su botón "+ Agregar mueble aquí" y un solo "Todo esto se entrega en".
 // Sin paradas se ve como siempre (una sola lista). Los datos se guardan igual:
 //   recoger / entregar = 'o' | 'p1' | 'p2' | 'd' (solo si no es lo normal origen → destino).
@@ -3852,7 +3852,7 @@ function agregarParada() {
 function quitarParada(i) {
   const ps = paradasForm();
   const v = (document.getElementById('c-parada-' + i)||{}).value || '';
-  // v13.71: la parada que se quita tiene un número entre las paradas con texto
+  // v13.72: la parada que se quita tiene un número entre las paradas con texto
   try { moverDirsArticulosAlQuitar(i); } catch(e) {}
   ponerParadasForm(ps.filter(p => p !== v.trim()));
 }
@@ -3864,61 +3864,72 @@ function destinoConParadas(c, en) {
   if(!ps.length) return c.destino || '—';
   return ps.map((p, i) => (en ? 'Stop ' : 'Parada ') + (i+2) + ': ' + p).join('\n') + '\n' + (en ? 'Final: ' : 'Final: ') + (c.destino || '—');
 }
-// v13.71: con paradas, el cuadro de arriba del PDF muestra la ruta en orden
+// v13.72: con paradas, el cuadro de arriba del PDF muestra la ruta en orden
 // (1. Origen › 2. Parada 2 › 3. Parada 3 › 4. Destino) y no junta las paradas bajo DESTINO.
 function etqRutaPDF(s, en) {
   if(s.key === 'o') return s.n + '. ' + (en ? 'ORIGIN' : 'ORIGEN');
   if(s.key === 'd') return s.n + '. ' + (en ? 'DESTINATION' : 'DESTINO');
   return s.n + '. ' + (en ? 'STOP ' : 'PARADA ') + s.n;
 }
+// v13.72 (Verde Moderna): la ruta va de arriba a abajo con círculos numerados
 function pdfBandaConParadas(doc, c, y, o) {
   const dirs = dirsDeTrabajo(c);
-  const n = dirs.length, x0 = 16, ancho = 178, gap = 7;
-  const colW = (ancho - gap * (n - 1)) / n;
   const TINT = o.TINT, BRAND = o.BRAND;
-  doc.setFont('helvetica','bold'); doc.setFontSize(8.3);
-  const nomL = doc.splitTextToSize((c.cliente && c.cliente.nombre) || '—', 80);
-  doc.setFont('helvetica','normal'); doc.setFontSize(7.5);
-  const dirL = dirs.map(s => doc.splitTextToSize(s.dir || '—', colW));
-  const maxL = Math.max(1, ...dirL.map(l => l.length));
-  const yFila1 = y + 6 + (nomL.length - 1) * 3.6;
-  const yExtra = o.extra ? yFila1 + 5 : 0;
-  const yDiv = (o.extra ? yExtra : yFila1) + 4;
-  const yLbl = yDiv + 5, yVal = yLbl + 5;
-  const yFin = yVal + (maxL - 1) * 3.6 + 4;
+  doc.setFont('helvetica','normal'); doc.setFontSize(8.4);
+  const dl = dirs.map(s => doc.splitTextToSize(s.dir || '—', 130));
+  const filas = dl.map(l => Math.max(6.4, l.length * 3.8 + 2.6));
+  const yExtra = o.extra ? y + 11 : 0;
+  const yRuta = (o.extra ? yExtra : y + 6) + 6;
+  const yFin = yRuta + filas.reduce((a, b) => a + b, 0) + 1;
   const bandaH = yFin - (y - 4);
-  doc.setFillColor(TINT[0],TINT[1],TINT[2]);
-  if(doc.roundedRect) doc.roundedRect(12, y - 4, 186, bandaH, 2, 2, 'F'); else doc.rect(12, y - 4, 186, bandaH, 'F');
-  // Fila 1: cliente y teléfono
+  doc.setFillColor(TINT[0],TINT[1],TINT[2]); doc.roundedRect(12, y - 4, 186, bandaH, 2, 2, 'F');
   doc.setFontSize(6.8); doc.setFont('helvetica','bold'); doc.setTextColor(BRAND[0],BRAND[1],BRAND[2]);
-  doc.text(o.en ? 'CUSTOMER' : 'CLIENTE', x0, y + 1);
-  doc.text(o.en ? 'PHONE' : 'TELÉFONO', 100, y + 1);
-  doc.setFontSize(8.3); doc.setTextColor(25,30,38);
-  doc.text(nomL, x0, y + 6);
-  doc.text((c.cliente && c.cliente.tel) || '—', 100, y + 6);
-  if(o.extra) {
-    doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(100,108,118);
-    doc.text(o.extra, x0, yExtra);
-  }
-  // Línea divisoria
-  doc.setDrawColor(200,215,235); doc.setLineWidth(0.3); doc.line(x0, yDiv, x0 + ancho, yDiv);
-  // Fila 2: la ruta en orden
+  doc.text(o.en ? 'CUSTOMER' : 'CLIENTE', 16, y + 1); doc.text(o.en ? 'PHONE' : 'TELÉFONO', 100, y + 1);
+  doc.setFontSize(9.2); doc.setTextColor(25,30,38);
+  doc.text((c.cliente && c.cliente.nombre) || '—', 16, y + 6); doc.text((c.cliente && c.cliente.tel) || '—', 100, y + 6);
+  if(o.extra) { doc.setFont('helvetica','normal'); doc.setFontSize(7.8); doc.setTextColor(100,108,118); doc.text(o.extra, 16, yExtra); }
+  let yy = yRuta;
+  const cx = 19.5;
+  doc.setDrawColor(BRAND[0],BRAND[1],BRAND[2]); doc.setLineWidth(0.5);
+  doc.line(cx, yRuta, cx, yRuta + filas.slice(0, -1).reduce((a, b) => a + b, 0));
   dirs.forEach((s, i) => {
-    const x = x0 + i * (colW + gap);
-    doc.setFontSize(6.8); doc.setFont('helvetica','bold'); doc.setTextColor(BRAND[0],BRAND[1],BRAND[2]);
-    doc.text(etqRutaPDF(s, o.en), x, yLbl);
-    doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(25,30,38);
-    doc.text(dirL[i], x, yVal);
-    if(i < n - 1) {
-      const ax = x + colW + gap / 2, ay = yLbl - 1.1;
-      doc.setFillColor(BRAND[0],BRAND[1],BRAND[2]);
-      if(doc.triangle) doc.triangle(ax - 1.1, ay - 1.4, ax - 1.1, ay + 1.4, ax + 1.3, ay, 'F');
-      else { doc.setTextColor(BRAND[0],BRAND[1],BRAND[2]); doc.text('>', ax, ay + 1, {align:'center'}); }
-    }
+    const ult = s.key === 'd';
+    doc.setFillColor(ult ? 14 : BRAND[0], ult ? 82 : BRAND[1], ult ? 74 : BRAND[2]); doc.circle(cx, yy, 2.6, 'F');
+    doc.setFont('helvetica','bold'); doc.setFontSize(7.4); doc.setTextColor(255,255,255); doc.text(String(s.n), cx, yy + 1.05, {align:'center'});
+    doc.setFontSize(7); doc.setTextColor(BRAND[0],BRAND[1],BRAND[2]);
+    doc.text(etqRutaPDF(s, o.en).replace(/^\d+\. /, ''), 25, yy + 1.1);
+    doc.setFont('helvetica','normal'); doc.setFontSize(8.4); doc.setTextColor(25,30,38);
+    doc.text(dl[i], 55, yy + 1.1);
+    yy += filas[i];
   });
   return bandaH;
 }
-// ===================== v13.71: MUEBLES POR DIRECCIÓN =====================
+// v13.72 (Verde Moderna): encabezado de cotización y recibo
+function pdfEncabezadoVerde(doc, o) {
+    doc.setFillColor(232,244,240); doc.rect(0,0,210,44,'F');
+    doc.setFillColor(14,82,74); doc.rect(0,0,6,44,'F');
+    doc.setTextColor(14,82,74); doc.setFont('helvetica','bold'); doc.setFontSize(23);
+    doc.text('MUDANZAS EXPRESS LA', 14, 18);
+    doc.setFontSize(7.4); doc.setTextColor(18,120,104);
+    doc.text(o.tag, 14, 24.5, {charSpace: 0.45});
+    doc.setFont('helvetica','normal'); doc.setFontSize(7.8); doc.setTextColor(70,88,84);
+    doc.text('Los Angeles, CA  •  Tel/WhatsApp/Zelle: (323) 946-2008', 14, 31);
+    doc.text('mudanzasexpressla@gmail.com  •  facebook.com/MudanzasExpressLA', 14, 35.5);
+    const t = o.titulo.split(' '); const folio = t.pop();
+    doc.setFont('helvetica','bold'); doc.setFontSize(8); doc.setTextColor(18,120,104);
+    doc.text(t.join(' '), 196, 14, {align:'right'});
+    doc.setFontSize(18); doc.setTextColor(14,82,74);
+    doc.text(folio, 196, 22, {align:'right'});
+    doc.setFont('helvetica','normal'); doc.setFontSize(7.8); doc.setTextColor(70,88,84);
+    o.lineas.forEach((l, i) => doc.text(l, 196, 28.5 + i * 4.5, {align:'right'}));
+    return 54;
+  }
+// v13.72: títulos de sección con una barrita verde a la izquierda
+function pdfTituloVerde(doc, txt, x, y) {
+  doc.setFillColor(18,120,104); doc.rect(x - 0.5, y - 3.2, 1.3, 4.2, 'F');
+  doc.setFontSize(10.5); doc.text(txt, x + 2.6, y);
+}
+// ===================== v13.72: MUEBLES POR DIRECCIÓN =====================
 // Cada artículo puede decir dónde se RECOGE y dónde se ENTREGA:
 //   recoger / entregar = 'o' (origen), 'p1' / 'p2' (paradas 2 y 3) o 'd' (destino).
 // Si un artículo no lo trae (trabajos viejos), se toma origen → destino.
@@ -3991,37 +4002,59 @@ function resumenDireccion(c, key, en) {
   return partes.join(' · ');
 }
 // Pinta las líneas en un PDF de jsPDF. Devuelve la nueva y.
+// v13.72 (Verde Moderna): cada dirección con su número; 4 muebles o más van en dos columnas
 function pdfLineasPorDireccion(doc, lineas, y, x0, ancho, opts) {
   opts = opts || {};
   const yMax = opts.yMax || 270, yNueva = opts.yNueva || 15;
-  const NAVY = [20, 63, 116];
+  const grupos = [];
   lineas.forEach(l => {
-    if(l.tipo === 'head') {
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(8.6);
-      const w = doc.splitTextToSize(l.txt, ancho - 4);
-      if(y + 8 > yMax) { doc.addPage(); y = yNueva; }
-      y += 1.5;
-      doc.setFillColor(237, 243, 251); doc.rect(x0 - 1, y - 3.6, ancho + 2, w.length * 4.3 + 1.6, 'F');
-      doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]); doc.text(w, x0 + 1, y); y += w.length * 4.3 + 1;
-    } else if(l.tipo === 'sub') {
-      if(y > yMax) { doc.addPage(); y = yNueva; }
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(8);
-      if(l.clase === 'ent') doc.setTextColor(29, 120, 90); else doc.setTextColor(31, 94, 168);
-      doc.text(l.txt, x0 + 3, y); y += 4;
-    } else {
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(0, 0, 0);
-      const w = doc.splitTextToSize('• ' + l.txt, ancho - 8);
-      if(y > yMax) { doc.addPage(); y = yNueva; }
-      doc.text(w, x0 + 6, y); y += w.length * 3.9;
-    }
+    if(l.tipo === 'head') grupos.push({ head: l, subs: [] });
+    else if(l.tipo === 'sub') grupos[grupos.length - 1].subs.push({ sub: l, items: [] });
+    else { const g = grupos[grupos.length - 1]; g.subs[g.subs.length - 1].items.push(l); }
   });
-  doc.setFont('helvetica', 'normal'); doc.setTextColor(0, 0, 0);
-  return y + 2;
+  const colW = (ancho - 12) / 2;
+  grupos.forEach(g => {
+    doc.setFont('helvetica','normal'); doc.setFontSize(8.2);
+    let alto = 9;
+    g.subs.forEach(s => { const mitad = Math.ceil(s.items.length / 2); alto += 5 + mitad * 4.1; });
+    if(y + Math.min(alto, 30) > yMax) { doc.addPage(); y = yNueva; }
+    // encabezado de la dirección
+    const m = /^(\d+)\. ([^:]+): (.*)$/.exec(g.head.txt) || [null, '', g.head.txt, ''];
+    doc.setFillColor(232,244,240); doc.roundedRect(x0 - 1, y - 3.8, ancho + 2, 7.4, 1.5, 1.5, 'F');
+    doc.setFillColor(18,120,104); doc.circle(x0 + 2.6, y - 0.1, 2.5, 'F');
+    doc.setFont('helvetica','bold'); doc.setFontSize(7.4); doc.setTextColor(255,255,255); doc.text(m[1], x0 + 2.6, y + 1, {align:'center'});
+    doc.setFontSize(9); doc.setTextColor(14,82,74); doc.text(m[2], x0 + 7.5, y + 1.1);
+    doc.setFont('helvetica','normal'); doc.setTextColor(60,70,68); doc.text(doc.splitTextToSize(m[3], ancho - 40)[0], x0 + 30, y + 1.1);
+    y += 8;
+    g.subs.forEach(s => {
+      if(y > yMax) { doc.addPage(); y = yNueva; }
+      doc.setFont('helvetica','bold'); doc.setFontSize(8);
+      if(s.sub.clase === 'ent') doc.setTextColor(29,120,90); else doc.setTextColor(18,120,104);
+      doc.text(s.sub.txt, x0 + 3, y); y += 4.6;
+      doc.setFont('helvetica','normal'); doc.setFontSize(8.2); doc.setTextColor(30,34,38);
+      const mitad = Math.ceil(s.items.length / 2);
+      const unaCol = s.items.length < 4 || s.items.some(it => it.txt.length > 45);
+      if(unaCol) {
+        s.items.forEach(it => { const w = doc.splitTextToSize('•  ' + it.txt, ancho - 10); if(y > yMax) { doc.addPage(); y = yNueva; } doc.text(w, x0 + 6, y); y += w.length * 4.1; });
+      } else {
+        for(let i = 0; i < mitad; i++) {
+          if(y > yMax) { doc.addPage(); y = yNueva; }
+          doc.text('•  ' + s.items[i].txt, x0 + 6, y);
+          if(s.items[i + mitad]) doc.text('•  ' + s.items[i + mitad].txt, x0 + 6 + colW, y);
+          y += 4.1;
+        }
+      }
+      y += 1;
+    });
+    y += 2.5;
+  });
+  doc.setFont('helvetica','normal'); doc.setTextColor(0,0,0);
+  return y + 1;
 }
 // HTML (recibo y app de campo)
 function htmlLineasPorDireccion(lineas, oscuro) {
-  const cHead = oscuro ? '#7ab8d8' : '#143F74', fHead = oscuro ? '#143F7440' : '#EDF3FB';
-  const cRec = oscuro ? '#93c5fd' : '#1F5EA8', cEnt = oscuro ? '#6ee7b7' : '#1D785A', cItem = oscuro ? '#e8edf2' : '#333';
+  const cHead = oscuro ? '#7ab8d8' : '#0E524A', fHead = oscuro ? '#143F7440' : '#E8F4F0'; // v13.72: verde en el recibo
+  const cRec = oscuro ? '#93c5fd' : '#12786A', cEnt = oscuro ? '#6ee7b7' : '#1D785A', cItem = oscuro ? '#e8edf2' : '#333';
   return lineas.map(l => {
     if(l.tipo === 'head') return '<div style="background:' + fHead + ';color:' + cHead + ';font-weight:800;font-size:13px;padding:6px 8px;border-radius:6px;margin:8px 0 4px">' + escH(l.txt) + '</div>';
     if(l.tipo === 'sub') return '<div style="color:' + (l.clase === 'ent' ? cEnt : cRec) + ';font-weight:700;font-size:12px;margin:4px 0 2px 4px">' + escH(l.txt) + '</div>';
@@ -7722,29 +7755,15 @@ function generarPDF(id, idioma) {
   let y = 18;
 
   // ═══════ FORMATO PROFESIONAL (mismo estilo que el recibo) ═══════
-  const NAVY=[20,63,116], BRAND=[31,94,168], GRIS=[100,108,118], TINT=[237,243,251], TINT2=[246,249,252];
+  const NAVY=[14,82,74], BRAND=[18,120,104], GRIS=[100,108,118], TINT=[232,244,240], TINT2=[245,250,248];
   const RR = (x,yy,w,h,st) => doc.roundedRect ? doc.roundedRect(x,yy,w,h,2,2,st) : doc.rect(x,yy,w,h,st);
 
-  // ── ENCABEZADO: barra delgada + nombre grande + caja de folio ──
-  doc.setFillColor(NAVY[0],NAVY[1],NAVY[2]); doc.rect(0,0,210,4,'F');
-  doc.setTextColor(NAVY[0],NAVY[1],NAVY[2]); doc.setFontSize(19); doc.setFont('helvetica','bold');
-  doc.text('MUDANZAS EXPRESS LA', 14, 20);
-  doc.setFontSize(8.2); doc.setTextColor(BRAND[0],BRAND[1],BRAND[2]);
-  doc.text(idioma==='en' ? 'PROFESSIONAL MOVING & TRANSPORT SERVICES' : 'SERVICIOS PROFESIONALES DE MUDANZA Y TRANSPORTE', 14, 27);
-  doc.setFont('helvetica','normal'); doc.setFontSize(7.8); doc.setTextColor(GRIS[0],GRIS[1],GRIS[2]);
-  doc.text('Los Angeles, CA • Tel/WhatsApp/Zelle: (323) 946-2008 • mudanzasexpressla@gmail.com', 14, 33);
-  doc.text('facebook.com/MudanzasExpressLA', 14, 37.5);
-  // Caja de folio a la derecha
-  doc.setFillColor(TINT[0],TINT[1],TINT[2]); RR(144,9,52,19,'F');
-  doc.setTextColor(NAVY[0],NAVY[1],NAVY[2]); doc.setFont('helvetica','bold'); doc.setFontSize(10.5);
-  doc.text(L.cotizacion + ' ' + c.id, 170, 16.5, {align:'center'});
-  doc.setFont('helvetica','normal'); doc.setFontSize(7.8); doc.setTextColor(GRIS[0],GRIS[1],GRIS[2]);
-  doc.text(L.fecha + ': ' + new Date(c.fecha).toLocaleDateString(idioma==='en' ? 'en-US' : 'es-US'), 170, 22.5, {align:'center'});
-  y = 46;
+  // ── ENCABEZADO (v13.72 Verde Moderna) ──
+  y = pdfEncabezadoVerde(doc, { tag: idioma==='en' ? 'PROFESSIONAL MOVING & TRANSPORT SERVICES' : 'SERVICIOS PROFESIONALES DE MUDANZA Y TRANSPORTE', titulo: L.cotizacion + ' ' + c.id, lineas: [L.fecha + ': ' + new Date(c.fecha).toLocaleDateString(idioma==='en' ? 'en-US' : 'es-US')] });
 
   // ── BANDA DE DATOS: CLIENTE | TELÉFONO | ORIGEN | DESTINO ──
-  // v13.71: con paradas, la ruta sale en su propia fila
-  if(dirsDeTrabajo(c).length > 2) {
+  // v13.72: con paradas, la ruta sale en su propia fila
+  if(dirsDeTrabajo(c).length >= 2) { // v13.72: la ruta numerada también sin paradas
     const _ext = [];
     if(c.cliente.email) _ext.push('Email: ' + c.cliente.email);
     if(c.cliente.fechaPref) _ext.push(L.fechaPref + ': ' + c.cliente.fechaPref + (c.hora ? '  ·  ' + L.hora + ': ' + convertirHora12(c.hora) : ''));
@@ -7803,7 +7822,7 @@ function generarPDF(id, idioma) {
   if(c.descuento>0) items.push([L.descuento, '- $' + c.descuento.toFixed(2)]);
 
   items.forEach(([label, val], i) => {
-    if(i%2===0) { doc.setFillColor(246,249,252); doc.rect(12,y-4,186,7,'F'); }
+    if(i%2===0) { doc.setFillColor(245,250,248); doc.rect(12,y-4,186,7,'F'); }
     doc.setFont('helvetica','bold'); doc.setTextColor(25,30,38); doc.setFontSize(8.6);
     doc.text(doc.splitTextToSize(label, 112)[0], 16, y);
     doc.setFont('helvetica','normal'); doc.setFontSize(8.5);
@@ -7811,12 +7830,12 @@ function generarPDF(id, idioma) {
     doc.text(val.replace(/^[+-] /,''), 163, y, {align:'right'});
     doc.setFont('helvetica','bold');
     doc.text(val, 193, y, {align:'right'});
-    doc.setDrawColor(226,232,240); doc.setLineWidth(0.2); doc.line(12,y+3,198,y+3);
+    doc.setDrawColor(214,230,224); doc.setLineWidth(0.2); doc.line(12,y+3,198,y+3);
     y+=7;
   });
 
-  doc.setDrawColor(31,94,168); doc.setLineWidth(0.5); doc.line(15, y, 195, y); y+=5;
-  doc.setFillColor(31,94,168);
+  doc.setDrawColor(18,120,104); doc.setLineWidth(0.5); doc.line(15, y, 195, y); y+=5;
+  doc.setFillColor(18,120,104);
   doc.rect(12,y-4,186,12,'F');
   doc.setTextColor(255,255,255); doc.setFontSize(13); doc.setFont('helvetica','bold');
   doc.text(L.total, 16, y+4);
@@ -7826,7 +7845,7 @@ function generarPDF(id, idioma) {
   doc.setTextColor(0,0,0); doc.setFontSize(9); doc.setFont('helvetica','normal');
   doc.text(L.formaPago + ': ' + c.pago, 15, y); y+=5;
   // v13.44: hora extra por escrito
-  doc.setFont('helvetica','bold'); doc.setTextColor(20,63,116);
+  doc.setFont('helvetica','bold'); doc.setTextColor(14,82,74);
   if(c.laborOnly) doc.text((idioma==='en' ? 'Labor Only: minimum $' : 'Labor Only: mínimo $') + (c.precioMin||0) + (idioma==='en' ? ' includes ' : ' incluye ') + (c.horasMin||0) + ' h  ·  ' + L.horaExtraLbl + ': $' + (c.tarifaHora || horaExtraDe(c)) + (idioma==='en' ? '/hour' : '/hora'), 15, y);
   else doc.text(L.hastaHoras + ' ' + (c.horas||3) + ' h  ·  ' + L.horaExtraLbl + ': $' + horaExtraDe(c) + (idioma==='en' ? '/hour' : '/hora'), 15, y);
   doc.setFont('helvetica','normal'); doc.setTextColor(0,0,0); y+=8;
@@ -7834,8 +7853,8 @@ function generarPDF(id, idioma) {
   if(y > 240) { doc.addPage(); y = 15; }
 
   // Descripción del trabajo / servicios incluidos (detalle completo, sin depender de la app de campo)
-  doc.setFontSize(10); doc.setFont('helvetica','bold'); doc.setTextColor(20,63,116);
-  doc.text(L.descTrabajo, 15, y); y+=6;
+  doc.setFontSize(10); doc.setFont('helvetica','bold'); doc.setTextColor(14,82,74);
+  pdfTituloVerde(doc, L.descTrabajo, 15, y); y+=6;
   doc.setFont('helvetica','normal'); doc.setTextColor(0,0,0); doc.setFontSize(8.5);
 
   const trabajoDesc = [];
@@ -7861,7 +7880,7 @@ function generarPDF(id, idioma) {
   });
   y += 2;
 
-  doc.setFont('helvetica','bold'); doc.setTextColor(20,63,116); doc.setFontSize(8.5);
+  doc.setFont('helvetica','bold'); doc.setTextColor(14,82,74); doc.setFontSize(8.5);
   doc.text(L.serviciosInc, 15, y); y += 4.5;
   doc.setFont('helvetica','normal'); doc.setTextColor(0,0,0);
   if(serviciosIncluidos.length === 0) {
@@ -7877,10 +7896,10 @@ function generarPDF(id, idioma) {
   // Artículos a mover (lista estructurada)
   if (c.articulosDetalle && c.articulosDetalle.length) {
     if(y > 250) { doc.addPage(); y = 15; }
-    doc.setFontSize(9); doc.setFont('helvetica','bold'); doc.setTextColor(20,63,116);
-    doc.text(L.articulos, 15, y); y+=5;
+    doc.setFontSize(9); doc.setFont('helvetica','bold'); doc.setTextColor(14,82,74);
+    pdfTituloVerde(doc, L.articulos, 15, y); y+=5;
     doc.setFont('helvetica','normal'); doc.setTextColor(0,0,0); doc.setFontSize(8);
-    // v13.71: con paradas, qué se recoge y qué se entrega en cada dirección
+    // v13.72: con paradas, qué se recoge y qué se entrega en cada dirección
     const _porDir = lineasPorDireccion(c, idioma==='en');
     if(_porDir) y = pdfLineasPorDireccion(doc, _porDir, y, 15, 180, { yMax: 270, yNueva: 15 }) - 4.2;
     else c.articulosDetalle.forEach(it => {
@@ -7895,17 +7914,17 @@ function generarPDF(id, idioma) {
   // Inventario / Notas
   if(c.notas) {
     if(y > 250) { doc.addPage(); y = 15; }
-    doc.setFontSize(9); doc.setFont('helvetica','bold'); doc.setTextColor(20,63,116);
-    doc.text(L.inventario, 15, y); y+=5;
+    doc.setFontSize(9); doc.setFont('helvetica','bold'); doc.setTextColor(14,82,74);
+    pdfTituloVerde(doc, L.inventario, 15, y); y+=5;
     doc.setFont('helvetica','normal'); doc.setTextColor(0,0,0); doc.setFontSize(8);
     const lines = doc.splitTextToSize(c.notas, 178);
     doc.text(lines, 15, y); y += lines.length*4+6;
   }
 
   // Footer página 1
-  doc.setFillColor(237,243,251);
+  doc.setFillColor(232,244,240);
   doc.rect(0,278,210,20,'F');
-  doc.setFontSize(8); doc.setTextColor(20,63,116); doc.setFont('helvetica','bold');
+  doc.setFontSize(8); doc.setTextColor(14,82,74); doc.setFont('helvetica','bold');
   doc.text('Mudanzas Express LA · (323) 946-2008 · mudanzasexpressla@gmail.com · facebook.com/MudanzasExpressLA', 105, 285, {align:'center'});
   doc.setFont('helvetica','normal'); doc.setTextColor(100,100,100);
   doc.text(L.pagos, 105, 291, {align:'center'});
@@ -7914,7 +7933,7 @@ function generarPDF(id, idioma) {
   doc.addPage();
   let y2 = 18;
 
-  doc.setFillColor(31,94,168);
+  doc.setFillColor(18,120,104);
   doc.rect(0,0,210,28,'F');
   doc.setTextColor(255,255,255); doc.setFontSize(15); doc.setFont('helvetica','bold');
   doc.text('MUDANZAS EXPRESS LA', 15, 13);
@@ -7923,7 +7942,7 @@ function generarPDF(id, idioma) {
   y2 = 38;
 
   // v13.44: condiciones propias de esta cotización
-  doc.setTextColor(20,63,116); doc.setFontSize(12); doc.setFont('helvetica','bold');
+  doc.setTextColor(14,82,74); doc.setFontSize(12); doc.setFont('helvetica','bold');
   doc.text(L.condServ + ' — ' + c.id, 15, y2); y2 += 7;
   doc.setFont('helvetica','normal'); doc.setTextColor(25,30,38); doc.setFontSize(9.5);
   condicionesServicio(c, idioma==='en').forEach((t, i) => {
@@ -7932,7 +7951,7 @@ function generarPDF(id, idioma) {
   });
   y2 += 6;
   doc.setTextColor(0,0,0); doc.setFontSize(13); doc.setFont('helvetica','bold');
-  doc.text(L.terminos, 15, y2); y2 += 8;
+  pdfTituloVerde(doc, L.terminos, 15, y2); y2 += 8;
 
   doc.setFont('helvetica','normal'); doc.setTextColor(40,40,40); doc.setFontSize(9.5);
   const termsFull = doc.splitTextToSize(c.terminos, 178);
@@ -7940,8 +7959,8 @@ function generarPDF(id, idioma) {
 
   // Resumen del servicio para referencia del cliente en esta hoja
   doc.setDrawColor(220,220,220); doc.setLineWidth(0.3); doc.line(15, y2, 195, y2); y2 += 8;
-  doc.setFontSize(10); doc.setFont('helvetica','bold'); doc.setTextColor(20,63,116);
-  doc.text(L.resumenServ, 15, y2); y2 += 6;
+  doc.setFontSize(10); doc.setFont('helvetica','bold'); doc.setTextColor(14,82,74);
+  pdfTituloVerde(doc, L.resumenServ, 15, y2); y2 += 6;
   doc.setFont('helvetica','normal'); doc.setTextColor(0,0,0); doc.setFontSize(9.5);
   doc.text(L.folio + ': ' + c.id, 15, y2); doc.text(L.totalEst + ': $' + c.total.toFixed(2), 110, y2); y2 += 6;
   doc.text(L.cliente + ': ' + c.cliente.nombre, 15, y2); y2 += 6;
@@ -7978,9 +7997,9 @@ function generarPDF(id, idioma) {
   doc.text(L.repLbl, 115, y2+5);
 
   // Footer página 2
-  doc.setFillColor(237,243,251);
+  doc.setFillColor(232,244,240);
   doc.rect(0,278,210,20,'F');
-  doc.setFontSize(8); doc.setTextColor(20,63,116); doc.setFont('helvetica','bold');
+  doc.setFontSize(8); doc.setTextColor(14,82,74); doc.setFont('helvetica','bold');
   doc.text('Mudanzas Express LA · (323) 946-2008 · mudanzasexpressla@gmail.com · facebook.com/MudanzasExpressLA', 105, 285, {align:'center'});
   doc.setFont('helvetica','normal'); doc.setTextColor(100,100,100);
   doc.text(L.hojaFirmada, 105, 291, {align:'center'});
@@ -8404,7 +8423,7 @@ async function danoSubirCierre(id) {
     return true;
   } catch(e) { return false; }
 }
-// v13.71: registrar el costo del daño desde el celular (la pieza, el técnico...) con foto del recibo
+// v13.72: registrar el costo del daño desde el celular (la pieza, el técnico...) con foto del recibo
 let danoCostoFotoTmp = '';
 function danoCostoTotalCampo(x) { return (x.costosCampo || []).reduce((s, k) => s + (+k.monto || 0), 0); }
 function danoCostoCampo(id) {
@@ -9379,7 +9398,7 @@ function reciboModoGarantia(c) {
 }
 function dibujarReciboGarantia(doc, c, idioma, y) {
   const en = idioma === 'en';
-  const NAVY = [20, 63, 116], ORANGE = [176, 104, 16], GRIS = [100, 108, 118];
+  const NAVY = [14,82,74], ORANGE = [176, 104, 16], GRIS = [100, 108, 118];
   const precio = +(c.montoFinal || c.total || 0);
   const ret = retencionActiva(c) ? c.retencion : null;
   const cierre = ret && ret.cierre ? ret.cierre : null;
@@ -9541,31 +9560,15 @@ function construirReciboPDF(c, idioma) {
   const doc = new jsPDF();
 
   // ═══════ FORMATO PROFESIONAL DE RECIBO (estilo factura) ═══════
-  const NAVY=[20,63,116], BRAND=[31,94,168], GRIS=[100,108,118], TINT=[237,243,251], TINT2=[246,249,252];
+  const NAVY=[14,82,74], BRAND=[18,120,104], GRIS=[100,108,118], TINT=[232,244,240], TINT2=[245,250,248];
   const RR = (x,yy,w,h,st) => doc.roundedRect ? doc.roundedRect(x,yy,w,h,2,2,st) : doc.rect(x,yy,w,h,st);
 
-  // ── ENCABEZADO: barra delgada + nombre grande + caja de folio ──
-  doc.setFillColor(NAVY[0],NAVY[1],NAVY[2]); doc.rect(0,0,210,4,'F');
-  doc.setTextColor(NAVY[0],NAVY[1],NAVY[2]); doc.setFontSize(19); doc.setFont('helvetica','bold');
-  doc.text('MUDANZAS EXPRESS LA', 14, 20);
-  doc.setFontSize(8.2); doc.setTextColor(BRAND[0],BRAND[1],BRAND[2]);
-  doc.text(idioma==='en' ? 'PROFESSIONAL MOVING & TRANSPORT SERVICES' : 'SERVICIOS PROFESIONALES DE MUDANZA Y TRANSPORTE', 14, 27);
-  doc.setFont('helvetica','normal'); doc.setFontSize(7.8); doc.setTextColor(GRIS[0],GRIS[1],GRIS[2]);
-  doc.text('Los Angeles, CA • Tel/WhatsApp/Zelle: (323) 946-2008 • mudanzasexpressla@gmail.com', 14, 33);
-  doc.text('facebook.com/MudanzasExpressLA', 14, 37.5);
-  // Caja de folio a la derecha
-  const cajaH = c.folioTerminado ? 29 : 23;
-  doc.setFillColor(TINT[0],TINT[1],TINT[2]); RR(144,9,52,cajaH,'F');
-  doc.setTextColor(NAVY[0],NAVY[1],NAVY[2]); doc.setFont('helvetica','bold'); doc.setFontSize(11);
-  doc.text((idioma==='en'?'RECEIPT ':'RECIBO ') + (c.folioTerminado||c.id), 170, 16.5, {align:'center'});
-  doc.setFont('helvetica','normal'); doc.setFontSize(7.8); doc.setTextColor(GRIS[0],GRIS[1],GRIS[2]);
-  doc.text((idioma==='en'?'Date: ':'Fecha: ') + (c.fechaTerminado||''), 170, 22.5, {align:'center'});
-  if(c.folioTerminado) doc.text((idioma==='en'?'Quote ref: ':'Ref. cotización: ') + c.id, 170, 28.5, {align:'center'});
-  let y = 48;
+  // ── ENCABEZADO (v13.72 Verde Moderna) ──
+  let y = pdfEncabezadoVerde(doc, { tag: idioma==='en' ? 'PROFESSIONAL MOVING & TRANSPORT SERVICES' : 'SERVICIOS PROFESIONALES DE MUDANZA Y TRANSPORTE', titulo: (idioma==='en'?'RECEIPT ':'RECIBO ') + (c.folioTerminado||c.id), lineas: [(idioma==='en'?'Date: ':'Fecha: ') + (c.fechaTerminado||'')].concat(c.folioTerminado ? [(idioma==='en'?'Quote ref: ':'Ref. cotización: ') + c.id] : []) });
 
   // ── BANDA DE DATOS: CLIENTE | TELÉFONO | ORIGEN | DESTINO ──
-  // v13.71: con paradas, la ruta sale en su propia fila
-  if(dirsDeTrabajo(c).length > 2) {
+  // v13.72: con paradas, la ruta sale en su propia fila
+  if(dirsDeTrabajo(c).length >= 2) { // v13.72: la ruta numerada también sin paradas
     const _bh = pdfBandaConParadas(doc, c, y, { en: idioma==='en', extra: c.cliente.email ? 'Email: ' + c.cliente.email : '', TINT, BRAND });
     y = y - 4 + _bh + 8;
   } else {
@@ -9629,7 +9632,7 @@ function construirReciboPDF(c, idioma) {
     doc.text(precio, 163, y+1, {align:'right'});
     doc.setFont('helvetica','bold'); doc.text(total, 193, y+1, {align:'right'});
     y += h;
-    doc.setDrawColor(226,232,240); doc.setLineWidth(0.2); doc.line(12,y-4,198,y-4);
+    doc.setDrawColor(214,230,224); doc.setLineWidth(0.2); doc.line(12,y-4,198,y-4);
   };
 
   const monto = (c.montoFinal||c.total||0);
@@ -9668,7 +9671,7 @@ function construirReciboPDF(c, idioma) {
     doc.setFont('helvetica','normal'); doc.setTextColor(30,30,30); doc.setFontSize(8.5);
     const _porDirR = tieneDetalle ? lineasPorDireccion(c, idioma==='en') : null;
     if(_porDirR) {
-      // v13.71: qué se recogió y qué se entregó en cada dirección
+      // v13.72: qué se recogió y qué se entregó en cada dirección
       y = pdfLineasPorDireccion(doc, _porDirR, y + 1, 16, 178, { yMax: 270, yNueva: 20 }) - 2;
     } else if(tieneDetalle) {
       c.articulosDetalle.forEach((it, i) => {
@@ -9784,7 +9787,7 @@ function construirReciboPDF(c, idioma) {
   if((c.propina||0) > 0) {
     doc.text(L.propina + ':', 123, yT); doc.text('$'+Number(c.propina).toFixed(2), 193, yT, {align:'right'}); yT += 6;
   }
-  doc.setDrawColor(170,190,215); doc.setLineWidth(0.3); doc.line(123, yT-2, 193, yT-2); yT += 3;
+  doc.setDrawColor(160,200,188); doc.setLineWidth(0.3); doc.line(123, yT-2, 193, yT-2); yT += 3;
   doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(NAVY[0],NAVY[1],NAVY[2]);
   if(_garantia && !_final) {
     const _nc = noCobrado(c), _rc = Math.max(0, monto - _nc) + (Number(c.propina)||0);
@@ -9817,7 +9820,7 @@ function construirReciboPDF(c, idioma) {
 
   // ── FIRMAS: CLIENTE Y EMPRESA, LADO A LADO, MISMO TAMAÑO ──
   if(y > 215) { doc.addPage(); y = 20; }
-  doc.setFontSize(9); doc.setFont('helvetica','bold'); doc.setTextColor(20,63,116);
+  doc.setFontSize(9); doc.setFont('helvetica','bold'); doc.setTextColor(14,82,74);
   doc.text((_garantia && !_final) ? (idioma==='en' ? 'CUSTOMER ACKNOWLEDGMENT OF THE SERVICE, PAYMENT STATUS AND CONDITIONS' : 'CONFORMIDAD DEL CLIENTE CON EL SERVICIO, EL ESTADO DE PAGO Y LAS CONDICIONES') : L.firma_tit, 105, y, {align:'center'}); y += 6;
   if(_garantia && !_final) {
     const _acep = idioma==='en'
@@ -9829,7 +9832,7 @@ function construirReciboPDF(c, idioma) {
   }
 
   const colLeft = 15, colRight = 105, colW = 90, boxH = 28;
-  doc.setDrawColor(20,63,116); doc.setLineWidth(0.3);
+  doc.setDrawColor(14,82,74); doc.setLineWidth(0.3);
 
   // Caja izquierda: firma del cliente (imagen si existe, si no línea para firmar a mano)
   doc.rect(colLeft, y, colW, boxH);
@@ -9842,13 +9845,13 @@ function construirReciboPDF(c, idioma) {
   } else {
     doc.setDrawColor(180,180,180);
     doc.line(colLeft+6, y+boxH-8, colLeft+colW-6, y+boxH-8);
-    doc.setDrawColor(20,63,116);
+    doc.setDrawColor(14,82,74);
   }
 
   // Caja derecha: representante de la empresa — mismo tamaño que la del cliente
-  doc.setFillColor(237,243,251);
+  doc.setFillColor(232,244,240);
   doc.rect(colRight, y, colW, boxH, 'F');
-  doc.setDrawColor(20,63,116);
+  doc.setDrawColor(14,82,74);
   doc.rect(colRight, y, colW, boxH);
   pdfFirmaEmpresa(doc, colRight + colW/2, y+15, 26);
   doc.setDrawColor(150,165,185); doc.setLineWidth(0.3); doc.line(colRight+10, y+18, colRight+colW-10, y+18);
@@ -9872,7 +9875,7 @@ function construirReciboPDF(c, idioma) {
 
   // ── GRACIAS ──
   if(y > 255) { doc.addPage(); y = 20; }
-  doc.setFontSize(11); doc.setFont('helvetica','bold'); doc.setTextColor(31,94,168);
+  doc.setFontSize(11); doc.setFont('helvetica','bold'); doc.setTextColor(18,120,104);
   doc.text(L.gracias, 105, y, {align:'center'}); y+=6;
   doc.setFontSize(9); doc.setFont('helvetica','normal'); doc.setTextColor(80,80,80);
   doc.text('Mudanzas Express LA · (323) 946-2008 · mudanzasexpressla@gmail.com', 105, y, {align:'center'}); y+=10;
@@ -9881,7 +9884,7 @@ function construirReciboPDF(c, idioma) {
   if(y > 218) { doc.addPage(); y = 20; }
   // ── SECCIÓN RESEÑA / REDES SOCIALES ── más grande y llamativa
   y += 4;
-  doc.setFillColor(20,63,116);
+  doc.setFillColor(14,82,74);
   doc.roundedRect ? doc.roundedRect(12,y-4,186,10,2,2,'F') : doc.rect(12,y-4,186,10,'F');
   doc.setFontSize(11); doc.setFont('helvetica','bold'); doc.setTextColor(255,255,255);
   doc.text(idioma==='en' ? 'Your feedback matters to us — please share your experience' : 'Su opinión es muy importante para nosotros — compártanos su experiencia', 105, y+4, {align:'center'}); y+=14;
@@ -9896,7 +9899,7 @@ function construirReciboPDF(c, idioma) {
     doc.setTextColor(255,255,255); doc.setFontSize(13); doc.setFont('helvetica','bold');
     if(ic.label === '🌐') { doc.setFontSize(10); doc.text('www', ic.x, iconY+1.5, {align:'center'}); } else doc.text(ic.label, ic.x, iconY+1.8, {align:'center'});
     // sub label
-    doc.setTextColor(20,63,116); doc.setFontSize(8); doc.setFont('helvetica','bold');
+    doc.setTextColor(14,82,74); doc.setFontSize(8); doc.setFont('helvetica','bold');
     doc.text(ic.sub, ic.x, iconY+iconR+5, {align:'center'});
     doc.setTextColor(60,60,60); doc.setFontSize(7); doc.setFont('helvetica','normal');
     doc.text(ic.sub2, ic.x, iconY+iconR+10, {align:'center'});
@@ -9905,9 +9908,9 @@ function construirReciboPDF(c, idioma) {
   y = iconY + iconR + 18;
 
   // ── PIE DE PÁGINA: línea punteada + texto centrado ──
-  doc.setDrawColor(170,190,215); doc.setLineWidth(0.3);
+  doc.setDrawColor(160,200,188); doc.setLineWidth(0.3);
   for(let px = 14; px < 196; px += 3) doc.line(px, 279, px+1.4, 279);
-  doc.setFontSize(8); doc.setTextColor(31,94,168); doc.setFont('helvetica','normal');
+  doc.setFontSize(8); doc.setTextColor(18,120,104); doc.setFont('helvetica','normal');
   doc.text(idioma==='en' ? 'Mudanzas Express LA • Official Proof of Service and Payment' : 'Mudanzas Express LA • Comprobante Oficial de Servicio y Pago', 105, 285, {align:'center'});
   doc.setFontSize(7); doc.setTextColor(120,128,138);
   doc.text('Mudanzas Express LA · (323) 946-2008 · mudanzasexpressla@gmail.com · mudanzasexpressla.com · facebook.com/MudanzasExpressLA', 105, 291, {align:'center'});
@@ -12367,7 +12370,7 @@ initDarkMode();
   <!-- ===================== TAB TERMINAR ===================== -->
   <div id="tab-terminar" class="hidden">
     <style>
-      /* v13.71: secciones que se abren y se cierran en la app de campo */
+      /* v13.72: secciones que se abren y se cierran en la app de campo */
       .plg { border:1px solid #2a3a4a; border-radius:10px; background:#1a2535; margin:4px 0 12px; }
       .plg > summary { cursor:pointer; list-style:none; padding:10px 12px; font-weight:700; font-size:13px; color:#7ab8d8; user-select:none; }
       .plg > summary::-webkit-details-marker { display:none; }
@@ -12386,7 +12389,7 @@ initDarkMode();
     <div id="info-fase1" class="notice notice-green info-txt" style="display:none;margin-bottom:12px;font-size:12px">
       ✅ En esta sección se realiza el cobro al cliente y se genera su recibo. La administración completa los costos internos posteriormente.
     </div>
-    <!-- v13.71: atajo directo a la firma -->
+    <!-- v13.72: atajo directo a la firma -->
     <button type="button" id="btn-ir-firma" onclick="irAFirma()" style="width:100%;padding:12px;margin-bottom:12px;border-radius:10px;border:1px solid #1D9E75;background:#1D9E7520;color:#6ee7b7;font-weight:700;font-size:15px;cursor:pointer">✍️ Ir directo a la firma del cliente ⬇</button>
 
     <!-- Cronómetro -->
@@ -12423,7 +12426,7 @@ initDarkMode();
         <input id="t-monto" type="hidden" value="0">
       </div>
 
-      <!-- v13.71: opcionales plegados (se abren solos si ya tienen algo) -->
+      <!-- v13.72: opcionales plegados (se abren solos si ya tienen algo) -->
       <details id="plg-ajustes" class="plg">
         <summary>➕ Descuento, cobro extra o propina <span class="plg-res" id="plg-ajustes-res"></span></summary>
         <div class="plg-body">
@@ -13407,7 +13410,7 @@ function mostrarTrabajo(t, pendientes) {
   document.getElementById('campo-origen').textContent = t.origen || '—';
   document.getElementById('campo-destino').textContent = t.destino || '—';
   const cpEl = document.getElementById('campo-paradas');
-  // v13.71: debajo de cada dirección, cuántas piezas se recogen y se entregan ahí
+  // v13.72: debajo de cada dirección, cuántas piezas se recogen y se entregan ahí
   const _tRes = Object.assign({}, t, { articulosDetalle: (typeof campoArticulos === 'function' ? campoArticulos(t) : (t.articulosDetalle || [])) });
   const _rd = k => { let r = ''; try { r = resumenDireccion(_tRes, k, false); } catch(e) {} return r ? '<div style="font-size:12px;font-weight:700;color:#fcd34d;margin:2px 0 0 4px">' + r + '</div>' : ''; };
   if(cpEl) { const ps = t.paradas || []; cpEl.style.display = ps.length ? '' : 'none'; cpEl.innerHTML = ps.map((p, i) => '<div style="margin-bottom:4px"><span style="font-weight:700;color:#7ab8d8">📍 Parada ' + (i+2) + ':</span> ' + String(typeof p === 'string' ? p : (p && (p.dir || p.direccion)) || '').replace(/</g,'&lt;') + _rd('p' + (i+1)) + '</div>').join(''); }
@@ -13477,7 +13480,7 @@ function campoPintarMuebles(t) {
   const total = arts.reduce((s, x) => s + (+x.cantidad || 1), 0);
   w.style.display = '';
   l.style.display = 'none';
-  // v13.71: con paradas, la lista sale agrupada por dirección
+  // v13.72: con paradas, la lista sale agrupada por dirección
   const porDir = lineasPorDireccion(Object.assign({}, t, { articulosDetalle: arts }), false, arts);
   b.dataset.txt = '🛋️ Muebles' + (porDir ? ' por dirección' : '') + ' (' + total + ')';
   b.textContent = b.dataset.txt + '  ▸';
@@ -13930,13 +13933,13 @@ function imprimirRecibo(idioma) {
   const _horC = horarioRecibo(Object.assign({ horaAgendada: hora, horasTrabajadas: horasCrono }, campoHorario()));
   const horTxt = _horC ? '<br>' + t2('Hora de inicio','Start time') + ': <b>' + _horC.ini + '</b> · ' + t2('Hora de fin','End time') + ': <b>' + _horC.fin + '</b> · ' + t2('Tiempo total','Total time') + ': <b>' + _horC.horasTxt + '</b>' : '';
   window._reciboIdioma = idioma;
-  // v13.71: con paradas, el cuadro de arriba muestra la ruta en orden (1. Origen, 2. Parada 2, ... Destino)
+  // v13.72: con paradas, el cuadro de arriba muestra la ruta en orden (1. Origen, 2. Parada 2, ... Destino)
   let _bandaRutaRec = '';
   try {
     const _dR = trabajoActivo ? dirsDeTrabajo(trabajoActivo) : [];
     if(_dR.length > 2) _bandaRutaRec = _dR.map(s => '<div class="banda-col"><div class="lbl">' + etqRutaPDF(s, E) + '</div><div class="val">' + String(s.dir || '—').replace(/&/g,'&amp;').replace(/</g,'&lt;') + '</div></div>').join('');
   } catch(e) { _bandaRutaRec = ''; }
-  // v13.71: con paradas, el recibo muestra qué se recogió y entregó en cada dirección
+  // v13.72: con paradas, el recibo muestra qué se recogió y entregó en cada dirección
   let _porDirRec = null;
   try {
     const _artsRec = (typeof campoArticulos === 'function' && trabajoActivo) ? campoArticulos(trabajoActivo).map(a => { const k = String(a.articulo || '').toLowerCase(); return (E && typeof DIC_EN !== 'undefined' && DIC_EN[k]) ? Object.assign({}, a, { articulo: DIC_EN[k] }) : a; }) : [];
@@ -13944,11 +13947,11 @@ function imprimirRecibo(idioma) {
   } catch(e) { _porDirRec = null; }
   const articulosHTML = _porDirRec ? (
     '<div style="background:#F8FAFC;border-radius:10px;padding:14px;margin:14px 0;border:1px solid #E3E8EF">' +
-    '<div style="font-size:11px;font-weight:700;color:#143F74;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">📦 ' + (idioma==='en'?'ITEMS BY ADDRESS':'ARTÍCULOS POR DIRECCIÓN') + '</div>' +
+    '<div style="font-size:11px;font-weight:700;color:#0E524A;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">📦 ' + (idioma==='en'?'ITEMS BY ADDRESS':'ARTÍCULOS POR DIRECCIÓN') + '</div>' +
     htmlLineasPorDireccion(_porDirRec, false) + '</div>'
   ) : articulos.length > 0 ? (
     '<div style="background:#F8FAFC;border-radius:10px;padding:14px;margin:14px 0;border:1px solid #E3E8EF">' +
-    '<div style="font-size:11px;font-weight:700;color:#143F74;text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px">📦 ' + (idioma==='en'?'ITEMS MOVED':'ARTÍCULOS MOVIDOS') + '</div>' +
+    '<div style="font-size:11px;font-weight:700;color:#0E524A;text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px">📦 ' + (idioma==='en'?'ITEMS MOVED':'ARTÍCULOS MOVIDOS') + '</div>' +
     '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 16px">' +
     articulos.map(function(a){ var cant=a.cantidad||1; var nom=a.articulo||a; if(E && DIC_EN[String(nom).toLowerCase()]) nom=DIC_EN[String(nom).toLowerCase()]; return '<div style="font-size:12px;color:#333;padding:3px 0;border-bottom:1px solid #eee">• '+(cant>1?cant+'x ':'')+nom+'</div>'; }).join('') +
     '</div></div>'
@@ -13962,59 +13965,60 @@ function imprimirRecibo(idioma) {
     *{box-sizing:border-box;margin:0;padding:0}
     body{font-family:Arial,Helvetica,sans-serif;background:#fff;color:#1C2530;font-size:13px}
     .page{max-width:640px;margin:0 auto;padding:18px}
-    .hdr-bar{height:5px;background:#143F74}
-    .hdr{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:14px 0 10px;flex-wrap:wrap}
-    .hdr-left h1{font-size:22px;font-weight:900;color:#143F74;letter-spacing:.3px}
-    .hdr-left .sub{font-size:10px;color:#1F5EA8;font-weight:700;margin-top:2px}
+    .hdr-bar{display:none}
+    .hdr{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:16px 16px 14px;flex-wrap:wrap;background:#E8F4F0;border-left:9px solid #0E524A;margin-bottom:4px}
+    .hdr-left h1{font-size:25px;font-weight:900;color:#0E524A;letter-spacing:.3px}
+    .hdr-left .sub{font-size:9px;color:#12786A;font-weight:700;margin-top:3px;letter-spacing:1.2px}
     .hdr-left .contact{font-size:10px;color:#646C76;margin-top:4px;line-height:1.6}
-    .folio-box{background:#EDF3FB;border-radius:8px;padding:10px 14px;text-align:center;min-width:140px}
-    .folio-box .folio-title{font-size:14px;font-weight:800;color:#143F74}
+    .folio-box{text-align:right;min-width:130px}
+    .folio-box .folio-lbl{font-size:10px;font-weight:800;color:#12786A;letter-spacing:1px}
+    .folio-box .folio-title{font-size:22px;font-weight:900;color:#0E524A;margin-top:2px}
     .folio-box .folio-fecha,.folio-box .folio-ref{font-size:10px;color:#646C76;margin-top:3px}
-    .banda{background:#EDF3FB;border-radius:8px;display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;padding:12px 14px;margin:10px 0}
-    .banda-col .lbl{font-size:9px;font-weight:800;color:#1F5EA8;text-transform:uppercase;letter-spacing:.4px}
+    .banda{background:#E8F4F0;border-radius:8px;display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;padding:12px 14px;margin:10px 0}
+    .banda-col .lbl{font-size:9px;font-weight:800;color:#12786A;text-transform:uppercase;letter-spacing:.4px}
     .banda-col .val{font-size:12px;font-weight:700;color:#1C2530;margin-top:3px;line-height:1.4}
     table{width:100%;border-collapse:collapse;margin:12px 0}
-    thead tr{background:#143F74}
+    thead tr{background:#0E524A}
     thead th{color:#fff;font-size:10px;font-weight:700;padding:8px 10px;text-align:left;text-transform:uppercase;letter-spacing:.4px}
     thead th.right{text-align:right}
-    tbody tr:nth-child(even){background:#F6F9FC}
+    tbody tr:nth-child(even){background:#F5FAF8}
     tbody td{padding:10px;font-size:13px;border-bottom:1px solid #E3E8EF;vertical-align:top}
     tbody td.right{text-align:right;font-weight:700}
     .td-desc{font-weight:700;color:#1C2530}
     .td-sub{font-size:11.5px;color:#4A525C;margin-top:4px;line-height:1.6}
-    .total-band{background:#143F74;border-radius:8px;display:flex;justify-content:space-between;align-items:center;padding:12px 16px;margin:10px 0}
+    .total-band{background:#0E524A;border-radius:8px;display:flex;justify-content:space-between;align-items:center;padding:12px 16px;margin:10px 0}
     .total-band .tlbl{font-size:13px;font-weight:700;color:#fff}
     .total-band .tval{font-size:24px;font-weight:900;color:#fff}
     .subtotal-row{display:flex;justify-content:space-between;padding:6px 14px;font-size:13px;color:#3A424C;border-bottom:1px solid #E3E8EF}
     .subtotal-row.propina{color:#8a5a00;background:#FFF6E5;border-radius:6px;margin:4px 0}
-    .pago-box{border:1.5px solid #1F5EA8;border-radius:8px;padding:10px 14px;margin:10px 0;display:flex;gap:12px;align-items:center;background:#F6F9FC}
+    .pago-box{border:1.5px solid #12786A;border-radius:8px;padding:10px 14px;margin:10px 0;display:flex;gap:12px;align-items:center;background:#F5FAF8}
     .pago-icono{font-size:26px}
     .pago-lbl{font-size:10px;color:#646C76;text-transform:uppercase;letter-spacing:.4px}
-    .pago-val{font-size:15px;font-weight:800;color:#143F74}
+    .pago-val{font-size:15px;font-weight:800;color:#0E524A}
     .pago-ref{font-size:11px;color:#646C76;margin-top:2px}
-    .art-box{background:#F6F9FC;border:1px solid #E3E8EF;border-radius:8px;padding:12px;margin:10px 0}
-    .art-title{font-size:11px;font-weight:800;color:#143F74;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
+    .art-box{background:#F5FAF8;border:1px solid #E3E8EF;border-radius:8px;padding:12px;margin:10px 0}
+    .art-title{font-size:11px;font-weight:800;color:#0E524A;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
     .art-grid{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px}
     .notas-box{background:#FFF6E5;border-left:3px solid #EF9F27;border-radius:0 6px 6px 0;padding:8px 12px;margin:8px 0;font-size:12px;color:#3A424C}
     .firma-section{margin:16px 0}
-    .firma-title{font-size:11px;font-weight:800;color:#143F74;text-align:center;text-transform:uppercase;letter-spacing:.4px;margin-bottom:10px}
+    .firma-title{font-size:11px;font-weight:800;color:#0E524A;text-align:center;text-transform:uppercase;letter-spacing:.4px;margin-bottom:10px}
     .firma-cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-    .firma-box{border:1px solid #143F74;border-radius:8px;min-height:100px;padding:10px;background:#fff;display:flex;flex-direction:column;justify-content:flex-end}
-    .firma-box.empresa{background:#EDF3FB}
+    .firma-box{border:1px solid #0E524A;border-radius:8px;min-height:100px;padding:10px;background:#fff;display:flex;flex-direction:column;justify-content:flex-end}
+    .firma-box.empresa{background:#E8F4F0}
     .firma-box img{max-width:100%;max-height:70px;display:block;margin:0 auto}
     .firma-line{border-top:1px solid #9AA4B0;margin:6px 10px}
     .firma-name{font-size:10px;color:#4A525C;text-align:center}
-    .firma-cursiva{font-family:'GVFirma',cursive;font-size:32px;color:#143F74;text-align:center;line-height:1.1}
-    .legal{font-size:10px;color:#646C76;margin-top:14px;line-height:1.7;padding-top:10px;border-top:1px dashed #BDD0EE}
-    .social{background:#143F74;border-radius:12px;padding:16px;text-align:center;margin:14px 0}
+    .firma-cursiva{font-family:'GVFirma',cursive;font-size:32px;color:#0E524A;text-align:center;line-height:1.1}
+    .legal{font-size:10px;color:#646C76;margin-top:14px;line-height:1.7;padding-top:10px;border-top:1px dashed #BEDCD2}
+    .social{background:#0E524A;border-radius:12px;padding:16px;text-align:center;margin:14px 0}
     .social-title{font-size:17px;font-weight:800;color:#fff;margin-bottom:4px}
-    .social-sub{font-size:12px;color:#D6E4F5;margin-bottom:14px}
+    .social-sub{font-size:12px;color:#D2ECE4;margin-bottom:14px}
     .social-icons{display:flex;justify-content:center;gap:22px;flex-wrap:wrap}
     .social-icon-wrap{text-decoration:none;text-align:center}
     .social-circle{width:66px;height:66px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:30px;margin:0 auto 6px;font-weight:900;color:#fff;border:3px solid #fff;box-shadow:0 2px 8px #0005}
     .social-lbl{font-size:13px;color:#fff;font-weight:700}
-    .social-lbl2{font-size:10px;color:#D6E4F5;margin-top:1px}
-    .footer-line{border-top:1px dashed #BDD0EE;margin:14px 0 6px}
+    .social-lbl2{font-size:10px;color:#D2ECE4;margin-top:1px}
+    .footer-line{border-top:1px dashed #BEDCD2;margin:14px 0 6px}
     .footer-txt{font-size:10px;color:#646C76;text-align:center;line-height:1.6}
     .no-print{margin-top:18px;display:flex;gap:10px}
     @media print{
@@ -14037,7 +14041,7 @@ function imprimirRecibo(idioma) {
       </div>
     </div>
     <div class="folio-box">
-      <div class="folio-title">${t2('RECIBO','RECEIPT')} ${cotId}</div>
+      <div class="folio-lbl">${t2('RECIBO','RECEIPT')}</div><div class="folio-title">${cotId}</div>
       <div class="folio-fecha">${t2('Fecha','Date')}: ${fecha}</div>
       ${trabajoActivo && trabajoActivo.cotId ? '<div class="folio-ref">'+t2('Ref. cotización','Quote ref')+': '+(trabajoActivo.cotId||'')+'</div>' : ''}
     </div>
@@ -14074,7 +14078,7 @@ function imprimirRecibo(idioma) {
     </tbody>
   </table>
 
-  ${articulosHTML.replace('<div style="background:#F8FAFC;border-radius:10px;padding:14px;margin:14px 0;border:1px solid #E3E8EF">','<div class="art-box">').replace('<div style="font-size:11px;font-weight:700;color:#143F74;text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px">📦 ARTÍCULOS MOVIDOS</div>','<div class="art-title">Artículos movidos:</div>').replace('<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 16px">','<div class="art-grid">')}
+  ${articulosHTML.replace('<div style="background:#F8FAFC;border-radius:10px;padding:14px;margin:14px 0;border:1px solid #E3E8EF">','<div class="art-box">').replace('<div style="font-size:11px;font-weight:700;color:#0E524A;text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px">📦 ARTÍCULOS MOVIDOS</div>','<div class="art-title">Artículos movidos:</div>').replace('<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 16px">','<div class="art-grid">')}
 
   ${notasTrabajo?'<div class="notas-box"><strong>📝 '+t2('Notas del trabajo:','Job notes:')+'</strong> '+notasTrabajo+'</div>':''}
 
@@ -14089,11 +14093,11 @@ function imprimirRecibo(idioma) {
     <div style="font-size:9px;font-weight:700;color:#646C76;text-transform:uppercase;letter-spacing:.4px;width:100%">${t2('Forma de pago','Payment method')}</div>
     <div style="display:flex;justify-content:space-between;width:100%;font-size:13px">
       <span>${icono} ${pagoTxt(pago)}</span>
-      <strong style="color:#143F74">$${montoPago1.toFixed(2)}${ref?' <small style="color:#646C76;font-weight:400">· Ref: '+ref+'</small>':''}</strong>
+      <strong style="color:#0E524A">$${montoPago1.toFixed(2)}${ref?' <small style="color:#646C76;font-weight:400">· Ref: '+ref+'</small>':''}</strong>
     </div>
     <div style="display:flex;justify-content:space-between;width:100%;font-size:13px;border-top:1px solid #ddd;padding-top:6px">
       <span>${pagoIconos[pago2]||'💳'} ${pagoTxt(pago2)}</span>
-      <strong style="color:#143F74">$${montoPago2.toFixed(2)}${ref2?' <small style="color:#646C76;font-weight:400">· Ref: '+ref2+'</small>':''}</strong>
+      <strong style="color:#0E524A">$${montoPago2.toFixed(2)}${ref2?' <small style="color:#646C76;font-weight:400">· Ref: '+ref2+'</small>':''}</strong>
     </div>
   </div>` : `
   <div class="pago-box">
@@ -14111,7 +14115,7 @@ function imprimirRecibo(idioma) {
       + (_nc > 0 ? '<div style="margin:0 14px 8px;padding:8px 12px;border-radius:8px;background:#FDF6E7;color:#B06810;font-weight:800;display:flex;justify-content:space-between"><span>' + (retencionActiva(_c) ? t2('Retenido en garantía:','Withheld (guarantee):') : t2('Saldo pendiente:','Balance due:')) + '</span><span>$' + _nc.toFixed(2) + '</span></div>' : '')
       + reciboGarantiaHTML(_c, E); })()}
 
-  ${obs?'<div class="notas-box" style="border-left-color:#2F74C0;background:#EAF2FC"><strong>'+t2('Observaciones:','Notes:')+'</strong> '+obs+'</div>':''}
+  ${obs?'<div class="notas-box" style="border-left-color:#12786A;background:#EAF5F1"><strong>'+t2('Observaciones:','Notes:')+'</strong> '+obs+'</div>':''}
 
   <div class="firma-section">
     <div class="firma-title">${reciboCampoCtx()._garantia ? t2('Conformidad del cliente con el servicio, el estado de pago y las condiciones','Customer acknowledgment of the service, payment status and conditions') + '</div><div style="font-size:10.5px;color:#3c424a;text-align:center;margin:-2px 0 8px">' + t2('Con su firma, el cliente acepta el servicio recibido, el monto retenido o el estado de pago, la incidencia registrada y las condiciones acordadas que se describen en este recibo.','By signing, the customer accepts the service received, the amount withheld or payment status, the incident recorded and the agreed conditions described in this receipt.') : t2('Conformidad del cliente con el servicio recibido','Customer acknowledgment of service received')}</div>
@@ -14131,7 +14135,7 @@ function imprimirRecibo(idioma) {
   ${(function(){ try { if(reciboCampoCtx()._garantia) return ''; const dl = danosDeTrabajo((trabajoActivo||{}).cotId); if(!dl.length) return ''; return '<div class="notas-box" style="border-left-color:#B06810;background:#FDF6E7"><strong>' + t2('⚠️ Incidencia registrada durante el servicio','⚠️ Incident recorded during the service') + '</strong><br>' + dl.map(x => '• ' + escH(x.articulo) + ': ' + escH(x.descripcion||'') + '<br><em>' + t2('Compromiso de Mudanzas Express LA: ','Commitment of Mudanzas Express LA: ') + escH(danoSolucionTxt(x, E)) + t2(', sin costo para el cliente.',', at no cost to the customer.') + '</em>').join('<br>') + '</div>'; } catch(e) { return ''; } })()}
   <div class="legal">${reciboCampoCtx()._garantia ? t2('Este documento constituye el comprobante oficial del servicio prestado por Mudanzas Express LA y registra el estado de pago del servicio aquí descrito, incluido cualquier monto retenido y las condiciones acordadas. Toda reclamación por daños deberá notificarse el mismo día del servicio, antes de que nuestro personal se retire, para su registro y atención.','This document is the official proof of service provided by Mudanzas Express LA and records the payment status of the service described herein, including any amount withheld and the agreed conditions. Any damage claim must be reported on the day of service, before our crew departs, so it can be recorded and addressed.') : t2('Este documento constituye el comprobante oficial del servicio prestado por Mudanzas Express LA y acredita el pago total del servicio aquí descrito. Toda reclamación por daños deberá notificarse el mismo día del servicio, antes de que nuestro personal se retire, para su registro y atención. La responsabilidad de la empresa se limita a los artículos declarados en este documento.','This document is the official proof of service provided by Mudanzas Express LA and confirms full payment for the service described herein. Any damage claim must be reported on the day of service, before our crew departs, so it can be recorded and addressed. The company\'s liability is limited to the items declared in this document.')}</div>
 
-  <div style="font-size:12px;font-weight:800;color:#1F5EA8;text-align:center;margin:14px 0 4px">${t2('GRACIAS POR CONFIAR EN MUDANZAS EXPRESS LA','THANK YOU FOR TRUSTING MUDANZAS EXPRESS LA')}</div>
+  <div style="font-size:12px;font-weight:800;color:#12786A;text-align:center;margin:14px 0 4px">${t2('GRACIAS POR CONFIAR EN MUDANZAS EXPRESS LA','THANK YOU FOR TRUSTING MUDANZAS EXPRESS LA')}</div>
   <div style="font-size:10px;color:#646C76;text-align:center">Mudanzas Express LA · (323) 946-2008 · mudanzasexpressla@gmail.com</div>
 
   <div class="social">
@@ -14158,8 +14162,8 @@ function imprimirRecibo(idioma) {
   Mudanzas Express LA · (323) 946-2008 · mudanzasexpressla@gmail.com · facebook.com/MudanzasExpressLA · ${t2('Pagos: Efectivo · Zelle','Payments: Cash · Zelle')}</div>
 
   <div class="no-print">
-    <button onclick="window.print()" style="flex:2;padding:14px;background:#1F5EA8;color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer">${T.imprimir}</button>
-    <button onclick="(window.parent && window.parent !== window && window.parent.imprimirRecibo) ? window.parent.imprimirRecibo('${otroIdioma}') : (window.opener && window.opener.imprimirRecibo ? window.opener.imprimirRecibo('${otroIdioma}') : window.close())" style="flex:1;padding:14px;background:#EDF3FB;color:#143F74;border:none;border-radius:10px;font-size:13px;cursor:pointer">${T.cambiar}</button>
+    <button onclick="window.print()" style="flex:2;padding:14px;background:#12786A;color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer">${T.imprimir}</button>
+    <button onclick="(window.parent && window.parent !== window && window.parent.imprimirRecibo) ? window.parent.imprimirRecibo('${otroIdioma}') : (window.opener && window.opener.imprimirRecibo ? window.opener.imprimirRecibo('${otroIdioma}') : window.close())" style="flex:1;padding:14px;background:#E8F4F0;color:#0E524A;border:none;border-radius:10px;font-size:13px;cursor:pointer">${T.cambiar}</button>
   </div>
 
 </div>
@@ -14301,7 +14305,7 @@ function restaurarBorradorCampo() {
   } catch(e) { _restaurandoBorrador = false; }
 }
 try { const _b = JSON.parse(localStorage.getItem('campo_borrador_terminar') || 'null'); if(_b && !_b.tieneDatos) localStorage.removeItem('campo_borrador_terminar'); } catch(e) {}
-// ===================== v13.71: HOJA DE CAMPO MÁS CORTA =====================
+// ===================== v13.72: HOJA DE CAMPO MÁS CORTA =====================
 function infoToggle(id, btn) {
   const el = document.getElementById(id); if(!el) return;
   const abrir = el.style.display === 'none';
