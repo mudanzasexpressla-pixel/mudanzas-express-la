@@ -422,7 +422,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
   <div class="logo">ME</div>
   <div>
     <div class="app-title">Mudanzas Express LA</div>
-    <div class="app-subtitle">Sistema de Gestión Profesional · v13.69</div>
+    <div class="app-subtitle">Sistema de Gestión Profesional · v13.70</div>
   </div>
   <div style="display:flex;align-items:center;gap:12px;margin-left:auto">
     <button onclick="toggleDarkMode()" id="btn-dark" title="Modo oscuro" style="background:none;border:none;font-size:20px;cursor:pointer;padding:4px">🌙</button>
@@ -555,9 +555,9 @@ table.data-table tr:hover td{background:#1A2A42!important}
   <div class="card">
     <div class="card-title">📦 Artículos a mover</div>
     <div style="font-size:12px;color:#b0c4d8;margin-bottom:10px">Elige de la lista o escribe uno personalizado. Esto aparecerá detallado en el PDF de la cotización.</div>
-    <div id="articulos-dirs-ayuda" class="notice notice-blue" style="display:none;font-size:12px">📍 Hay paradas: en cada artículo elige <b>dónde se recoge</b> y <b>dónde se entrega</b>. El artículo nuevo copia la dirección del anterior, así capturas seguidos los de cada parada.</div>
+    <div id="articulos-dirs-ayuda" class="notice notice-blue" style="display:none;font-size:12px">📍 Hay paradas: agrega cada mueble en el cuadro de la dirección donde se <b>recoge</b>.</div>
     <div id="articulos-admin-body"></div>
-    <button type="button" class="btn btn-sm" onclick="addArticuloAdmin()">+ Agregar artículo</button>
+    <button type="button" class="btn btn-sm" id="btn-add-articulo" onclick="addArticuloAdmin()">+ Agregar artículo</button>
     <div id="articulos-dirs-resumen" style="display:none;margin-top:10px;background:#0f1c2c;border:1px solid #2a3a4a;border-radius:10px;padding:10px 12px"></div>
   </div>
 
@@ -2265,7 +2265,10 @@ const OPCIONES_ARTICULOS_ADMIN = [
   'Cajas', 'Lámpara', 'Espejo', 'Piano', 'Caja fuerte'
 ];
 
-// v13.69: cada artículo dice en qué dirección se recoge y dónde se entrega (solo se ve si hay paradas)
+// v13.70: con paradas, los muebles se capturan en una SECCIÓN por cada dirección donde se recogen.
+// Cada sección tiene su botón "+ Agregar mueble aquí" y un solo "Todo esto se entrega en".
+// Sin paradas se ve como siempre (una sola lista). Los datos se guardan igual:
+//   recoger / entregar = 'o' | 'p1' | 'p2' | 'd' (solo si no es lo normal origen → destino).
 function dirsDelFormulario() {
   return dirsDeTrabajo({
     origen: (document.getElementById('c-origen') || {}).value || '',
@@ -2273,57 +2276,58 @@ function dirsDelFormulario() {
     destino: (document.getElementById('c-destino') || {}).value || ''
   });
 }
-function opcionesDirArticulo(sel, tipo) {
-  const dirs = dirsDelFormulario();
-  const def = tipo === 'rec' ? 'o' : 'd';
-  if(!sel) sel = def;
-  if(!dirs.some(s => s.key === sel)) sel = def;
-  const corta = t => { t = String(t || '').split(',')[0].trim(); return t.length > 28 ? t.slice(0, 27) + '…' : t; };
-  return dirs.map(s => '<option value="' + s.key + '"' + (s.key === sel ? ' selected' : '') + '>' + s.n + '. ' + s.etq + (s.dir ? ' — ' + escH(corta(s.dir)) : '') + '</option>').join('');
+// Las direcciones como se ven en pantalla (una parada abierta cuenta aunque aún no tenga dirección)
+function dirsVisiblesForm() {
+  const v = id => ((document.getElementById(id) || {}).value || '').trim();
+  const out = [{ key: 'o', etq: 'Origen', dir: v('c-origen') }];
+  [1, 2].forEach(i => {
+    const row = document.getElementById('c-parada-' + i + '-row');
+    if((row && row.style.display !== 'none') || v('c-parada-' + i)) out.push({ key: 'p' + i, etq: 'Parada ' + (out.length + 1), dir: v('c-parada-' + i) });
+  });
+  out.push({ key: 'd', etq: 'Destino', dir: v('c-destino') });
+  out.forEach((s, i) => { s.n = i + 1; });
+  return out;
 }
-function crearFilaArticuloAdmin(articulo, cantidad, recoger, entregar) {
+function dirCorta(t) { t = String(t || '').split(',')[0].trim(); return t.length > 34 ? t.slice(0, 33) + '…' : t; }
+function crearFilaArticuloAdmin(articulo, cantidad) {
   const row = document.createElement('div');
   row.className = 'articulo-row';
-  row.style.cssText = 'margin-bottom:8px';
+  row.style.cssText = 'display:grid;grid-template-columns:2fr 90px 2fr 36px;gap:8px;margin-bottom:8px;align-items:center';
   const esPersonalizado = articulo && !OPCIONES_ARTICULOS_ADMIN.includes(articulo);
   const opcionesHtml = '<option value="">— Elegir artículo —</option>' +
     OPCIONES_ARTICULOS_ADMIN.map(op => '<option value="' + op + '"' + (op === articulo ? ' selected' : '') + '>' + op + '</option>').join('') +
     '<option value="__otro__"' + (esPersonalizado ? ' selected' : '') + '>✏️ Otro (escribir)</option>';
   row.innerHTML =
-    '<div style="display:grid;grid-template-columns:2fr 90px 2fr 36px;gap:8px;align-items:center">' +
     '<select class="art-select" onchange="toggleOtroArticuloAdmin(this)">' + opcionesHtml + '</select>' +
     '<input type="number" class="art-cant" min="1" value="' + (cantidad || 1) + '" style="text-align:center" oninput="resumenDirsArticulosAdmin()">' +
     '<input type="text" class="art-otro" placeholder="Escribe el artículo" value="' + (esPersonalizado ? (articulo||'').replace(/"/g,'&quot;') : '') + '" style="display:' + (esPersonalizado ? 'block' : 'none') + '" oninput="resumenDirsArticulosAdmin()">' +
-    '<button type="button" class="btn-del-articulo" onclick="delArticuloAdmin(this)" style="background:none;border:none;color:#E24B4A;font-size:16px;cursor:pointer">✕</button>' +
-    '</div>' +
-    '<div class="art-dirs" style="display:none;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px;padding:6px 8px;border-left:3px solid #2F74C0;background:#2F74C010;border-radius:0 6px 6px 0">' +
-    '<label style="font-size:11px;margin:0">📦 Se recoge en<select class="art-rec" onfocus="refrescarDirsArticulos()" onchange="resumenDirsArticulosAdmin()" style="margin-top:2px;font-size:12px">' + opcionesDirArticulo(recoger, 'rec') + '</select></label>' +
-    '<label style="font-size:11px;margin:0">🏠 Se entrega en<select class="art-ent" onfocus="refrescarDirsArticulos()" onchange="resumenDirsArticulosAdmin()" style="margin-top:2px;font-size:12px">' + opcionesDirArticulo(entregar, 'ent') + '</select></label>' +
-    '</div>';
+    '<button type="button" class="btn-del-articulo" onclick="delArticuloAdmin(this)" style="background:none;border:none;color:#E24B4A;font-size:16px;cursor:pointer">✕</button>';
   return row;
 }
-
-function addArticuloAdmin(articulo, cantidad, recoger, entregar) {
+// Botón general (sin paradas) o botón de cada sección
+function addArticuloAdmin(articulo, cantidad, key) {
   const cont = document.getElementById('articulos-admin-body');
   if (!cont) return;
-  // Si no se dice la dirección, usar la del artículo anterior (así se capturan seguidos los de una misma parada)
-  if(recoger === undefined && entregar === undefined) {
-    const rows = cont.querySelectorAll('.articulo-row');
-    const ult = rows[rows.length - 1];
-    if(ult) { recoger = (ult.querySelector('.art-rec') || {}).value; entregar = (ult.querySelector('.art-ent') || {}).value; }
-  }
-  cont.appendChild(crearFilaArticuloAdmin(articulo, cantidad, recoger, entregar));
-  refrescarDirsArticulos();
-}
-
-function delArticuloAdmin(btn) {
-  const cont = document.getElementById('articulos-admin-body');
-  const rows = cont.querySelectorAll('.articulo-row');
-  if (rows.length > 1) btn.closest('.articulo-row').remove();
-  else btn.closest('.articulo-row').querySelector('.art-select').value = '';
+  const sec = cont.querySelector('.art-sec[data-key="' + (key || 'o') + '"]') || cont.querySelector('.art-sec');
+  const destino = sec ? sec.querySelector('.sec-rows') : cont;
+  const row = crearFilaArticuloAdmin(articulo, cantidad);
+  destino.appendChild(row);
+  if(sec) actualizarSeccionesArticulos();
+  if(!articulo && key) { const s = row.querySelector('.art-select'); if(s) s.focus(); }
   resumenDirsArticulosAdmin();
 }
-
+function delArticuloAdmin(btn) {
+  const cont = document.getElementById('articulos-admin-body');
+  const row = btn.closest('.articulo-row');
+  if(row.closest('.art-sec')) row.remove();
+  else {
+    const rows = cont.querySelectorAll('.articulo-row');
+    if (rows.length > 1) row.remove();
+    else row.querySelector('.art-select').value = '';
+  }
+  actualizarSeccionesArticulos();
+  resumenDirsArticulosAdmin();
+}
 function toggleOtroArticuloAdmin(select) {
   const row = select.closest('.articulo-row');
   const otroInput = row.querySelector('.art-otro');
@@ -2331,83 +2335,123 @@ function toggleOtroArticuloAdmin(select) {
   if (select.value === '__otro__') otroInput.focus();
   resumenDirsArticulosAdmin();
 }
-
-function recolectarArticulosAdmin() {
+// Lee lo que hay en pantalla con las claves de pantalla (p1 = renglón "Parada 2", p2 = "Parada 3")
+function leerArticulosPantalla() {
   const cont = document.getElementById('articulos-admin-body');
   if (!cont) return [];
-  const resultado = [];
-  const hayParadas = dirsDelFormulario().length > 2;
+  const out = [];
   cont.querySelectorAll('.articulo-row').forEach(row => {
-    const select = row.querySelector('.art-select');
-    const otro = row.querySelector('.art-otro');
-    const cant = row.querySelector('.art-cant');
+    const select = row.querySelector('.art-select'), otro = row.querySelector('.art-otro'), cant = row.querySelector('.art-cant');
     const nombre = select.value === '__otro__' ? (otro.value || '').trim() : select.value;
     if (!nombre) return;
+    const sec = row.closest('.art-sec');
     const it = { articulo: nombre, cantidad: parseInt(cant.value) || 1 };
-    // Solo se guarda si NO es lo normal (origen → destino); así los trabajos sin paradas quedan igual que antes
-    if(hayParadas) {
-      const r = (row.querySelector('.art-rec') || {}).value || 'o';
-      const e = (row.querySelector('.art-ent') || {}).value || 'd';
-      if(r !== 'o') it.recoger = r;
-      if(e !== 'd') it.entregar = e;
-    }
-    resultado.push(it);
+    if(sec) { it.recoger = sec.dataset.key; it.entregar = (sec.querySelector('.sec-ent') || {}).value || 'd'; }
+    out.push(it);
   });
-  return resultado;
+  return out;
 }
-
+function recolectarArticulosAdmin() {
+  // Las claves de pantalla se pasan a las paradas que sí tienen dirección (así se guardan)
+  const mapa = { o: 'o', d: 'd' };
+  let n = 0;
+  [1, 2].forEach(i => { if(((document.getElementById('c-parada-' + i) || {}).value || '').trim()) { n++; mapa['p' + i] = 'p' + n; } });
+  return leerArticulosPantalla().map(it => {
+    const r = mapa[it.recoger] || 'o', e = mapa[it.entregar] || 'd';
+    const x = { articulo: it.articulo, cantidad: it.cantidad };
+    if(r !== 'o') x.recoger = r;
+    if(e !== 'd' && e !== r) x.entregar = e;
+    return x;
+  });
+}
 function pintarArticulosAdmin(lista) {
   const cont = document.getElementById('articulos-admin-body');
   if (!cont) return;
+  const dirs = dirsVisiblesForm();
+  cont.dataset.estr = dirs.map(s => s.key).join(',');
   cont.innerHTML = '';
-  if (!lista || !lista.length) {
-    addArticuloAdmin(undefined, undefined, 'o', 'd');
+  lista = (lista || []).filter(it => it && it.articulo);
+  const btnGen = document.getElementById('btn-add-articulo');
+  const ayuda = document.getElementById('articulos-dirs-ayuda');
+  if(dirs.length <= 2) {
+    if(btnGen) btnGen.style.display = '';
+    if(ayuda) ayuda.style.display = 'none';
+    if(!lista.length) cont.appendChild(crearFilaArticuloAdmin());
+    else lista.forEach(it => cont.appendChild(crearFilaArticuloAdmin(it.articulo, it.cantidad)));
+    resumenDirsArticulosAdmin();
     return;
   }
-  lista.forEach(it => addArticuloAdmin(it.articulo, it.cantidad, it.recoger || 'o', it.entregar || 'd'));
+  if(btnGen) btnGen.style.display = 'none';
+  if(ayuda) ayuda.style.display = '';
+  const valida = k => dirs.some(s => s.key === k);
+  dirs.forEach((s, i) => {
+    const suyos = lista.filter(it => (valida(it.recoger) ? it.recoger : 'o') === s.key);
+    // A dónde se entrega lo de esta dirección: lo que traigan sus muebles, o el destino
+    const cuenta = {}; suyos.forEach(it => { const e = valida(it.entregar) ? it.entregar : 'd'; cuenta[e] = (cuenta[e] || 0) + 1; });
+    let ent = Object.keys(cuenta).sort((a, b) => cuenta[b] - cuenta[a])[0] || 'd';
+    if(ent === s.key) ent = s.key === 'd' ? dirs[dirs.length - 2].key : 'd';
+    const sec = document.createElement('div');
+    sec.className = 'art-sec';
+    sec.dataset.key = s.key;
+    sec.style.cssText = 'border:1px solid #2a3a4a;border-left:4px solid ' + (s.key === 'd' ? '#1D9E75' : '#2F74C0') + ';border-radius:10px;padding:10px 12px;margin-bottom:12px;background:#0f1c2c';
+    sec.innerHTML =
+      '<div class="sec-head" style="font-weight:800;font-size:14px;color:#e8edf2;margin-bottom:6px"></div>' +
+      '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:#b0c4d8;margin-bottom:8px"><span>🏠 Todo esto se entrega en</span><select class="sec-ent" onchange="resumenDirsArticulosAdmin()" style="width:auto;flex:1;min-width:180px;font-size:12px;margin:0"></select></div>' +
+      '<div class="sec-rows"></div>' +
+      '<button type="button" class="btn btn-sm sec-add" onclick="addArticuloAdmin(undefined, undefined, \'' + s.key + '\')">➕ Agregar mueble que se recoge aquí</button>';
+    cont.appendChild(sec);
+    const rows = sec.querySelector('.sec-rows');
+    suyos.forEach(it => rows.appendChild(crearFilaArticuloAdmin(it.articulo, it.cantidad)));
+    if(s.key === 'o' && !lista.length) rows.appendChild(crearFilaArticuloAdmin());
+    sec.dataset.ent = ent;
+  });
+  actualizarSeccionesArticulos();
+  resumenDirsArticulosAdmin();
 }
-
-function limpiarArticulosAdmin() {
+// Títulos de cada sección y opciones de "se entrega en" (cuando cambian las direcciones escritas)
+function actualizarSeccionesArticulos() {
   const cont = document.getElementById('articulos-admin-body');
   if (!cont) return;
-  cont.innerHTML = '';
-  addArticuloAdmin(undefined, undefined, 'o', 'd');
+  const dirs = dirsVisiblesForm();
+  cont.querySelectorAll('.art-sec').forEach(sec => {
+    const s = dirs.find(x => x.key === sec.dataset.key); if(!s) return;
+    const piezas = [...sec.querySelectorAll('.articulo-row')].reduce((t, r) => {
+      const sel = r.querySelector('.art-select'); const nom = sel.value === '__otro__' ? (r.querySelector('.art-otro').value || '').trim() : sel.value;
+      return t + (nom ? (parseInt(r.querySelector('.art-cant').value) || 1) : 0); }, 0);
+    sec.querySelector('.sec-head').textContent = '📍 ' + s.n + '. ' + s.etq + ' — ' + (s.dir ? dirCorta(s.dir) : '(escribe la dirección arriba)') + (s.key === 'd' && !piezas ? '  · aquí normalmente solo se entrega' : '') + (piezas ? '  · ' + piezas + ' pieza' + (piezas > 1 ? 's' : '') : '');
+    const add = sec.querySelector('.sec-add'); if(add) add.textContent = piezas ? '➕ Agregar otro mueble de aquí' : '➕ Agregar mueble que se recoge aquí';
+    const ent = sec.querySelector('.sec-ent');
+    const actual = ent.value || sec.dataset.ent || 'd';
+    ent.innerHTML = dirs.filter(x => x.key !== s.key).map(x => '<option value="' + x.key + '"' + (x.key === actual ? ' selected' : '') + '>' + x.n + '. ' + x.etq + (x.dir ? ' — ' + escH(dirCorta(x.dir)) : '') + '</option>').join('');
+    if(![...ent.options].some(o => o.value === actual)) ent.value = ent.options.length ? ent.options[ent.options.length - 1].value : '';
+    // La sección del destino sin muebles no necesita "se entrega en"
+    ent.parentElement.style.display = (s.key === 'd' && !piezas) ? 'none' : 'flex';
+  });
 }
-
-// Actualiza las opciones de dirección de cada artículo (si cambian las direcciones o las paradas)
+function limpiarArticulosAdmin() { pintarArticulosAdmin([]); }
+// Si se abre o se quita una parada, se rearman las secciones sin perder lo capturado
 function refrescarDirsArticulos() {
   const cont = document.getElementById('articulos-admin-body');
   if (!cont) return;
-  // Se muestran en cuanto hay una parada abierta (aunque todavía no tenga dirección)
-  const hayParadas = dirsDelFormulario().length > 2 || [1, 2].some(i => { const r = document.getElementById('c-parada-' + i + '-row'); return r && r.style.display !== 'none'; });
-  cont.querySelectorAll('.articulo-row').forEach(row => {
-    const r = row.querySelector('.art-rec'), e = row.querySelector('.art-ent'), box = row.querySelector('.art-dirs');
-    if(r) { const v = r.value; r.innerHTML = opcionesDirArticulo(v, 'rec'); }
-    if(e) { const v = e.value; e.innerHTML = opcionesDirArticulo(v, 'ent'); }
-    if(box) box.style.display = hayParadas ? 'grid' : 'none';
-  });
-  const ayuda = document.getElementById('articulos-dirs-ayuda');
-  if(ayuda) ayuda.style.display = hayParadas ? '' : 'none';
-  resumenDirsArticulosAdmin();
+  const estr = dirsVisiblesForm().map(s => s.key).join(',');
+  if(window._artsTrasQuitar) { const l = window._artsTrasQuitar; window._artsTrasQuitar = null; pintarArticulosAdmin(l); return; }
+  if(cont.dataset.estr !== estr) pintarArticulosAdmin(leerArticulosPantalla());
+  else { actualizarSeccionesArticulos(); resumenDirsArticulosAdmin(); }
 }
-// Al quitar una parada, los artículos de las paradas siguientes se recorren
+// Al quitar la parada i (1 = "Parada 2"), sus muebles pasan al origen y las paradas siguientes se recorren
 function moverDirsArticulosAlQuitar(i) {
-  const cont = document.getElementById('articulos-admin-body');
-  if (!cont) return;
-  cont.querySelectorAll('.art-rec, .art-ent').forEach(s => {
-    const def = s.classList.contains('art-rec') ? 'o' : 'd';
-    const m = /^p(\d)$/.exec(s.value || '');
-    if(!m) return;
-    const k = +m[1];
-    const nuevo = k === i ? def : (k > i ? 'p' + (k - 1) : s.value);
-    if(![...s.options].some(o => o.value === nuevo)) { const op = document.createElement('option'); op.value = nuevo; s.appendChild(op); }
-    s.value = nuevo;
+  const lista = leerArticulosPantalla().map(it => {
+    const mv = k => { const m = /^p(\d)$/.exec(k || ''); if(!m) return k; const j = +m[1]; return j === i ? null : (j > i ? 'p' + (j - 1) : k); };
+    const r = mv(it.recoger), e = mv(it.entregar);
+    return Object.assign({}, it, { recoger: r === null ? 'o' : r, entregar: e === null ? 'd' : e });
   });
+  window._artsTrasQuitar = lista;
 }
 // Vista previa: lo que saldrá en el PDF y en la app de campo
 function resumenDirsArticulosAdmin() {
   const el = document.getElementById('articulos-dirs-resumen');
   if(!el) return;
+  try { actualizarSeccionesArticulos(); } catch(e) {}
   const dirs = dirsDelFormulario();
   if(dirs.length <= 2) { el.style.display = 'none'; el.innerHTML = ''; return; }
   const c = { origen: dirs[0].dir, paradas: dirs.slice(1, -1).map(s => s.dir), destino: dirs[dirs.length - 1].dir, articulosDetalle: recolectarArticulosAdmin() };
@@ -2416,10 +2460,18 @@ function resumenDirsArticulosAdmin() {
   el.style.display = '';
   el.innerHTML = '<div style="font-size:12px;font-weight:700;color:#7ab8d8;margin-bottom:2px">👀 Así se verá en el PDF y en la app de campo</div>' + htmlLineasPorDireccion(lineas, true);
 }
-document.addEventListener('input', e => { if(e.target && /^c-(origen|destino|parada-\d)$/.test(e.target.id || '')) refrescarDirsArticulos(); });
+document.addEventListener('input', e => {
+  if(!e.target) return;
+  if(/^c-(origen|destino|parada-\d)$/.test(e.target.id || '')) refrescarDirsArticulos();
+  else if(e.target.closest && e.target.closest('#articulos-admin-body')) actualizarSeccionesArticulos();
+});
 // Al elegir una dirección de la lista de Google no hay evento "input": se actualiza al salir del campo
 document.addEventListener('focusout', e => { if(e.target && /^c-(origen|destino|parada-\d)$/.test(e.target.id || '')) setTimeout(refrescarDirsArticulos, 300); });
-document.addEventListener('change', e => { if(e.target && /^c-(origen|destino|parada-\d)$/.test(e.target.id || '')) refrescarDirsArticulos(); });
+document.addEventListener('change', e => {
+  if(!e.target) return;
+  if(/^c-(origen|destino|parada-\d)$/.test(e.target.id || '')) refrescarDirsArticulos();
+  else if(e.target.closest && e.target.closest('#articulos-admin-body')) actualizarSeccionesArticulos();
+});
 
 function guardarCotizacion() {
   const nombre = document.getElementById('c-nombre').value.trim();
@@ -3800,9 +3852,8 @@ function agregarParada() {
 function quitarParada(i) {
   const ps = paradasForm();
   const v = (document.getElementById('c-parada-' + i)||{}).value || '';
-  // v13.69: la parada que se quita tiene un número entre las paradas con texto
-  const pos = ps.indexOf(v.trim());
-  if(pos >= 0) { try { moverDirsArticulosAlQuitar(pos + 1); } catch(e) {} }
+  // v13.70: la parada que se quita tiene un número entre las paradas con texto
+  try { moverDirsArticulosAlQuitar(i); } catch(e) {}
   ponerParadasForm(ps.filter(p => p !== v.trim()));
 }
 function rutaTxt(c) {
@@ -3813,7 +3864,7 @@ function destinoConParadas(c, en) {
   if(!ps.length) return c.destino || '—';
   return ps.map((p, i) => (en ? 'Stop ' : 'Parada ') + (i+2) + ': ' + p).join('\n') + '\n' + (en ? 'Final: ' : 'Final: ') + (c.destino || '—');
 }
-// ===================== v13.69: MUEBLES POR DIRECCIÓN =====================
+// ===================== v13.70: MUEBLES POR DIRECCIÓN =====================
 // Cada artículo puede decir dónde se RECOGE y dónde se ENTREGA:
 //   recoger / entregar = 'o' (origen), 'p1' / 'p2' (paradas 2 y 3) o 'd' (destino).
 // Si un artículo no lo trae (trabajos viejos), se toma origen → destino.
@@ -7766,7 +7817,7 @@ function generarPDF(id, idioma) {
     doc.setFontSize(9); doc.setFont('helvetica','bold'); doc.setTextColor(20,63,116);
     doc.text(L.articulos, 15, y); y+=5;
     doc.setFont('helvetica','normal'); doc.setTextColor(0,0,0); doc.setFontSize(8);
-    // v13.69: con paradas, qué se recoge y qué se entrega en cada dirección
+    // v13.70: con paradas, qué se recoge y qué se entrega en cada dirección
     const _porDir = lineasPorDireccion(c, idioma==='en');
     if(_porDir) y = pdfLineasPorDireccion(doc, _porDir, y, 15, 180, { yMax: 270, yNueva: 15 }) - 4.2;
     else c.articulosDetalle.forEach(it => {
@@ -8290,7 +8341,7 @@ async function danoSubirCierre(id) {
     return true;
   } catch(e) { return false; }
 }
-// v13.69: registrar el costo del daño desde el celular (la pieza, el técnico...) con foto del recibo
+// v13.70: registrar el costo del daño desde el celular (la pieza, el técnico...) con foto del recibo
 let danoCostoFotoTmp = '';
 function danoCostoTotalCampo(x) { return (x.costosCampo || []).reduce((s, k) => s + (+k.monto || 0), 0); }
 function danoCostoCampo(id) {
@@ -9548,7 +9599,7 @@ function construirReciboPDF(c, idioma) {
     doc.setFont('helvetica','normal'); doc.setTextColor(30,30,30); doc.setFontSize(8.5);
     const _porDirR = tieneDetalle ? lineasPorDireccion(c, idioma==='en') : null;
     if(_porDirR) {
-      // v13.69: qué se recogió y qué se entregó en cada dirección
+      // v13.70: qué se recogió y qué se entregó en cada dirección
       y = pdfLineasPorDireccion(doc, _porDirR, y + 1, 16, 178, { yMax: 270, yNueva: 20 }) - 2;
     } else if(tieneDetalle) {
       c.articulosDetalle.forEach((it, i) => {
@@ -12247,7 +12298,7 @@ initDarkMode();
   <!-- ===================== TAB TERMINAR ===================== -->
   <div id="tab-terminar" class="hidden">
     <style>
-      /* v13.69: secciones que se abren y se cierran en la app de campo */
+      /* v13.70: secciones que se abren y se cierran en la app de campo */
       .plg { border:1px solid #2a3a4a; border-radius:10px; background:#1a2535; margin:4px 0 12px; }
       .plg > summary { cursor:pointer; list-style:none; padding:10px 12px; font-weight:700; font-size:13px; color:#7ab8d8; user-select:none; }
       .plg > summary::-webkit-details-marker { display:none; }
@@ -12266,7 +12317,7 @@ initDarkMode();
     <div id="info-fase1" class="notice notice-green info-txt" style="display:none;margin-bottom:12px;font-size:12px">
       ✅ En esta sección se realiza el cobro al cliente y se genera su recibo. La administración completa los costos internos posteriormente.
     </div>
-    <!-- v13.69: atajo directo a la firma -->
+    <!-- v13.70: atajo directo a la firma -->
     <button type="button" id="btn-ir-firma" onclick="irAFirma()" style="width:100%;padding:12px;margin-bottom:12px;border-radius:10px;border:1px solid #1D9E75;background:#1D9E7520;color:#6ee7b7;font-weight:700;font-size:15px;cursor:pointer">✍️ Ir directo a la firma del cliente ⬇</button>
 
     <!-- Cronómetro -->
@@ -12303,7 +12354,7 @@ initDarkMode();
         <input id="t-monto" type="hidden" value="0">
       </div>
 
-      <!-- v13.69: opcionales plegados (se abren solos si ya tienen algo) -->
+      <!-- v13.70: opcionales plegados (se abren solos si ya tienen algo) -->
       <details id="plg-ajustes" class="plg">
         <summary>➕ Descuento, cobro extra o propina <span class="plg-res" id="plg-ajustes-res"></span></summary>
         <div class="plg-body">
@@ -13287,7 +13338,7 @@ function mostrarTrabajo(t, pendientes) {
   document.getElementById('campo-origen').textContent = t.origen || '—';
   document.getElementById('campo-destino').textContent = t.destino || '—';
   const cpEl = document.getElementById('campo-paradas');
-  // v13.69: debajo de cada dirección, cuántas piezas se recogen y se entregan ahí
+  // v13.70: debajo de cada dirección, cuántas piezas se recogen y se entregan ahí
   const _tRes = Object.assign({}, t, { articulosDetalle: (typeof campoArticulos === 'function' ? campoArticulos(t) : (t.articulosDetalle || [])) });
   const _rd = k => { let r = ''; try { r = resumenDireccion(_tRes, k, false); } catch(e) {} return r ? '<div style="font-size:12px;font-weight:700;color:#fcd34d;margin:2px 0 0 4px">' + r + '</div>' : ''; };
   if(cpEl) { const ps = t.paradas || []; cpEl.style.display = ps.length ? '' : 'none'; cpEl.innerHTML = ps.map((p, i) => '<div style="margin-bottom:4px"><span style="font-weight:700;color:#7ab8d8">📍 Parada ' + (i+2) + ':</span> ' + String(typeof p === 'string' ? p : (p && (p.dir || p.direccion)) || '').replace(/</g,'&lt;') + _rd('p' + (i+1)) + '</div>').join(''); }
@@ -13357,7 +13408,7 @@ function campoPintarMuebles(t) {
   const total = arts.reduce((s, x) => s + (+x.cantidad || 1), 0);
   w.style.display = '';
   l.style.display = 'none';
-  // v13.69: con paradas, la lista sale agrupada por dirección
+  // v13.70: con paradas, la lista sale agrupada por dirección
   const porDir = lineasPorDireccion(Object.assign({}, t, { articulosDetalle: arts }), false, arts);
   b.dataset.txt = '🛋️ Muebles' + (porDir ? ' por dirección' : '') + ' (' + total + ')';
   b.textContent = b.dataset.txt + '  ▸';
@@ -13810,7 +13861,7 @@ function imprimirRecibo(idioma) {
   const _horC = horarioRecibo(Object.assign({ horaAgendada: hora, horasTrabajadas: horasCrono }, campoHorario()));
   const horTxt = _horC ? '<br>' + t2('Hora de inicio','Start time') + ': <b>' + _horC.ini + '</b> · ' + t2('Hora de fin','End time') + ': <b>' + _horC.fin + '</b> · ' + t2('Tiempo total','Total time') + ': <b>' + _horC.horasTxt + '</b>' : '';
   window._reciboIdioma = idioma;
-  // v13.69: con paradas, el recibo muestra qué se recogió y entregó en cada dirección
+  // v13.70: con paradas, el recibo muestra qué se recogió y entregó en cada dirección
   let _porDirRec = null;
   try {
     const _artsRec = (typeof campoArticulos === 'function' && trabajoActivo) ? campoArticulos(trabajoActivo).map(a => { const k = String(a.articulo || '').toLowerCase(); return (E && typeof DIC_EN !== 'undefined' && DIC_EN[k]) ? Object.assign({}, a, { articulo: DIC_EN[k] }) : a; }) : [];
@@ -14175,7 +14226,7 @@ function restaurarBorradorCampo() {
   } catch(e) { _restaurandoBorrador = false; }
 }
 try { const _b = JSON.parse(localStorage.getItem('campo_borrador_terminar') || 'null'); if(_b && !_b.tieneDatos) localStorage.removeItem('campo_borrador_terminar'); } catch(e) {}
-// ===================== v13.69: HOJA DE CAMPO MÁS CORTA =====================
+// ===================== v13.70: HOJA DE CAMPO MÁS CORTA =====================
 function infoToggle(id, btn) {
   const el = document.getElementById(id); if(!el) return;
   const abrir = el.style.display === 'none';
