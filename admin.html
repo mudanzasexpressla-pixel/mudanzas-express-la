@@ -422,7 +422,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
   <div class="logo">ME</div>
   <div>
     <div class="app-title">Mudanzas Express LA</div>
-    <div class="app-subtitle">Sistema de Gestión Profesional · v13.72</div>
+    <div class="app-subtitle">Sistema de Gestión Profesional · v13.74</div>
   </div>
   <div style="display:flex;align-items:center;gap:12px;margin-left:auto">
     <button onclick="toggleDarkMode()" id="btn-dark" title="Modo oscuro" style="background:none;border:none;font-size:20px;cursor:pointer;padding:4px">🌙</button>
@@ -506,6 +506,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
 <div id="tab-nueva-cot" class="tab-content">
   <div class="section-header">
     <div class="section-title">➕ Nueva Cotización</div>
+    <button type="button" class="btn btn-blue btn-sm" style="margin-left:auto;margin-right:10px" onclick="abrirCarga()">🚚 Cotizar carga (tarimas o cajas)</button>
     <div style="background:#e8f4fd;color:#1a5276;padding:6px 14px;border-radius:20px;font-size:12px;font-weight:700" id="cot-id-preview">N° COT-001</div>
   </div>
 
@@ -786,6 +787,112 @@ table.data-table tr:hover td{background:#1A2A42!important}
   </div>
 </div>
 
+<!-- ======================== v13.73: COTIZACIÓN DE CARGA ======================== -->
+<div id="tab-nueva-carga" class="tab-content">
+  <div class="section-header">
+    <div class="section-title" id="k-titulo">🚚 Cotización de carga</div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <div style="background:#e8f4fd;color:#1a5276;padding:6px 14px;border-radius:20px;font-size:12px;font-weight:700" id="k-id-preview">N° COT-001</div>
+      <button type="button" class="btn btn-sm" onclick="showTab('nueva-cot')">⬅ Volver a mudanza</button>
+    </div>
+  </div>
+  <div class="notice notice-green" style="font-size:12px">Para negocios que mueven tarimas o cajas. Se guarda con tus cotizaciones (sale con la etiqueta 🚚 Carga) y aparece en el Excel en la pestaña "Carga". Los precios los cambias en ⚙️ Configuración.</div>
+
+  <div class="card">
+    <div class="card-title">Datos del cliente</div>
+    <div class="form-row">
+      <div><label>Negocio o empresa</label><input id="k-empresa" type="text" placeholder="Ej: Tile Depot LA"></div>
+      <div><label>Nombre del contacto *</label><input id="k-nombre" type="text" placeholder="Quien programa la entrega"></div>
+    </div>
+    <div class="form-row">
+      <div><label>Teléfono / WhatsApp *</label><input id="k-tel" type="tel" placeholder="(310) 000-0000"></div>
+      <div><label>Email</label><input id="k-email" type="email" placeholder="cliente@email.com"></div>
+    </div>
+    <div class="form-row">
+      <div><label>Fecha del servicio</label><input id="k-fecha" type="date"></div>
+      <div><label>⏰ Hora para recoger</label><input id="k-hora" type="time"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📍 Direcciones y millas</div>
+    <div class="form-row full"><div><label>📦 Dónde se RECOGE (origen) *</label><input id="k-origen" type="text" placeholder="123 Main St, Los Angeles, CA 90001" autocomplete="off" oninput="cargaRefrescarDirs()" onfocus="try{initAutocompleteCarga()}catch(e){}"></div></div>
+    <div class="form-row full" id="k-parada-1-row" style="display:none"><div><label>📍 Parada 2 <a href="#" onclick="cargaQuitarParada(1);return false" style="color:#E24B4A;font-weight:400;margin-left:6px">quitar</a></label><input id="k-parada-1" type="text" placeholder="Dirección de la parada" autocomplete="off" oninput="cargaRefrescarDirs();calcCarga()"></div></div>
+    <div class="form-row full" id="k-parada-2-row" style="display:none"><div><label>📍 Parada 3 <a href="#" onclick="cargaQuitarParada(2);return false" style="color:#E24B4A;font-weight:400;margin-left:6px">quitar</a></label><input id="k-parada-2" type="text" placeholder="Dirección de la parada" autocomplete="off" oninput="cargaRefrescarDirs();calcCarga()"></div></div>
+    <button type="button" class="btn btn-sm" id="k-btn-parada" style="margin:-4px 0 12px" onclick="cargaAgregarParada()">➕ Agregar otra dirección (parada)</button>
+    <div class="form-row full"><div><label>🏠 Dónde se ENTREGA (destino) *</label><input id="k-destino" type="text" placeholder="456 Oak Ave, Pasadena, CA 91101" autocomplete="off" oninput="cargaRefrescarDirs()" onfocus="try{initAutocompleteCarga()}catch(e){}"></div></div>
+    <div style="margin-bottom:12px">
+      <button class="btn btn-blue" type="button" id="k-btn-millas" onclick="calcularMillasCarga()">📍 Calcular millas</button>
+      <span id="k-millas-status" style="font-size:12px;color:#b0c4d8;margin-left:10px"></span>
+    </div>
+    <div class="form-row">
+      <div><label>Millas de la ruta (recoger → entregar)</label><input id="k-millas" type="number" min="0" step="0.5" placeholder="12" oninput="calcCarga()"></div>
+      <div><label>Millas de tu base al origen (no se cobran)</label><input id="k-millas-extra" type="number" min="0" step="0.5" placeholder="8"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📦 ¿Qué se lleva?</div>
+    <div style="font-size:12px;color:#b0c4d8;margin-bottom:10px">Un renglón por cada tipo: tarimas, cajas sueltas u otra cosa. Si hay paradas, escoge dónde se recoge y dónde se entrega cada renglón.</div>
+    <div id="k-lineas"></div>
+    <button type="button" class="btn btn-sm" onclick="cargaAgregarLinea()">+ Agregar renglón</button>
+    <div style="font-size:13px;font-weight:700;color:#6ee7b7;margin:10px 0 12px" id="k-conteo">Sin carga todavía</div>
+    <div class="form-row">
+      <div><label>Peso aproximado de toda la carga (lb)</label><input id="k-peso" type="number" min="0" step="50" placeholder="2000" oninput="calcCarga()"></div>
+      <div><label>¿Qué mercancía es?</label><input id="k-mercancia" type="text" placeholder="Ej: azulejo, ropa, bebidas en lata" oninput="calcCarga()"></div>
+    </div>
+    <div class="form-row">
+      <div><label>Al recoger hay…</label><select id="k-acc-o"><option value="">— No sé —</option><option value="anden">Andén o montacargas</option><option value="piso">A nivel de piso, con pallet jack</option><option value="mano">Carga a mano</option><option value="escaleras">Escaleras o elevador</option></select></div>
+      <div><label>Al entregar hay…</label><select id="k-acc-d"><option value="">— No sé —</option><option value="anden">Andén o montacargas</option><option value="piso">A nivel de piso, con pallet jack</option><option value="mano">Carga a mano</option><option value="escaleras">Escaleras o elevador</option></select></div>
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px"><input type="checkbox" id="k-fragil" style="width:auto"> Mercancía frágil</label>
+  </div>
+
+  <div class="card">
+    <div class="card-title">💵 Precio</div>
+    <div class="form-row">
+      <div><label>¿Cómo se cobra?</label><select id="k-modo" onchange="calcCarga()"><option value="tarima">Por tarima (incluye millas)</option><option value="hora">Por hora (cajas, varias paradas, carga a mano)</option></select></div>
+      <div><label>Forma de pago</label><select id="k-pago"><option>Efectivo o Zelle</option><option>Efectivo</option><option>Zelle</option><option>Tarjeta de crédito/débito</option><option>Cheque</option><option>Factura semanal (Zelle o cheque)</option></select></div>
+    </div>
+    <div id="k-panel-tarima">
+      <div class="form-row three">
+        <div><label>Precio de las tarimas ($)</label><input id="k-precio-tarimas" type="number" min="0" step="5" placeholder="Automático" oninput="calcCarga()"></div>
+        <div><label>Cada milla extra ($)</label><input id="k-tarifa-milla" type="number" min="0" step="0.25" value="2.50" oninput="calcCarga()"></div>
+        <div><label>Cada parada extra ($)</label><input id="k-precio-parada" type="number" min="0" step="5" value="25" oninput="calcCarga()"></div>
+      </div>
+      <div style="font-size:11.5px;color:#b0c4d8;margin:-4px 0 10px">Déjalo vacío para usar tu lista de precios por tarima. Escribe un número solo si quieres cobrar otro precio en este trabajo.</div>
+    </div>
+    <div id="k-panel-hora" style="display:none">
+      <div class="form-row three">
+        <div><label>Horas estimadas</label><input id="k-horas" type="number" min="0" step="0.5" value="2" oninput="calcCarga()"></div>
+        <div><label>Tarifa por hora ($)</label><input id="k-tarifa-hora" type="number" min="0" step="5" placeholder="$75" oninput="calcCarga()"></div>
+        <div style="align-self:end;padding-bottom:10px"><label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:0"><input type="checkbox" id="k-ayudante" style="width:auto" onchange="calcCarga()"> Con ayudante</label></div>
+      </div>
+    </div>
+    <div class="form-row three">
+      <div><label>Cargo adicional ($)</label><input id="k-cargo" type="number" min="0" step="5" placeholder="0" oninput="calcCarga()"></div>
+      <div><label>¿Por qué el cargo?</label><input id="k-cargo-desc" type="text" placeholder="Ej: espera, carga a mano" oninput="calcCarga()"></div>
+      <div><label>Descuento ($)</label><input id="k-descuento" type="number" min="0" step="5" placeholder="0" oninput="calcCarga()"></div>
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:10px"><input type="checkbox" id="k-fijo" style="width:auto" onchange="calcCarga()"> Cliente fijo (3 viajes o más al mes): descuento de Configuración</label>
+    <div class="notice notice-amber" id="k-avisos" style="display:none;font-size:12px"></div>
+    <hr class="divider">
+    <div id="k-desglose"></div>
+    <div class="total-row big"><span>TOTAL ESTIMADO</span><span id="k-total">$0.00</span></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📝 Notas y términos</div>
+    <div class="form-row full"><div><label>Notas (sale en el PDF y en la app de campo)</label><textarea id="k-notas" placeholder="Ej: preguntar por Luis en el andén 3; la tienda cierra a las 5 PM"></textarea></div></div>
+    <div class="form-row full"><div><label>Términos y condiciones de carga</label><textarea id="k-terminos" style="min-height:90px"></textarea></div></div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn btn-primary" onclick="Promise.resolve().then(guardarCarga).catch(e => alert('⚠️ No se pudo guardar.\n\nDetalle: ' + (e && e.message || e)))">💾 Guardar cotización de carga</button>
+    <button class="btn" onclick="limpiarCarga()">🗑️ Limpiar</button>
+  </div>
+</div>
+
 <!-- ======================== COTIZACIONES ======================== -->
 <div id="tab-cotizaciones" class="tab-content">
   <div class="section-header">
@@ -859,7 +966,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
 <div id="tab-terminados" class="tab-content">
   <div class="export-banner">
     <h3>📊 Exportar a Microsoft Excel (.xlsx)</h3>
-    <p>Genera un archivo Excel real con múltiples hojas: Trabajos terminados, Cotizaciones, Gasolina, Gastos generales, Ayudantes y Resumen financiero</p>
+    <p>Genera un archivo Excel real con múltiples hojas: Trabajos terminados, Cotizaciones, Carga, Gasolina, Gastos generales, Ayudantes y Resumen financiero</p>
     <div class="export-btn-row">
       <button class="export-btn" onclick="exportarExcel('completo')">📥 Excel completo (todas las hojas)</button>
       <button class="export-btn" onclick="exportarExcel('terminados')">✅ Solo trabajos terminados</button>
@@ -1391,6 +1498,39 @@ table.data-table tr:hover td{background:#1A2A42!important}
     <label style="display:flex;align-items:center;gap:8px;margin:4px 0 14px;font-size:13px"><input type="checkbox" id="cfg-pw-bonito" style="width:auto"> Precio "no cerrado" (ej. $500 → $485, $600 → $585)</label>
     <button class="btn btn-primary" onclick="guardarConfig()">💾 Guardar configuración</button>
   </div>
+  <div class="card" id="cfg-carga-card" style="border-left:4px solid #1D9E75">
+    <div class="card-title">🚚 Precios de carga (tarimas y cajas)</div>
+    <div style="font-size:12px;color:#b0c4d8;margin-bottom:8px">Se usan en la página 🚚 Cotizar carga. Si los cambias, las cotizaciones que ya hiciste no cambian.</div>
+    <div style="font-size:12px;font-weight:700;color:#6ee7b7;margin:6px 0">Por tarima (incluye las millas de abajo)</div>
+    <div class="form-row three">
+      <div><label>1 tarima ($)</label><input type="number" id="cfgk-t1" step="5" min="0"></div>
+      <div><label>2 tarimas ($)</label><input type="number" id="cfgk-t2" step="5" min="0"></div>
+      <div><label>3 tarimas ($)</label><input type="number" id="cfgk-t3" step="5" min="0"></div>
+    </div>
+    <div class="form-row three">
+      <div><label>4 tarimas ($)</label><input type="number" id="cfgk-t4" step="5" min="0"></div>
+      <div><label>5 tarimas ($)</label><input type="number" id="cfgk-t5" step="5" min="0"></div>
+      <div><label>Millas incluidas</label><input type="number" id="cfgk-incl" step="1" min="0"></div>
+    </div>
+    <div style="font-size:11.5px;color:#b0c4d8;margin:-4px 0 10px" id="cfgk-milla-info"></div>
+    <div class="form-row three">
+      <div><label>Cada parada extra ($)</label><input type="number" id="cfgk-parada" step="5" min="0"></div>
+      <div><label>Espera: cada 30 min ($)</label><input type="number" id="cfgk-espera" step="5" min="0"></div>
+      <div><label>Peso máximo para avisarte (lb)</label><input type="number" id="cfgk-peso" step="100" min="0"></div>
+    </div>
+    <div style="font-size:12px;font-weight:700;color:#6ee7b7;margin:6px 0">Por hora</div>
+    <div class="form-row three">
+      <div><label>Camión y chofer ($/hora)</label><input type="number" id="cfgk-hora" step="5" min="0"></div>
+      <div><label>Con ayudante ($/hora)</label><input type="number" id="cfgk-hora-ay" step="5" min="0"></div>
+      <div><label>Mínimo de horas</label><input type="number" id="cfgk-min" step="0.5" min="0"></div>
+    </div>
+    <div class="form-row three">
+      <div><label>Descuento cliente fijo (%)</label><input type="number" id="cfgk-fijo" step="1" min="0" max="50"></div>
+    </div>
+    <div class="form-row full"><div><label>Términos de carga (salen en cada cotización de carga nueva)</label><textarea id="cfgk-terminos" style="min-height:90px"></textarea></div></div>
+    <button class="btn btn-primary" onclick="guardarCfgCarga()">💾 Guardar precios de carga</button>
+  </div>
+
   <div class="card">
     <div class="card-title">📲 Sincronizar con la app de campo (Google Drive)</div>
     <div class="notice notice-blue">Importa automáticamente los registros, fotos del trabajo y fotos de muebles dañados que el equipo capturó desde la app de campo.</div>
@@ -1966,6 +2106,8 @@ function showTab(t) {
   if(t==='equipo') { renderEquipo(); eqCargarAdmin(); }
   if(t==='config') { try { const ak=document.getElementById('cfg-admin-key-estado'); if(ak) ak.textContent = getCfg().adminKey ? '🔑 Esta compu ya tiene clave guardada.' : '⚠️ Esta compu todavía no tiene clave.'; } catch(e) {} }
   if(t==='nueva-cot') { setTimeout(() => { if(typeof google !== 'undefined') initMapsAutocomplete(); }, 300); }
+  if(t==='nueva-carga') { try { calcCarga(); } catch(e) { console.error(e); } setTimeout(() => { try { initAutocompleteCarga(); } catch(e) {} }, 300); }
+  if(t==='config') { try { poblarCfgCarga(); } catch(e) {} }
 }
 
 function updateBadges() {
@@ -2580,6 +2722,7 @@ function editarCot(id) {
   const d = getData();
   const cot = d.cots.find(c => c.id === id);
   if(!cot) { alert('⚠️ No se encontró ' + id + '.'); return; }
+  if(cot.servicio === 'carga') { editarCarga(id); return; } // v13.73
 
   cotEditandoId = id;
   document.getElementById('c-nombre').value = cot.cliente.nombre || '';
@@ -4707,7 +4850,7 @@ function renderCots() {
     <div class="list-item">
       <div class="list-item-header">
         <div>
-          <div class="list-item-title">${c.id} — ${c.cliente.nombre}</div>
+          <div class="list-item-title">${c.id} — ${c.cliente.nombre}${tagCarga(c)}</div>
           <div class="list-item-detail">📍 ${rutaTxt(c)}</div>
           <div class="list-item-detail">📅 ${new Date(c.fecha).toLocaleDateString('es-US')} &nbsp;|&nbsp; 📱 ${c.cliente.tel}${diasCot(c) > 30 ? ' &nbsp;<span style="color:#EF9F27;font-weight:700">⏳ ' + diasCot(c) + ' días</span>' : ''}</div>
           ${c.cliente.fechaPref?'<div class="list-item-detail">📆 Fecha preferida: '+c.cliente.fechaPref+'</div>':''}
@@ -4719,7 +4862,7 @@ function renderCots() {
         </div>
       </div>
       <div style="font-size:12px;color:#b0c4d8;margin-bottom:10px">
-        ${serviciosList(c.servicios)} &nbsp;|&nbsp; 🛣️ ${(c.millas+c.millasX).toFixed(1)} mi &nbsp;|&nbsp; 💳 ${c.pago}
+        ${c.servicio === 'carga' ? cargaResumenLista(c) : serviciosList(c.servicios)} &nbsp;|&nbsp; 🛣️ ${(c.millas+c.millasX).toFixed(1)} mi &nbsp;|&nbsp; 💳 ${c.pago}
       </div>
       <div class="btn-row">
         <button class="btn btn-primary btn-sm" onclick="generarPDF('${c.id}')">📄 PDF Cotización</button>
@@ -4892,7 +5035,7 @@ function renderAgenda() {
     <div class="list-item">
       <div class="list-item-header">
         <div>
-          <div class="list-item-title">${c.id} — ${c.cliente.nombre}</div>
+          <div class="list-item-title">${c.id} — ${c.cliente.nombre}${tagCarga(c)}</div>
           <div class="list-item-detail" style="color:#1F5EA8;font-weight:700">📅 ${c.fechaAgendada} &nbsp;⏰ ${c.horaAgendada}</div>
           ${rsLinea(c)}
           <div class="list-item-detail">📍 ${rutaTxt(c)}</div>
@@ -4940,7 +5083,7 @@ function renderTrabajos() {
     <div class="list-item" style="border-left:4px solid ${borderColor}">
       <div class="list-item-header">
         <div>
-          <div class="list-item-title">${c.id} — ${c.cliente.nombre} ${enviado}${campoListo}${salidaOk}${uvBadge}</div>
+          <div class="list-item-title">${c.id} — ${c.cliente.nombre}${tagCarga(c)} ${enviado}${campoListo}${salidaOk}${uvBadge}</div>
           <div class="list-item-detail">📍 ${rutaTxt(c)}</div>
           <div class="list-item-detail">📅 ${c.fechaAgendada} &nbsp;⏰ ${c.horaAgendada} &nbsp;|&nbsp; 📱 ${c.cliente.tel}</div>
           ${rsLinea(c)}
@@ -4964,7 +5107,7 @@ function renderTrabajos() {
         <button class="btn btn-sm" onclick="editarCot('${c.id}')">✏️ Editar datos</button>
         <button class="btn btn-sm" onclick="waCliente('${c.id}')">💬 WhatsApp cliente</button>
         <button class="btn btn-sm" title="Esto es la COTIZACIÓN. El recibo (REC) sale al marcarlo como TERMINADO." onclick="generarPDF('${c.id}')">🖨️ Cotización PDF</button>
-        <button class="btn btn-sm" onclick="verFotosCampo('${c.id}')">📸 Fotos de campo${registrosCampoDe(c.id).length ? ' ('+registrosCampoDe(c.id).length+')' : ''}</button>
+        <button class="btn btn-sm" onclick="verFotosCampo('${c.id}')">📸 Fotos de campo${registrosCampoDe(c.id).length ? ' ('+registrosCampoDe(c.id).length+')' : ''}</button>${fpBotonAdmin(c)}
         <button class="btn btn-danger btn-sm" onclick="cancelarTrabajo('${c.id}')">✕ Cancelar trabajo</button>
       </div>
     </div>`;
@@ -4984,7 +5127,8 @@ function enviarTrabajoCampoDesdeTrabajos(cotId, silencioso) {
     destino: cot.destino || '',
     fecha: cot.fechaAgendada || '',
     hora: cot.horaAgendada || '',
-    notas: cot.notas || '',
+    servicio: cot.servicio || '',
+    notas: cot.servicio === 'carga' ? cargaResumenCampo(cot) + (cot.notas ? '\n' + cot.notas : '') : (cot.notas || ''),
     fotos: (cot.fotosInventario || []).concat(cot.fotosAntes || []),
     articulosDetalle: cot.articulosDetalle || [],
     millas: cot.millas || 0,
@@ -5099,7 +5243,7 @@ function renderTerminados() {
         <button class="btn btn-sm" onclick="pagoEstadoEditar('${c.id}')">📌 Estado de pago / retención</button>
         <button class="btn btn-sm" onclick="propinaAgregar('${c.id}')">💵 Agregar propina</button>
         <button class="btn btn-sm" onclick="generarPDF('${c.id}')">🖨️ Imprimir cotización</button>
-        <button class="btn btn-sm" onclick="verFotosCampo('${c.id}')">📸 Fotos de campo${registrosCampoDe(c.id).length ? ' ('+registrosCampoDe(c.id).length+')' : ''}</button>
+        <button class="btn btn-sm" onclick="verFotosCampo('${c.id}')">📸 Fotos de campo${registrosCampoDe(c.id).length ? ' ('+registrosCampoDe(c.id).length+')' : ''}</button>${fpBotonAdmin(c)}
         <button class="btn btn-sm" style="${c.resenaPedida?'':'background:#EF9F27;color:#fff;border-color:#EF9F27'}" onclick="pedirResena('${c.id}','es')">⭐ ${c.resenaPedida?'Reseña pedida ✓':'Pedir reseña'}</button>
         <button class="btn btn-sm" onclick="pedirResena('${c.id}','en')" title="Pedir reseña en inglés">⭐ EN</button>
         <button class="btn btn-sm" style="background:#2F74C0;color:#fff;border-color:#2F74C0" onclick="regresarAAgenda('${c.id}')" title="Si lo terminaste por error">↩ Regresar a Agenda</button>
@@ -5129,7 +5273,7 @@ function renderCancelados() {
     <div class="list-item" style="border-left:4px solid #888;opacity:0.9">
       <div class="list-item-header">
         <div>
-          <div class="list-item-title">${c.id} — ${c.cliente?c.cliente.nombre:'—'}</div>
+          <div class="list-item-title">${c.id} — ${c.cliente?c.cliente.nombre:'—'}${tagCarga(c)}</div>
           <div class="list-item-detail">🗓️ Cancelado: ${new Date(c.fechaCancelado).toLocaleString('es-US')}</div>
           <div class="list-item-detail">📍 ${rutaTxt(c)}</div>
           <div class="list-item-detail">📱 ${c.cliente?c.cliente.tel:'—'}</div>
@@ -6896,6 +7040,7 @@ function confirmarTerminar() {
   if(_descAdmin > 0) cot.obsFinales = 'Descuento acordado: $' + _descAdmin.toFixed(2) + ' (precio antes $' + _montoAntes.toFixed(2) + ').' + (cot.obsFinales ? '\n' + cot.obsFinales : '');
   cot.detallesTrabajo = leerDetalles('tm-detalles').length ? leerDetalles('tm-detalles') : ((dc && dc.detallesTrabajo) || []);
   cot.firmaCliente  = dc ? (dc.firmaCliente||'') : (cot.firmaCliente||'');
+  if(dc && (dc.firmasParadas||[]).length) cot.firmasParadas = dc.firmasParadas; // v13.74
   cot.usaAyudante   = usaAyudante;
   cot.pagoAyudante  = pagoAyudante;
   cot.nombreAyudante= nombreAyudante;
@@ -7022,7 +7167,7 @@ function regresarAAgenda(id) {
   try { comisionTarjetaSync(d, c); } catch(e) {}
   if(/^\d{4}-\d{2}-\d{2}$/.test(fechaNueva.trim())) c.fechaAgendada = fechaNueva.trim();
   ['montoFinal','propina','pagoAyudante','rentaCosto','horasTrabajadas','horasExtra','cargoExtraHoras','gananciaReal','bonoAyudante','propinaAyudante'].forEach(k => { c[k] = 0; });
-  ['pagoFinal','refPago','obsFinales','fechaTerminado','fechaTerminadoISO','rentaTipo','firmaCliente','usaAyudante','resenaPedida',
+  ['pagoFinal','refPago','obsFinales','fechaTerminado','fechaTerminadoISO','rentaTipo','firmaCliente','firmasParadas','usaAyudante','resenaPedida',
    'formaPago2','refPago2','formaPagoAyudante','fechaPagoAyudante','bonoNotaAyudante'].forEach(k => { delete c[k]; });
   c.rentoVehiculo = 'no';
   c.huboDificultad = false;
@@ -7079,6 +7224,7 @@ function waCliente(id) {
   msg += `📋 *${c.folioTerminado||c.id}*\n`;
   if(c.folioTerminado) msg += `_Cotización: ${c.id}_\n`;
   msg += `*Cliente:* ${c.cliente.nombre}\n`;
+  if(c.servicio === 'carga') { if(c.carga && c.carga.empresa) msg += `*Negocio:* ${c.carga.empresa}\n`; msg += `🚚 *Carga:* ${cargaConteoTxt(c) || '—'}\n`; }
   msg += `📍 *Origen:* ${c.origen}\n`;
   (c.paradas||[]).forEach((p, i) => { msg += `📍 *Parada ${i+2}:* ${p}\n`; });
   msg += `🏠 *Destino:* ${c.destino}\n`;
@@ -7636,7 +7782,8 @@ async function prepararIngles(id) {
     notas: c.notas, terminos: terminosEN(c.terminos) ? '' : c.terminos, obsFinales: c.obsFinales,
     articulos: (typeof c.articulos === 'string') ? c.articulos : '',
     notasInventario: c.notasInventario, inventario: c.inventario,
-    descCargo: (c.servicios && c.servicios.cargo) ? c.servicios.descCargo : ''
+    descCargo: (c.servicios && c.servicios.cargo) ? c.servicios.descCargo : '',
+    mercancia: c.carga ? c.carga.mercancia : ''
   };
   (c.articulosDetalle||[]).forEach((a, i) => { campos['art_' + i] = a.articulo; });
   c.en = c.en || {};
@@ -7668,6 +7815,7 @@ function versionIngles(c) {
   x.notasInventario = g('notasInventario', c.notasInventario);
   x.inventario = g('inventario', c.inventario);
   if(c.servicios) x.servicios = Object.assign({}, c.servicios, { descCargo: g('descCargo', c.servicios.descCargo) });
+  if(c.carga) x.carga = Object.assign({}, c.carga, { mercancia: g('mercancia', c.carga.mercancia), cargoDesc: c.carga.cargoDesc ? g('descCargo', c.carga.cargoDesc) : '' });
   x.articulosDetalle = (c.articulosDetalle||[]).map((a, i) => Object.assign({}, a, { articulo: g('art_' + i, a.articulo) }));
   // v13.14: forma de pago y fechas en formato de EE. UU.
   x.pago = pagoEN(c.pago);
@@ -7690,6 +7838,7 @@ function generarPDF(id, idioma) {
     window._enListo = null;
     c = versionIngles(c);
   }
+  const _K = c.servicio === 'carga'; // v13.73: cotización de carga
 
   const T = {
     es: {
@@ -7759,12 +7908,13 @@ function generarPDF(id, idioma) {
   const RR = (x,yy,w,h,st) => doc.roundedRect ? doc.roundedRect(x,yy,w,h,2,2,st) : doc.rect(x,yy,w,h,st);
 
   // ── ENCABEZADO (v13.72 Verde Moderna) ──
-  y = pdfEncabezadoVerde(doc, { tag: idioma==='en' ? 'PROFESSIONAL MOVING & TRANSPORT SERVICES' : 'SERVICIOS PROFESIONALES DE MUDANZA Y TRANSPORTE', titulo: L.cotizacion + ' ' + c.id, lineas: [L.fecha + ': ' + new Date(c.fecha).toLocaleDateString(idioma==='en' ? 'en-US' : 'es-US')] });
+  y = pdfEncabezadoVerde(doc, { tag: _K ? (idioma==='en' ? 'LOCAL FREIGHT DELIVERY  •  PALLETS AND BOXES' : 'ENTREGA LOCAL DE CARGA  •  TARIMAS Y CAJAS') : (idioma==='en' ? 'PROFESSIONAL MOVING & TRANSPORT SERVICES' : 'SERVICIOS PROFESIONALES DE MUDANZA Y TRANSPORTE'), titulo: (_K ? (idioma==='en' ? 'FREIGHT QUOTE' : 'COTIZACIÓN DE CARGA') : L.cotizacion) + ' ' + c.id, lineas: [L.fecha + ': ' + new Date(c.fecha).toLocaleDateString(idioma==='en' ? 'en-US' : 'es-US')] });
 
   // ── BANDA DE DATOS: CLIENTE | TELÉFONO | ORIGEN | DESTINO ──
   // v13.72: con paradas, la ruta sale en su propia fila
   if(dirsDeTrabajo(c).length >= 2) { // v13.72: la ruta numerada también sin paradas
     const _ext = [];
+    if(_K && c.carga && c.carga.empresa) _ext.push((idioma==='en' ? 'Business: ' : 'Negocio: ') + c.carga.empresa);
     if(c.cliente.email) _ext.push('Email: ' + c.cliente.email);
     if(c.cliente.fechaPref) _ext.push(L.fechaPref + ': ' + c.cliente.fechaPref + (c.hora ? '  ·  ' + L.hora + ': ' + convertirHora12(c.hora) : ''));
     const _bh = pdfBandaConParadas(doc, c, y, { en: idioma==='en', extra: _ext.join('   ·   '), TINT, BRAND });
@@ -7820,6 +7970,7 @@ function generarPDF(id, idioma) {
   if(c.servicios.storage) items.push([L.storage, '+ $' + (c.servicios.pStorage||15).toFixed(2)]);
   if(c.servicios.cargo && c.servicios.pCargo>0) items.push([c.servicios.descCargo||L.cargoDefault, '+ $' + (c.servicios.pCargo||0).toFixed(2)]);
   if(c.descuento>0) items.push([L.descuento, '- $' + c.descuento.toFixed(2)]);
+  if(_K) { items.length = 0; cargaCalc(c.carga, idioma==='en').lineas.forEach(([l, m]) => items.push([l, (m < 0 ? '- $' : '$') + Math.abs(m).toFixed(2)])); }
 
   items.forEach(([label, val], i) => {
     if(i%2===0) { doc.setFillColor(245,250,248); doc.rect(12,y-4,186,7,'F'); }
@@ -7846,7 +7997,8 @@ function generarPDF(id, idioma) {
   doc.text(L.formaPago + ': ' + c.pago, 15, y); y+=5;
   // v13.44: hora extra por escrito
   doc.setFont('helvetica','bold'); doc.setTextColor(14,82,74);
-  if(c.laborOnly) doc.text((idioma==='en' ? 'Labor Only: minimum $' : 'Labor Only: mínimo $') + (c.precioMin||0) + (idioma==='en' ? ' includes ' : ' incluye ') + (c.horasMin||0) + ' h  ·  ' + L.horaExtraLbl + ': $' + (c.tarifaHora || horaExtraDe(c)) + (idioma==='en' ? '/hour' : '/hora'), 15, y);
+  if(_K) doc.text(cargaLineaTiempo(c, idioma==='en'), 15, y);
+  else if(c.laborOnly) doc.text((idioma==='en' ? 'Labor Only: minimum $' : 'Labor Only: mínimo $') + (c.precioMin||0) + (idioma==='en' ? ' includes ' : ' incluye ') + (c.horasMin||0) + ' h  ·  ' + L.horaExtraLbl + ': $' + (c.tarifaHora || horaExtraDe(c)) + (idioma==='en' ? '/hour' : '/hora'), 15, y);
   else doc.text(L.hastaHoras + ' ' + (c.horas||3) + ' h  ·  ' + L.horaExtraLbl + ': $' + horaExtraDe(c) + (idioma==='en' ? '/hour' : '/hora'), 15, y);
   doc.setFont('helvetica','normal'); doc.setTextColor(0,0,0); y+=8;
 
@@ -7858,12 +8010,15 @@ function generarPDF(id, idioma) {
   doc.setFont('helvetica','normal'); doc.setTextColor(0,0,0); doc.setFontSize(8.5);
 
   const trabajoDesc = [];
-  trabajoDesc.push(L.tipoServ + ': ' + L.mudanzaLocal + ' ' + (c.horas||3) + ' ' + L.horasEst + '.');
+  trabajoDesc.push(_K ? cargaTipoServTxt(c, idioma==='en') : L.tipoServ + ': ' + L.mudanzaLocal + ' ' + (c.horas||3) + ' ' + L.horasEst + '.');
+  if(!_K) { // v13.73: en la carga la ruta ya sale arriba, numerada
   trabajoDesc.push(L.origen.charAt(0) + L.origen.slice(1).toLowerCase() + ': ' + c.origen);
   (c.paradas||[]).forEach((p, i) => trabajoDesc.push((idioma==='en' ? 'Stop ' : 'Parada ') + (i+2) + ': ' + p));
   trabajoDesc.push(L.destino.charAt(0) + L.destino.slice(1).toLowerCase() + ': ' + c.destino);
+  }
   if(c.cliente.fechaPref) trabajoDesc.push(L.fechaHora + ': ' + c.cliente.fechaPref + (c.hora ? ' ' + L.aLas + ' ' + convertirHora12(c.hora) : ''));
   trabajoDesc.push(L.distEst + ': ' + (c.millas||0).toFixed(1) + ' ' + L.millas);
+  if(_K) cargaDescPDF(c, idioma==='en').forEach(t => trabajoDesc.push(t));
 
   const serviciosIncluidos = [];
   if(c.servicios.escaleras) serviciosIncluidos.push(L.subidaEsc);
@@ -7880,6 +8035,7 @@ function generarPDF(id, idioma) {
   });
   y += 2;
 
+  if(!_K) {
   doc.setFont('helvetica','bold'); doc.setTextColor(14,82,74); doc.setFontSize(8.5);
   doc.text(L.serviciosInc, 15, y); y += 4.5;
   doc.setFont('helvetica','normal'); doc.setTextColor(0,0,0);
@@ -7891,13 +8047,14 @@ function generarPDF(id, idioma) {
       doc.text(wrapped, 15, y); y += wrapped.length*4.2;
     });
   }
+  }
   y += 2;
 
   // Artículos a mover (lista estructurada)
   if (c.articulosDetalle && c.articulosDetalle.length) {
     if(y > 250) { doc.addPage(); y = 15; }
     doc.setFontSize(9); doc.setFont('helvetica','bold'); doc.setTextColor(14,82,74);
-    pdfTituloVerde(doc, L.articulos, 15, y); y+=5;
+    pdfTituloVerde(doc, _K ? (idioma==='en' ? 'LOAD' : 'CARGA') : L.articulos, 15, y); y+=5;
     doc.setFont('helvetica','normal'); doc.setTextColor(0,0,0); doc.setFontSize(8);
     // v13.72: con paradas, qué se recoge y qué se entrega en cada dirección
     const _porDir = lineasPorDireccion(c, idioma==='en');
@@ -7915,7 +8072,7 @@ function generarPDF(id, idioma) {
   if(c.notas) {
     if(y > 250) { doc.addPage(); y = 15; }
     doc.setFontSize(9); doc.setFont('helvetica','bold'); doc.setTextColor(14,82,74);
-    pdfTituloVerde(doc, L.inventario, 15, y); y+=5;
+    pdfTituloVerde(doc, _K ? (idioma==='en' ? 'NOTES' : 'NOTAS') : L.inventario, 15, y); y+=5;
     doc.setFont('helvetica','normal'); doc.setTextColor(0,0,0); doc.setFontSize(8);
     const lines = doc.splitTextToSize(c.notas, 178);
     doc.text(lines, 15, y); y += lines.length*4+6;
@@ -7945,7 +8102,7 @@ function generarPDF(id, idioma) {
   doc.setTextColor(14,82,74); doc.setFontSize(12); doc.setFont('helvetica','bold');
   doc.text(L.condServ + ' — ' + c.id, 15, y2); y2 += 7;
   doc.setFont('helvetica','normal'); doc.setTextColor(25,30,38); doc.setFontSize(9.5);
-  condicionesServicio(c, idioma==='en').forEach((t, i) => {
+  (_K ? cargaCondiciones(c, idioma==='en') : condicionesServicio(c, idioma==='en')).forEach((t, i) => {
     const w = doc.splitTextToSize((i+1) + '. ' + t, 178);
     doc.text(w, 15, y2); y2 += w.length*5 + 1.5;
   });
@@ -8004,7 +8161,7 @@ function generarPDF(id, idioma) {
   doc.setFont('helvetica','normal'); doc.setTextColor(100,100,100);
   doc.text(L.hojaFirmada, 105, 291, {align:'center'});
 
-  doc.save((idioma==='en'?'Quote_':'Cotizacion_') + c.id + '_' + c.cliente.nombre.replace(/\s+/g,'_') + (idioma==='en'?'_EN':'') + '.pdf');
+  doc.save((_K ? (idioma==='en'?'Freight_Quote_':'Cotizacion_Carga_') : (idioma==='en'?'Quote_':'Cotizacion_')) + c.id + '_' + c.cliente.nombre.replace(/\s+/g,'_') + (idioma==='en'?'_EN':'') + '.pdf');
 
   if(!idioma || idioma === 'es') {
     setTimeout(() => {
@@ -9597,7 +9754,7 @@ function construirReciboPDF(c, idioma) {
   }
 
   // ── TABLA: DESCRIPCIÓN | CANT. | PRECIO | TOTAL ──
-  const tipoTrabajo = (c.millas > 50) ? L.foranea : L.locales;
+  const tipoTrabajo = c.servicio === 'carga' ? (idioma==='en' ? 'local freight delivery' : 'entrega local de carga') : ((c.millas > 50) ? L.foranea : L.locales);
   const extras = [];
   if(c.usaAyudante==='si' || c.servicios?.ayudante) extras.push(L.ayudante);
   if(c.servicios?.escaleras) extras.push(L.escaleras);
@@ -9650,7 +9807,7 @@ function construirReciboPDF(c, idioma) {
   const _ext = (Array.isArray(c.cargosExtra) ? c.cargosExtra : []).filter(x => +x.monto > 0);
   const _sumExt = _ext.reduce((a, x) => a + (+x.monto || 0), 0);
   const _base = (_sumExt > 0 && _sumExt < monto) ? monto - _sumExt : monto;
-  filaItem((idioma==='en'?'Moving service — ':'Servicio de mudanza — ') + tipoTrabajo, descServLines, 1, '$'+_base.toFixed(2), '$'+_base.toFixed(2));
+  filaItem((c.servicio === 'carga' ? (idioma==='en'?'Freight service — ':'Servicio de carga — ') : (idioma==='en'?'Moving service — ':'Servicio de mudanza — ')) + tipoTrabajo, descServLines, 1, '$'+_base.toFixed(2), '$'+_base.toFixed(2));
   if(_base !== monto) _ext.forEach(x => {
     const dl = doc.splitTextToSize((idioma==='en' ? 'Added on the day of service: +' + x.millas + ' mi, +' + x.minutos + ' min.' : 'Agregada el día del servicio: +' + x.millas + ' mi, +' + x.minutos + ' min.') + (x.desc ? ' ' + x.desc : ''), 110);
     filaItem(idioma==='en' ? 'Additional address' : 'Dirección adicional', dl, 1, '$'+(+x.monto).toFixed(2), '$'+(+x.monto).toFixed(2));
@@ -9667,7 +9824,7 @@ function construirReciboPDF(c, idioma) {
     if(y > 240) { doc.addPage(); y = 20; }
     doc.setFillColor(NAVY[0],NAVY[1],NAVY[2]); doc.rect(12,y-4,186,8,'F');
     doc.setFont('helvetica','bold'); doc.setTextColor(255,255,255); doc.setFontSize(8.5);
-    doc.text(idioma==='en' ? 'ITEMS TO MOVE' : 'ARTÍCULOS A MOVER', 16, y+0.5); y += 8;
+    doc.text(c.servicio === 'carga' ? (idioma==='en' ? 'LOAD DELIVERED' : 'CARGA ENTREGADA') : (idioma==='en' ? 'ITEMS TO MOVE' : 'ARTÍCULOS A MOVER'), 16, y+0.5); y += 8;
     doc.setFont('helvetica','normal'); doc.setTextColor(30,30,30); doc.setFontSize(8.5);
     const _porDirR = tieneDetalle ? lineasPorDireccion(c, idioma==='en') : null;
     if(_porDirR) {
@@ -9693,6 +9850,8 @@ function construirReciboPDF(c, idioma) {
     }
     y += 3;
   }
+
+  y = fpPdfFirmas(doc, c, y, idioma === 'en', NAVY, TINT2); // v13.74
 
   // ── INVENTARIO / NOTAS DEL TRABAJO ──
   if(c.notasInventario || c.inventario || c.notas) {
@@ -10342,6 +10501,8 @@ function exportarExcel(tipo) {
         XLSX.utils.book_append_sheet(wb, wsd, 'Incidencias');
       }
     } catch(e) {}
+    // v13.73: trabajos de carga (tarimas y cajas)
+    if(tipo === 'completo') { try { XLSX.utils.book_append_sheet(wb, hojaCargaExcel(d), 'Carga'); } catch(e) { console.error('Hoja Carga:', e); } }
   }
 
   if(tipo === 'completo') {
@@ -10396,6 +10557,470 @@ function exportarExcel(tipo) {
   XLSX.writeFile(wb, (nombres[tipo]||'MudanzasExpressLA_') + fecha + '.xlsx');
 }
 
+// ===================== v13.73: COTIZACIÓN DE CARGA (tarimas y cajas para negocios) =====================
+// Se guarda junto con las cotizaciones de mudanza (d.cots) con servicio: 'carga',
+// así sigue el mismo camino: Cotizaciones → Agenda → Trabajos → Terminados, recibo y app de campo.
+const CARGA_DEF = { tarimas: [120, 165, 205, 240, 275], millasIncl: 15, parada: 25, espera: 40, hora: 75, horaAyud: 90, horasMin: 2, fijoPct: 10, pesoMax: 5000, terminos: '' };
+function cfgCarga() {
+  const cfg = getCfg() || {}; const c = cfg.carga || {}; const r = {};
+  const num = (v, def) => (v === undefined || v === null || v === '' || isNaN(+v)) ? def : +v;
+  Object.keys(CARGA_DEF).forEach(k => { if(k !== 'tarimas' && k !== 'terminos') r[k] = num(c[k], CARGA_DEF[k]); });
+  r.tarimas = CARGA_DEF.tarimas.map((p, i) => num((c.tarimas || [])[i], p));
+  r.terminos = String(c.terminos || '').trim();
+  r.milla = +cfg.tarifaMilla || 2.5;
+  return r;
+}
+function cargaPrecioTarimas(n, K) {
+  K = K || cfgCarga(); n = Math.max(0, Math.round(+n || 0));
+  if(!n) return 0;
+  if(n <= 5) return K.tarimas[n - 1];
+  return K.tarimas[4] + (n - 5) * Math.max(0, K.tarimas[4] - K.tarimas[3]);
+}
+const CARGA_ART = { tarima: 'Tarima', cajas: 'Caja', otro: '' }; // así sale en la lista: "2x Tarima: azulejo"
+const CARGA_TIPOS = { tarima: { es: 'Tarimas (pallets)', en: 'Pallets' }, cajas: { es: 'Cajas sueltas', en: 'Loose boxes' }, otro: { es: 'Otro', en: 'Other' } };
+const CARGA_ACCESOS = { anden: { es: 'Andén o montacargas', en: 'Loading dock or forklift' }, piso: { es: 'A nivel de piso, con pallet jack', en: 'Ground level, with pallet jack' }, mano: { es: 'Carga a mano', en: 'Loaded by hand' }, escaleras: { es: 'Escaleras o elevador', en: 'Stairs or elevator' } };
+const _m2 = n => Math.round((+n || 0) * 100) / 100;
+const _fm = n => '$' + _m2(n).toFixed(2).replace(/\.00$/, '');
+function cargaConteo(lineas) {
+  const r = { tarimas: 0, cajas: 0, otros: 0 };
+  (lineas || []).forEach(l => { const q = Math.max(0, +l.cantidad || 0); if(l.tipo === 'tarima') r.tarimas += q; else if(l.tipo === 'cajas') r.cajas += q; else r.otros += q; });
+  return r;
+}
+// Calcula el precio de una carga. p = c.carga. Devuelve las líneas del desglose y el total.
+function cargaCalc(p, en) {
+  p = p || {};
+  const K = cfgCarga();
+  const cnt = cargaConteo(p.lineas);
+  const L = [];
+  const incl = p.millasIncl != null ? +p.millasIncl : K.millasIncl;
+  let horasCobradas = 0;
+  if(p.modo === 'hora') {
+    const min = p.horasMin != null ? +p.horasMin : K.horasMin;
+    const tar = +p.tarifaHora || (p.ayudante ? K.horaAyud : K.hora);
+    horasCobradas = Math.max(min, +p.horas || 0);
+    L.push([(en ? 'Truck and driver' + (p.ayudante ? ' + helper' : '') : 'Camión y chofer' + (p.ayudante ? ' + ayudante' : '')) + ' (' + horasCobradas + ' h × ' + _fm(tar) + (en ? '/h, ' + min + ' h minimum)' : '/h, mínimo ' + min + ' h)'), _m2(horasCobradas * tar)]);
+  } else {
+    const auto = cargaPrecioTarimas(cnt.tarimas, K);
+    const precio = (p.precioTarimas != null && p.precioTarimas !== '' && !isNaN(+p.precioTarimas)) ? +p.precioTarimas : auto;
+    const n = cnt.tarimas;
+    const que = n ? (en ? 'Delivery of ' + n + ' pallet' + (n !== 1 ? 's' : '') : 'Entrega de ' + n + ' tarima' + (n !== 1 ? 's' : '')) : (en ? 'Freight delivery' : 'Entrega de carga');
+    L.push([que + (en ? ' (includes up to ' + incl + ' miles)' : ' (incluye hasta ' + incl + ' millas)'), _m2(precio)]);
+    const tm = +p.tarifaMilla || K.milla;
+    const extra = Math.max(0, _m2((+p.millas || 0) - incl));
+    if(extra > 0) L.push([(en ? 'Extra miles (' : 'Millas extra (') + extra.toFixed(1) + ' mi × ' + _fm(tm) + '/mi)', _m2(extra * tm)]);
+    const np = Math.max(0, +p.nParadas || 0), pp = p.precioParada != null ? +p.precioParada : K.parada;
+    if(np > 0 && pp > 0) L.push([(en ? 'Extra stop' + (np > 1 ? 's' : '') : 'Parada' + (np > 1 ? 's' : '') + ' extra') + ' (' + np + ' × ' + _fm(pp) + ')', _m2(np * pp)]);
+  }
+  if(+p.cargo > 0) L.push([p.cargoDesc || (en ? 'Additional charge' : 'Cargo adicional'), _m2(p.cargo)]);
+  const subtotal = _m2(L.reduce((s, x) => s + x[1], 0));
+  if(p.fijo) { const pct = p.fijoPct != null ? +p.fijoPct : K.fijoPct; const dsc = _m2(subtotal * pct / 100); if(dsc > 0) L.push([(en ? 'Regular customer discount (' : 'Descuento cliente fijo (') + pct + '%)', -dsc]); }
+  if(+p.descuento > 0) L.push([en ? 'Special discount' : 'Descuento especial', -_m2(p.descuento)]);
+  const total = Math.max(0, _m2(L.reduce((s, x) => s + x[1], 0)));
+  return { lineas: L, subtotal, total, horasCobradas, conteo: cnt };
+}
+function cargaConteoTxt(c, en) {
+  const k = c.carga || {}; const n = cargaConteo(k.lineas); const p = [];
+  if(n.tarimas) p.push(n.tarimas + (en ? ' pallet' + (n.tarimas !== 1 ? 's' : '') : ' tarima' + (n.tarimas !== 1 ? 's' : '')));
+  if(n.cajas) p.push(n.cajas + (en ? ' box' + (n.cajas !== 1 ? 'es' : '') : ' caja' + (n.cajas !== 1 ? 's' : '')));
+  if(n.otros) p.push(n.otros + (en ? ' other item' + (n.otros !== 1 ? 's' : '') : ' otro' + (n.otros !== 1 ? 's' : '')));
+  if(+k.pesoLb > 0) p.push((en ? 'approx. ' : 'aprox. ') + Math.round(+k.pesoLb).toLocaleString('en-US') + ' lb');
+  return p.join(', ');
+}
+function tagCarga(c) { return (c && c.servicio === 'carga') ? ' <span style="background:#0D3A2B;color:#6ee7b7;border-radius:12px;padding:1px 9px;font-size:11px;font-weight:700;vertical-align:middle">🚚 Carga</span>' : ''; }
+function cargaResumenLista(c) {
+  const k = c.carga || {};
+  return '🚚 ' + (cargaConteoTxt(c) || 'Carga') + (k.mercancia ? ' · ' + escHtmlCarga(k.mercancia) : '') + ' · ' + (k.modo === 'hora' ? 'Por hora' : 'Por tarima');
+}
+function escHtmlCarga(s) { return String(s || '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch])); }
+// Texto para la app de campo (va arriba de las notas)
+function cargaResumenCampo(c) {
+  const k = c.carga || {}; const p = ['🚚 CARGA: ' + (cargaConteoTxt(c) || '—')];
+  if(k.mercancia) p.push('Qué es: ' + k.mercancia);
+  if(k.accesoO && CARGA_ACCESOS[k.accesoO]) p.push('Al recoger: ' + CARGA_ACCESOS[k.accesoO].es);
+  if(k.accesoD && CARGA_ACCESOS[k.accesoD]) p.push('Al entregar: ' + CARGA_ACCESOS[k.accesoD].es);
+  if(k.fragil) p.push('⚠️ FRÁGIL');
+  if(k.empresa) p.push('Negocio: ' + k.empresa);
+  return p.join(' · ');
+}
+function cargaTipoServTxt(c, en) {
+  const k = c.carga || {};
+  return en ? 'Service type: local freight delivery, ' + (k.modo === 'hora' ? 'charged by the hour.' : 'priced per pallet.')
+            : 'Tipo de servicio: entrega local de carga, ' + (k.modo === 'hora' ? 'cobro por hora.' : 'precio por tarima.');
+}
+function cargaDescPDF(c, en) {
+  const k = c.carga || {}; const r = [];
+  const cnt = cargaConteoTxt(c, en); if(cnt) r.push((en ? 'Load: ' : 'Carga: ') + cnt);
+  if(k.mercancia) r.push((en ? 'Goods: ' : 'Mercancía: ') + k.mercancia);
+  const acc = [];
+  if(k.accesoO && CARGA_ACCESOS[k.accesoO]) acc.push((en ? 'At pickup: ' : 'Al recoger: ') + CARGA_ACCESOS[k.accesoO][en ? 'en' : 'es']);
+  if(k.accesoD && CARGA_ACCESOS[k.accesoD]) acc.push((en ? 'at delivery: ' : 'al entregar: ') + CARGA_ACCESOS[k.accesoD][en ? 'en' : 'es']);
+  if(acc.length) { acc[0] = acc[0].charAt(0).toUpperCase() + acc[0].slice(1); r.push(acc.join('  ·  ')); }
+  if(k.fragil) r.push(en ? 'Fragile goods: handle with care.' : 'Mercancía frágil: se maneja con cuidado.');
+  return r;
+}
+function cargaLineaTiempo(c, en) {
+  const k = c.carga || {}; const K = cfgCarga();
+  if(k.modo === 'hora') { const t = +k.tarifaHora || (k.ayudante ? K.horaAyud : K.hora); const mn = k.horasMin != null ? k.horasMin : K.horasMin; return en ? 'By the hour: ' + _fm(t) + '/hour, ' + mn + ' hour minimum' : 'Por hora: ' + _fm(t) + ' la hora, mínimo ' + mn + ' horas'; }
+  const incl = k.millasIncl != null ? k.millasIncl : K.millasIncl;
+  return en ? 'Includes up to ' + incl + ' miles  ·  Waiting after 15 min: ' + _fm(K.espera) + ' per 30 min' : 'Incluye hasta ' + incl + ' millas  ·  Espera después de 15 min: ' + _fm(K.espera) + ' cada 30 min';
+}
+function cargaCondiciones(c, en) {
+  const k = c.carga || {}; const K = cfgCarga(); const r = [];
+  if(k.modo === 'hora') {
+    const t = +k.tarifaHora || (k.ayudante ? K.horaAyud : K.hora); const mn = k.horasMin != null ? k.horasMin : K.horasMin;
+    r.push(en ? 'By the hour: ' + _fm(t) + ' per hour (truck and driver' + (k.ayudante ? ' and helper' : '') + '), ' + mn + ' hour minimum. After that, charged in 30-minute blocks (' + _fm(t / 2) + '). Time counts from arrival at pickup until unloading is finished.'
+              : 'Por hora: ' + _fm(t) + ' la hora (camión y chofer' + (k.ayudante ? ' y ayudante' : '') + '), mínimo ' + mn + ' horas. Después se cobra por bloques de 30 minutos (' + _fm(t / 2) + '). El tiempo cuenta desde que llegamos a recoger hasta terminar de descargar.');
+  } else {
+    const incl = k.millasIncl != null ? k.millasIncl : K.millasIncl; const tm = +k.tarifaMilla || K.milla;
+    r.push(en ? 'The price of ' + _fm(c.total) + ' includes up to ' + incl + ' miles of travel. Each extra mile: ' + _fm(tm) + '.'
+              : 'El precio de ' + _fm(c.total) + ' incluye hasta ' + incl + ' millas de recorrido. Cada milla extra: ' + _fm(tm) + '.');
+    r.push(en ? 'Includes up to 15 minutes to load and 15 minutes to unload at each address. After that, ' + _fm(K.espera) + ' per 30 minutes of waiting.'
+              : 'Incluye hasta 15 minutos para cargar y 15 para descargar en cada dirección. Después, ' + _fm(K.espera) + ' cada 30 minutos de espera.');
+  }
+  const ruta = [c.origen].concat(c.paradas || []).concat([c.destino]).filter(Boolean).join('  >  ');
+  r.push(en ? 'Includes ONE trip: ' + ruta + '. Any other address or a second trip is quoted and agreed in writing first.'
+            : 'Incluye UN solo viaje: ' + ruta + '. Otra dirección o un segundo viaje se cotiza y se acuerda por escrito antes.');
+  const cnt = cargaConteoTxt(c, en);
+  if(cnt) r.push(en ? 'The price is for the load in this quote (' + cnt + '). A larger or different load may change the price.'
+                    : 'El precio es para la carga de esta cotización (' + cnt + '). Si la carga es mayor o distinta, el precio puede cambiar.');
+  r.push(en ? 'Payment: ' + (c.pago || 'Cash or Zelle') + '. Full payment on delivery, unless a weekly invoice was agreed in writing.'
+            : 'Forma de pago: ' + (c.pago || 'Efectivo o Zelle') + '. Pago completo al entregar, salvo que se acuerde factura semanal por escrito.');
+  return r;
+}
+function cargaTerminosDef(K, en) {
+  K = K || cfgCarga();
+  if(en) return '1. The customer must have the load ready, wrapped and secured on the pallet, and the loading dock, forklift or access ready at both addresses. 2. Waiting: after 15 minutes, ' + _fm(K.espera) + ' is charged per 30 minutes. 3. Mudanzas Express LA is not responsible for goods that were poorly packed or for missing items inside sealed boxes. 4. We do not carry hazardous materials, food that needs refrigeration or illegal items. 5. The person receiving must check the load on delivery and write down any damage at that moment. 6. Cancellations with less than 24 hours\' notice are charged 20% of the total. 7. All Zelle payments generate an automatic confirmation that serves as proof of payment.';
+  return '1. El cliente debe tener la carga lista, emplayada y asegurada en la tarima, y el andén, montacargas o acceso listo en las dos direcciones. 2. Espera: después de 15 minutos se cobran ' + _fm(K.espera) + ' cada 30 minutos. 3. Mudanzas Express LA no se responsabiliza por mercancía mal empacada ni por faltantes dentro de cajas cerradas. 4. No transportamos materiales peligrosos, comida que necesite refrigeración ni artículos ilegales. 5. Quien recibe debe revisar la carga al entregarla y anotar cualquier daño en ese momento. 6. Cancelación con menos de 24 horas de anticipación: se cobra el 20% del total. 7. Todos los pagos por Zelle generan confirmación automática que sirve como comprobante de pago.';
+}
+function cargaTerminos() { const K = cfgCarga(); return K.terminos || cargaTerminosDef(K); }
+function registrarTerminosCargaEN() {
+  try { TERMINOS_EN_MAP[cargaTerminosDef(CARGA_DEF_K())] = cargaTerminosDef(CARGA_DEF_K(), true); const K = cfgCarga(); TERMINOS_EN_MAP[cargaTerminosDef(K)] = cargaTerminosDef(K, true); } catch(e) {}
+}
+function CARGA_DEF_K() { return Object.assign({}, CARGA_DEF, { milla: 2.5 }); }
+
+// ---------- Formulario ----------
+let cargaEditandoId = null;
+const _kv = id => (document.getElementById(id) || {}).value || '';
+const _kn = id => { const v = parseFloat(_kv(id)); return isNaN(v) ? null : v; };
+function cargaParadasForm() { return ['k-parada-1', 'k-parada-2'].map(id => _kv(id).trim()).filter(Boolean); }
+function cargaDirs() { return dirsDeTrabajo({ origen: _kv('k-origen').trim() || 'Recoger', paradas: cargaParadasForm(), destino: _kv('k-destino').trim() || 'Entregar' }); }
+function cargaOpcionesDir(sel, valor, esEntrega) {
+  const dirs = cargaDirs();
+  const ops = dirs.filter(s => esEntrega ? s.key !== 'o' : s.key !== 'd');
+  sel.innerHTML = ops.map(s => '<option value="' + s.key + '">' + s.n + '. ' + s.etq + '</option>').join('');
+  sel.value = ops.some(s => s.key === valor) ? valor : (esEntrega ? 'd' : 'o');
+}
+function cargaAgregarLinea(l) {
+  l = l || { tipo: 'tarima', cantidad: '', desc: '' };
+  const cont = document.getElementById('k-lineas'); if(!cont) return;
+  const row = document.createElement('div');
+  row.className = 'k-linea';
+  row.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#0f1c2c;border:1px solid #2a3a4a;border-radius:10px;padding:8px;margin-bottom:8px';
+  row.innerHTML = '<select class="k-tipo" style="width:auto;min-width:150px" onchange="calcCarga()">' + Object.keys(CARGA_TIPOS).map(k => '<option value="' + k + '">' + CARGA_TIPOS[k].es + '</option>').join('') + '</select>'
+    + '<input class="k-cant" type="number" min="0" step="1" placeholder="Cant." style="width:80px" oninput="calcCarga()">'
+    + '<input class="k-desc" type="text" placeholder="Qué es (ej. azulejo, ropa)" style="flex:1;min-width:150px" oninput="calcCarga()">'
+    + '<span class="k-dirs" style="display:none;gap:6px;align-items:center;flex-wrap:wrap"><span style="font-size:11px;color:#b0c4d8">Recoger en</span><select class="k-rec" style="width:auto" onchange="calcCarga()"></select><span style="font-size:11px;color:#b0c4d8">Entregar en</span><select class="k-ent" style="width:auto" onchange="calcCarga()"></select></span>'
+    + '<button type="button" class="btn btn-sm" style="padding:4px 10px" title="Quitar" onclick="this.parentNode.remove();calcCarga()">✕</button>';
+  cont.appendChild(row);
+  row.querySelector('.k-tipo').value = CARGA_TIPOS[l.tipo] ? l.tipo : 'otro';
+  row.querySelector('.k-cant').value = l.cantidad === 0 || l.cantidad ? l.cantidad : '';
+  row.querySelector('.k-desc').value = l.desc || '';
+  row.dataset.rec = l.recoger || 'o'; row.dataset.ent = l.entregar || 'd';
+  cargaRefrescarDirs();
+  calcCarga();
+}
+function cargaRefrescarDirs() {
+  const hay = cargaParadasForm().length > 0;
+  document.querySelectorAll('#k-lineas .k-linea').forEach(row => {
+    const r = row.querySelector('.k-rec'), e = row.querySelector('.k-ent');
+    cargaOpcionesDir(r, r.value || row.dataset.rec || 'o', false);
+    cargaOpcionesDir(e, e.value || row.dataset.ent || 'd', true);
+    row.dataset.rec = r.value; row.dataset.ent = e.value;
+    row.querySelector('.k-dirs').style.display = hay ? 'inline-flex' : 'none';
+  });
+}
+function cargaLeerLineas() {
+  const hay = cargaParadasForm().length > 0;
+  return [...document.querySelectorAll('#k-lineas .k-linea')].map(row => {
+    const l = { tipo: row.querySelector('.k-tipo').value, cantidad: Math.max(0, parseFloat(row.querySelector('.k-cant').value) || 0), desc: row.querySelector('.k-desc').value.trim() };
+    if(hay) { const r = row.querySelector('.k-rec').value, e = row.querySelector('.k-ent').value; if(r && r !== 'o') l.recoger = r; if(e && e !== 'd') l.entregar = e; }
+    return l;
+  }).filter(l => l.cantidad > 0 || l.desc);
+}
+function cargaPonerParadas(arr) {
+  arr = arr || [];
+  [1, 2].forEach(i => { const row = document.getElementById('k-parada-' + i + '-row'), inp = document.getElementById('k-parada-' + i); if(inp) inp.value = arr[i - 1] || ''; if(row) row.style.display = arr[i - 1] ? '' : 'none'; });
+  const b = document.getElementById('k-btn-parada'); if(b) b.style.display = arr.length >= 2 ? 'none' : '';
+  cargaRefrescarDirs(); calcCarga();
+}
+function cargaAgregarParada() {
+  for(const i of [1, 2]) { const row = document.getElementById('k-parada-' + i + '-row'); if(row && row.style.display === 'none') { row.style.display = ''; const inp = document.getElementById('k-parada-' + i); if(inp) inp.focus(); break; } }
+  const vis = [1, 2].filter(i => (document.getElementById('k-parada-' + i + '-row') || { style: {} }).style.display !== 'none').length;
+  const b = document.getElementById('k-btn-parada'); if(b) b.style.display = vis >= 2 ? 'none' : '';
+  try { initAutocompleteCarga(); } catch(e) {}
+  cargaRefrescarDirs(); calcCarga();
+}
+function cargaQuitarParada(i) {
+  const ps = ['k-parada-1', 'k-parada-2'].map(id => _kv(id).trim());
+  // La carga que iba a esa parada pasa a origen / destino; la parada 3 pasa a ser parada 2
+  const llenas = ps.map((p, j) => p ? j + 1 : 0).filter(Boolean);
+  const quitada = 'p' + (llenas.indexOf(i) + 1);
+  document.querySelectorAll('#k-lineas .k-linea').forEach(row => {
+    const r = row.querySelector('.k-rec'), e = row.querySelector('.k-ent');
+    const mv = (v, def) => v === quitada ? def : (v === 'p2' && quitada === 'p1' ? 'p1' : v);
+    row.dataset.rec = mv(r.value, 'o'); row.dataset.ent = mv(e.value, 'd'); r.value = ''; e.value = '';
+    r.innerHTML = ''; e.innerHTML = '';
+  });
+  const quedan = ps.filter((p, j) => j + 1 !== i && p);
+  cargaPonerParadas(quedan);
+}
+function leerFormCarga() {
+  const K = cfgCarga();
+  const lineas = cargaLeerLineas();
+  const modo = _kv('k-modo') || 'tarima';
+  const ayud = !!(document.getElementById('k-ayudante') || {}).checked;
+  const pt = _kn('k-precio-tarimas');
+  return {
+    modo, lineas,
+    empresa: _kv('k-empresa').trim(),
+    pesoLb: _kn('k-peso') || 0,
+    mercancia: _kv('k-mercancia').trim(),
+    fragil: !!(document.getElementById('k-fragil') || {}).checked,
+    accesoO: _kv('k-acc-o'), accesoD: _kv('k-acc-d'),
+    millas: _kn('k-millas') || 0,
+    millasX: _kn('k-millas-extra') || 0,
+    millasIncl: K.millasIncl,
+    tarifaMilla: _kn('k-tarifa-milla') != null ? _kn('k-tarifa-milla') : K.milla,
+    precioTarimas: pt,
+    nParadas: cargaParadasForm().length,
+    precioParada: _kn('k-precio-parada') != null ? _kn('k-precio-parada') : K.parada,
+    ayudante: ayud,
+    horas: _kn('k-horas') || K.horasMin,
+    horasMin: K.horasMin,
+    tarifaHora: _kn('k-tarifa-hora') != null ? _kn('k-tarifa-hora') : (ayud ? K.horaAyud : K.hora),
+    cargo: _kn('k-cargo') || 0,
+    cargoDesc: _kv('k-cargo-desc').trim(),
+    descuento: _kn('k-descuento') || 0,
+    fijo: !!(document.getElementById('k-fijo') || {}).checked,
+    fijoPct: K.fijoPct
+  };
+}
+function calcCarga() {
+  const el = document.getElementById('k-total'); if(!el) return;
+  const K = cfgCarga();
+  const p = leerFormCarga();
+  const hora = p.modo === 'hora';
+  document.getElementById('k-panel-tarima').style.display = hora ? 'none' : '';
+  document.getElementById('k-panel-hora').style.display = hora ? '' : 'none';
+  const cnt = cargaConteo(p.lineas);
+  const auto = cargaPrecioTarimas(cnt.tarimas, K);
+  const pti = document.getElementById('k-precio-tarimas'); if(pti) pti.placeholder = 'Automático: $' + auto;
+  const th = document.getElementById('k-tarifa-hora'); if(th) th.placeholder = '$' + (p.ayudante ? K.horaAyud : K.hora);
+  const r = cargaCalc(p);
+  document.getElementById('k-desglose').innerHTML = r.lineas.map(([l, m]) => '<div class="total-row"><span' + (m < 0 ? ' style="color:#E24B4A"' : '') + '>' + escHtmlCarga(l) + '</span><span style="font-weight:600' + (m < 0 ? ';color:#E24B4A' : '') + '">' + (m < 0 ? '- $' : '$') + Math.abs(m).toFixed(2) + '</span></div>').join('');
+  el.textContent = '$' + r.total.toFixed(2);
+  const av = [];
+  if(!hora && cnt.tarimas === 0 && p.precioTarimas == null) av.push('No hay tarimas en la carga. Cambia a "Por hora" o escribe el precio de la carga.');
+  if(!hora && cnt.tarimas > 5) av.push('Son más de 5 tarimas: revisa si caben en tu camión. El precio sigue la lista: +$' + Math.max(0, K.tarimas[4] - K.tarimas[3]) + ' por cada tarima arriba de 5.');
+  if(p.pesoLb > K.pesoMax) av.push('El peso (' + Math.round(p.pesoLb).toLocaleString('en-US') + ' lb) pasa de ' + K.pesoMax.toLocaleString('en-US') + ' lb, el máximo que pusiste en Configuración. Revisa que tu camión lo aguante.');
+  const ave = document.getElementById('k-avisos'); if(ave) { ave.style.display = av.length ? '' : 'none'; ave.innerHTML = av.map(escHtmlCarga).join('<br>'); }
+  const resumen = document.getElementById('k-conteo'); if(resumen) resumen.textContent = cargaConteoTxt({ carga: p }) || 'Sin carga todavía';
+  try { const d = getData(); const idp = document.getElementById('k-id-preview'); if(idp) idp.textContent = cargaEditandoId ? 'Editando ' + cargaEditandoId : 'N° ' + prbIdPrefijo('COT-' + String(d.counter).padStart(3, '0')); } catch(e) {}
+  return r;
+}
+function limpiarCarga(silencioso) {
+  if(!silencioso && !confirm('¿Limpiar la cotización de carga?')) return;
+  const K = cfgCarga();
+  ['k-empresa','k-nombre','k-tel','k-email','k-fecha','k-hora','k-origen','k-destino','k-millas','k-millas-extra','k-peso','k-mercancia','k-precio-tarimas','k-tarifa-hora','k-cargo','k-cargo-desc','k-descuento','k-notas'].forEach(id => { const e = document.getElementById(id); if(e) e.value = ''; });
+  ['k-fragil','k-ayudante','k-fijo'].forEach(id => { const e = document.getElementById(id); if(e) e.checked = false; });
+  ['k-acc-o','k-acc-d'].forEach(id => { const e = document.getElementById(id); if(e) e.value = ''; });
+  document.getElementById('k-modo').value = 'tarima';
+  document.getElementById('k-tarifa-milla').value = K.milla;
+  document.getElementById('k-precio-parada').value = K.parada;
+  document.getElementById('k-horas').value = K.horasMin;
+  document.getElementById('k-pago').value = 'Efectivo o Zelle';
+  document.getElementById('k-terminos').value = cargaTerminos();
+  document.getElementById('k-lineas').innerHTML = '';
+  cargaEditandoId = null;
+  cargaPonerParadas([]);
+  cargaAgregarLinea();
+  const st = document.getElementById('k-millas-status'); if(st) st.textContent = '';
+  const ti = document.getElementById('k-titulo'); if(ti) ti.textContent = '🚚 Cotización de carga';
+  calcCarga();
+}
+function abrirCarga() {
+  const vacio = !document.getElementById('k-lineas').children.length;
+  if(cargaEditandoId || vacio) limpiarCarga(true);
+  // Si ya escribiste el cliente en la mudanza, se pasa a la carga
+  if(!_kv('k-nombre')) [['c-nombre','k-nombre'],['c-tel','k-tel'],['c-email','k-email'],['c-origen','k-origen'],['c-destino','k-destino']].forEach(([a, b]) => { const v = _kv(a); if(v) document.getElementById(b).value = v; });
+  showTab('nueva-carga');
+  window.scrollTo(0, 0);
+}
+function guardarCarga() {
+  const nombre = _kv('k-nombre').trim(), tel = _kv('k-tel').trim();
+  if(!nombre || !tel) { alert('⚠️ El nombre del contacto y el teléfono son obligatorios.'); return; }
+  const p = leerFormCarga();
+  const r = cargaCalc(p);
+  if(r.total <= 0 && !confirm('El total sale en $0. ¿Guardar así?')) return;
+  const d = getData();
+  const lineas = p.lineas;
+  const artDet = lineas.map(l => { const et = CARGA_ART[l.tipo] || ''; const a = { articulo: et ? et + (l.desc ? ': ' + l.desc : '') : (l.desc || 'Otro'), cantidad: l.cantidad || 1 }; if(l.recoger) a.recoger = l.recoger; if(l.entregar) a.entregar = l.entregar; return a; });
+  const datos = {
+    servicio: 'carga',
+    cliente: { nombre, tel, email: _kv('k-email').trim(), fechaPref: _kv('k-fecha') },
+    hora: _kv('k-hora'),
+    origen: _kv('k-origen').trim(), paradas: cargaParadasForm(), destino: _kv('k-destino').trim(),
+    millas: p.millas, millasX: p.millasX, tarMilla: p.tarifaMilla,
+    servicios: { escaleras: false, pEscaleras: 20, ayudante: p.modo === 'hora' && p.ayudante, pAyudante: 0, armar: false, pArmar: 20, embalaje: false, pEmbalaje: 25, piano: false, pPiano: 50, storage: false, pStorage: 15, cargo: p.cargo > 0, pCargo: p.cargo, descCargo: p.cargoDesc || 'Cargo adicional' },
+    tipoTrabajo: 'carga', laborOnly: false, tarifaHora: 0, horasMin: 0, precioMin: 0,
+    articulosDetalle: artDet,
+    base: r.lineas.length ? r.lineas[0][1] : 0,
+    horas: p.modo === 'hora' ? r.horasCobradas : 2,
+    descuento: _m2(r.lineas.filter(x => x[1] < 0).reduce((s, x) => s - x[1], 0)), descuentoFrecuentePct: 0,
+    calcCosto: null,
+    pago: _kv('k-pago') || 'Efectivo o Zelle',
+    horaExtra: p.modo === 'hora' ? p.tarifaHora : cfgCarga().espera * 2,
+    notas: _kv('k-notas'),
+    terminos: _kv('k-terminos'),
+    carga: p,
+    total: r.total
+  };
+  if(cargaEditandoId) {
+    const idx = d.cots.findIndex(c => c.id === cargaEditandoId);
+    if(idx === -1) { alert('⚠️ No se encontró la cotización a editar.'); cargaEditandoId = null; return; }
+    // Lo que no está en esta página (fotos, canal, etc.) se queda como estaba
+    Object.assign(d.cots[idx], datos);
+    saveData(d);
+    alert('✅ ' + cargaEditandoId + ' actualizada.');
+    const est = d.cots[idx].estatus;
+    limpiarCarga(true);
+    showTab(est === 'agendado' ? 'agenda' : est === 'en_trabajo' ? 'trabajos' : est === 'terminado' ? 'terminados' : 'cotizaciones');
+  } else {
+    const id = prbIdPrefijo('COT-' + String(d.counter).padStart(3, '0'));
+    d.counter++;
+    const cot = Object.assign({
+      id, fecha: new Date().toISOString(), estatus: 'cotizacion',
+      fechaAgendada: '', horaAgendada: '', notasAgenda: '',
+      montoFinal: 0, pagoFinal: '', refPago: '', obsFinales: '', usaAyudante: '', fechaTerminado: '',
+      canal: '', canalNombre: '', fotosInventario: [], fotosAntes: []
+    }, datos);
+    d.cots.push(cot);
+    saveData(d);
+    alert('✅ Cotización de carga ' + id + ' guardada.\n\nLa encuentras en Cotizaciones, con la etiqueta 🚚 Carga.');
+    limpiarCarga(true);
+    showTab('cotizaciones');
+  }
+}
+function editarCarga(id) {
+  const d = getData(); const c = d.cots.find(x => x.id === id); if(!c) return;
+  limpiarCarga(true);
+  cargaEditandoId = id;
+  const k = c.carga || {};
+  const set = (i, v) => { const e = document.getElementById(i); if(e) e.value = (v === undefined || v === null) ? '' : v; };
+  set('k-empresa', k.empresa); set('k-nombre', c.cliente && c.cliente.nombre); set('k-tel', c.cliente && c.cliente.tel); set('k-email', c.cliente && c.cliente.email);
+  set('k-fecha', c.cliente && c.cliente.fechaPref); set('k-hora', c.hora);
+  set('k-origen', c.origen); set('k-destino', c.destino);
+  set('k-millas', c.millas || ''); set('k-millas-extra', c.millasX || '');
+  set('k-peso', k.pesoLb || ''); set('k-mercancia', k.mercancia);
+  document.getElementById('k-fragil').checked = !!k.fragil;
+  set('k-acc-o', k.accesoO || ''); set('k-acc-d', k.accesoD || '');
+  set('k-modo', k.modo === 'hora' ? 'hora' : 'tarima');
+  set('k-tarifa-milla', k.tarifaMilla != null ? k.tarifaMilla : cfgCarga().milla);
+  set('k-precio-tarimas', k.precioTarimas != null ? k.precioTarimas : '');
+  set('k-precio-parada', k.precioParada != null ? k.precioParada : cfgCarga().parada);
+  document.getElementById('k-ayudante').checked = !!k.ayudante;
+  set('k-horas', k.horas || cfgCarga().horasMin);
+  set('k-tarifa-hora', k.tarifaHora != null && k.tarifaHora !== (k.ayudante ? cfgCarga().horaAyud : cfgCarga().hora) ? k.tarifaHora : '');
+  set('k-cargo', k.cargo || ''); set('k-cargo-desc', k.cargoDesc || '');
+  set('k-descuento', k.descuento || '');
+  document.getElementById('k-fijo').checked = !!k.fijo;
+  set('k-pago', c.pago || 'Efectivo o Zelle');
+  set('k-notas', c.notas); set('k-terminos', c.terminos || cargaTerminos());
+  document.getElementById('k-lineas').innerHTML = '';
+  cargaPonerParadas(c.paradas || []);
+  (k.lineas && k.lineas.length ? k.lineas : [{ tipo: 'tarima', cantidad: '' }]).forEach(l => cargaAgregarLinea(l));
+  const ti = document.getElementById('k-titulo'); if(ti) ti.textContent = '🚚 Editando carga ' + id;
+  calcCarga();
+  showTab('nueva-carga');
+  window.scrollTo(0, 0);
+}
+function initAutocompleteCarga() {
+  if(typeof google === 'undefined' || !google.maps || !google.maps.places) return;
+  const bounds = new google.maps.LatLngBounds(new google.maps.LatLng(32.5, -120.5), new google.maps.LatLng(35.8, -114.5));
+  const opts = { bounds, componentRestrictions: { country: 'us' }, types: ['address'] };
+  ['k-origen', 'k-parada-1', 'k-parada-2', 'k-destino'].forEach(pid => {
+    const pe = document.getElementById(pid);
+    if(pe && !pe._ac) { pe._ac = new google.maps.places.Autocomplete(pe, opts); pe._ac.addListener('place_changed', () => { const pl = pe._ac.getPlace(); if(pl && pl.formatted_address) pe.value = pl.formatted_address; cargaRefrescarDirs(); calcCarga(); }); }
+  });
+}
+async function calcularMillasCarga() {
+  const origen = _kv('k-origen').trim(), destino = _kv('k-destino').trim();
+  const st = document.getElementById('k-millas-status'), btn = document.getElementById('k-btn-millas');
+  if(!origen || !destino) { alert('⚠️ Escribe primero la dirección donde se recoge y donde se entrega.'); return; }
+  if(typeof google === 'undefined' || !google.maps) { alert('⚠️ Google Maps aún está cargando. Espera un momento e intenta de nuevo.'); return; }
+  const svc = new google.maps.DistanceMatrixService();
+  const tramo = (a, b) => new Promise((res, rej) => svc.getDistanceMatrix({ origins: [a], destinations: [b], travelMode: google.maps.TravelMode.DRIVING, unitSystem: google.maps.UnitSystem.IMPERIAL }, (r, s) => { if(s !== 'OK') return rej(s); const e = r.rows[0].elements[0]; if(e.status !== 'OK') return rej(e.status); res(e.distance.value / 1609.344); }));
+  btn.disabled = true; btn.textContent = '⏳ Calculando...'; st.textContent = '';
+  try {
+    const pts = [origen].concat(cargaParadasForm(), [destino]);
+    let mi = 0; for(let i = 0; i < pts.length - 1; i++) mi += await tramo(pts[i], pts[i + 1]);
+    document.getElementById('k-millas').value = mi.toFixed(1);
+    let txt = '✅ Ruta: ' + mi.toFixed(1) + ' mi';
+    const casa = getCfg().dirCasa;
+    if(casa) { try { const mx = await tramo(casa, origen); document.getElementById('k-millas-extra').value = mx.toFixed(1); txt += ' · de tu base al origen: ' + mx.toFixed(1) + ' mi'; } catch(e) {} }
+    st.textContent = txt;
+  } catch(e) { st.textContent = '⚠️ No se pudo calcular (' + e + '). Escribe las millas a mano.'; }
+  btn.disabled = false; btn.textContent = '📍 Calcular millas';
+  calcCarga();
+}
+// ---------- Configuración ----------
+function poblarCfgCarga() {
+  const K = cfgCarga(); const set = (i, v) => { const e = document.getElementById(i); if(e) e.value = v; };
+  K.tarimas.forEach((p, i) => set('cfgk-t' + (i + 1), p));
+  set('cfgk-incl', K.millasIncl); set('cfgk-parada', K.parada); set('cfgk-espera', K.espera);
+  set('cfgk-hora', K.hora); set('cfgk-hora-ay', K.horaAyud); set('cfgk-min', K.horasMin);
+  set('cfgk-fijo', K.fijoPct); set('cfgk-peso', K.pesoMax);
+  set('cfgk-terminos', K.terminos || cargaTerminosDef(K));
+  const m = document.getElementById('cfgk-milla-info'); if(m) m.textContent = 'Cada milla extra usa tu tarifa por milla de arriba: $' + K.milla + '.';
+}
+function guardarCfgCarga() {
+  getCfg();
+  const n = (id, def) => { const v = parseFloat((document.getElementById(id) || {}).value); return isNaN(v) || v < 0 ? def : v; };
+  const prev = cfgCarga();
+  const t = CARGA_DEF.tarimas.map((p, i) => n('cfgk-t' + (i + 1), p));
+  const nuevo = { tarimas: t, millasIncl: n('cfgk-incl', 15), parada: n('cfgk-parada', 25), espera: n('cfgk-espera', 40), hora: n('cfgk-hora', 75), horaAyud: n('cfgk-hora-ay', 90), horasMin: n('cfgk-min', 2), fijoPct: n('cfgk-fijo', 10), pesoMax: n('cfgk-peso', 5000) };
+  // Si dejas los términos automáticos, se guardan vacíos para que sigan los precios nuevos
+  const term = ((document.getElementById('cfgk-terminos') || {}).value || '').trim();
+  nuevo.terminos = (term === cargaTerminosDef(prev) || term === cargaTerminosDef(Object.assign({}, prev, nuevo))) ? '' : term;
+  CFG.carga = nuevo;
+  saveCfg();
+  registrarTerminosCargaEN();
+  poblarCfgCarga();
+  alert('✅ Precios de carga guardados. Las cotizaciones de carga que ya hiciste no cambian.');
+}
+// ---------- Excel: pestaña "Carga" ----------
+function hojaCargaExcel(d) {
+  const est = { cotizacion: 'Cotización', agendado: 'Agendado', en_trabajo: 'En trabajo', terminado: 'Terminado' };
+  const lista = (d.cots || []).filter(c => c.servicio === 'carga').slice().sort((a, b) => numId(a.id) - numId(b.id));
+  const h = ['Folio', 'Fecha de cotización', 'Estatus', 'Fecha del servicio', 'Negocio', 'Contacto', 'Teléfono', 'Recoger', 'Paradas', 'Entregar', 'Millas', 'Cobro', 'Tarimas', 'Cajas', 'Otros', 'Peso aprox. (lb)', 'Mercancía', 'Total cotizado $', 'Cobrado $', 'Folio recibo'];
+  let tT = 0, tC = 0, tO = 0, tL = 0, tCot = 0, tCob = 0;
+  const rows = lista.map(c => {
+    const k = c.carga || {}; const n = cargaConteo(k.lineas);
+    const cob = c.estatus === 'terminado' ? _m2((c.montoFinal || c.total || 0) - (typeof noCobrado === 'function' ? noCobrado(c) : 0)) : '';
+    tT += n.tarimas; tC += n.cajas; tO += n.otros; tL += +k.pesoLb || 0; tCot += +c.total || 0; if(cob !== '') tCob += cob;
+    let f = ''; try { f = new Date(c.fecha).toLocaleDateString('es-US'); } catch(e) {}
+    return [c.id, f, est[c.estatus] || c.estatus || '', c.fechaAgendada || (c.cliente && c.cliente.fechaPref) || '', k.empresa || '', (c.cliente && c.cliente.nombre) || '', (c.cliente && c.cliente.tel) || '', c.origen || '', (c.paradas || []).join(' | '), c.destino || '', +(+c.millas || 0).toFixed(1), k.modo === 'hora' ? 'Por hora' : 'Por tarima', n.tarimas, n.cajas, n.otros, +k.pesoLb || 0, k.mercancia || '', _m2(c.total), cob, c.folioTerminado || ''];
+  });
+  const aoa = [['MUDANZAS EXPRESS LA'], ['Trabajos de carga (tarimas y cajas)'], ['Generado: ' + new Date().toLocaleDateString('es-US') + '    |    Total de trabajos de carga: ' + lista.length], [], h].concat(rows);
+  if(rows.length) aoa.push(['', '', 'TOTALES', '', '', '', '', '', '', '', '', '', tT, tC, tO, tL, '', _m2(tCot), _m2(tCob), '']);
+  else aoa.push(['Todavía no hay trabajos de carga. Se hacen con el botón 🚚 Cotizar carga en Nueva Cotización.']);
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = [{wch:10},{wch:12},{wch:11},{wch:12},{wch:22},{wch:20},{wch:15},{wch:34},{wch:30},{wch:34},{wch:8},{wch:11},{wch:8},{wch:7},{wch:7},{wch:10},{wch:22},{wch:12},{wch:11},{wch:12}];
+  return ws;
+}
+try { registrarTerminosCargaEN(); } catch(e) {}
+try { DIC_EN['tarima'] = 'Pallet'; DIC_EN['caja'] = 'Box'; } catch(e) {}
+
 // ===================== v13.65: EXCEL PARA EL CONTADOR (sin datos de clientes) =====================
 // Botón aparte. El Excel interno de siempre no cambia.
 const NOTA_CAMION_MX = 'Todo el dinero con el que se adquirió el camión proviene de mis ahorros personales que guardé en México. No es ingreso del negocio.';
@@ -10413,6 +11038,7 @@ function sanitizadorContador(d) {
     [c.origen, c.destino].forEach(addDir);
     (c.paradas || []).forEach(p => addDir(typeof p === 'string' ? p : (p && (p.dir || p.direccion))));
     if(c.canalNombre) addNombre(c.canalNombre);
+    if(c.carga && c.carga.empresa) addNombre(c.carga.empresa);
     const dc = c.datosCampo || {}; if(dc.nombreFirma) addNombre(dc.nombreFirma);
     if(c.nombreFirma) addNombre(c.nombreFirma);
   });
@@ -11916,6 +12542,7 @@ async function verificarTerminadosCampo() {
           observaciones: t.observaciones || '',
           descuentoFinal: t.descuentoFinal || 0,
           firmaCliente: t.firmaCliente || '',
+          firmasParadas: t.firmasParadas || [],
           horasTrabajadas: t.horasTrabajadas || 0,
           huboDificultad:  t.huboDificultad  || false,
           horaInicio: t.horaInicio || '', horaFin: t.horaFin || '',
@@ -11959,6 +12586,7 @@ async function verificarTerminadosCampo() {
             observaciones: t.observaciones || '',
             descuentoFinal: t.descuentoFinal || 0,
             firmaCliente: t.firmaCliente || '',
+          firmasParadas: t.firmasParadas || [],
             horasTrabajadas: t.horasTrabajadas || 0,
             huboDificultad:  t.huboDificultad  || false,
           horaInicio: t.horaInicio || '', horaFin: t.horaFin || '',
@@ -12048,10 +12676,10 @@ function enviarTrabajoCampo(cotId) {
   var destino = cot.destino || '';
   var fecha = cot.fecha || '';
   var hora = cot.hora || '';
-  var notas = cot.notas || '';
+  var notas = cot.servicio === 'carga' ? cargaResumenCampo(cot) + (cot.notas ? '\n' + cot.notas : '') : (cot.notas || '');
   var fotosInventario = cot.fotosInventario || [];
   // BUG 4 FIX: Use fechaAgendada/horaAgendada (the confirmed scheduled date), not cot.fecha (creation date)
-  var trabajoCampo = { cotId:cotId, nombre:nombre, tel:tel, origen:origen, paradas: cot.paradas||[], destino:destino, fecha: cot.fechaAgendada||fecha, hora: cot.horaAgendada||hora, notas:notas, fotos:fotosInventario, monto: cot.total||0, puedeCobrar: !!getCfg().ayudantePuedeCobrar, choferId: cot.choferId||'', choferNombre: cot.choferNombre||'', acompanantes: cot.acompanantes||[], recogida: cot.recogida||null, enviado:new Date().toISOString(), ayudanteId:'default' };
+  var trabajoCampo = { cotId:cotId, servicio: cot.servicio || '', nombre:nombre, tel:tel, origen:origen, paradas: cot.paradas||[], destino:destino, fecha: cot.fechaAgendada||fecha, hora: cot.horaAgendada||hora, notas:notas, fotos:fotosInventario, monto: cot.total||0, puedeCobrar: !!getCfg().ayudantePuedeCobrar, choferId: cot.choferId||'', choferNombre: cot.choferNombre||'', acompanantes: cot.acompanantes||[], recogida: cot.recogida||null, enviado:new Date().toISOString(), ayudanteId:'default' };
   try { localStorage.setItem('trabajoActivoCampo', JSON.stringify(trabajoCampo)); } catch(e) {}
   if(APPS_SCRIPT_URL && !APPS_SCRIPT_URL.includes('PEGA_AQUI')) {
     fetch(APPS_SCRIPT_URL, { method:'POST', body:JSON.stringify(Object.assign({action:'enviarTrabajoCampo'}, trabajoCampo)) })
@@ -12269,6 +12897,12 @@ initDarkMode();
           <button id="campo-muebles-btn" type="button" onclick="campoToggleMuebles()" style="width:100%;text-align:left;padding:10px 12px;border:1px solid #2a3a4a;border-radius:10px;background:#1a2535;color:#e8edf2;font-size:14px;font-weight:700;cursor:pointer">🛋️ Ver muebles</button>
           <div id="campo-muebles-lista" style="display:none;background:#1a2535;border-radius:0 0 10px 10px;padding:8px 12px;margin-top:-4px;border:1px solid #2a3a4a;border-top:none"></div>
         </div>
+      </div>
+      <!-- v13.74: firmas, fotos y daños en cada dirección -->
+      <div class="card" id="campo-firmas-card" style="display:none">
+        <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">✍️ Firmas en cada dirección <span id="campo-firmas-prog" style="font-size:12px;font-weight:700;color:#EF9F27"></span></div>
+        <div style="font-size:12px;color:#b0c4d8;margin-bottom:8px">Al recoger: fotos, daños que ya tenía y firma de quien entrega. Al entregar: firma de quien recibe. Se guarda fecha, hora y ubicación.</div>
+        <div id="campo-firmas-lista"></div>
       </div>
       <div id="campo-fotos-card" class="card" style="display:none">
         <div class="card-title">📸 Fotos del inventario enviadas</div>
@@ -13434,6 +14068,7 @@ function mostrarTrabajo(t, pendientes) {
 
   try { campoPintarMuebles(t); } catch(e) {}
   try { campoPintarDanos(t); } catch(e) {}
+  try { fpPintar(t); } catch(e) {}
   if(t.notas) {
     document.getElementById('campo-notas-wrap').style.display = '';
     document.getElementById('campo-notas').textContent = t.notas;
@@ -13499,6 +14134,487 @@ function verFotoCompleta(src) {
   overlay.innerHTML = `<img src="${src}" style="max-width:95vw;max-height:95vh;border-radius:8px"><button onclick="this.parentElement.remove()" style="position:fixed;top:20px;right:20px;background:#1a2535;border:none;border-radius:50%;width:36px;height:36px;font-size:20px;cursor:pointer">✕</button>`;
   document.body.appendChild(overlay);
 }
+
+// ===================== v13.74: FIRMAS, FOTOS Y DAÑOS EN CADA DIRECCIÓN (recoger / entregar) =====================
+// En la carga y en las mudanzas con paradas: al recoger, quien entrega la carga revisa los daños que ya
+// tenía, se toman fotos y firma; al entregar, quien recibe firma. Cada firma guarda nombre, piezas, nota,
+// fotos, fecha y hora exacta y la ubicación del celular. La firma final del cliente sigue igual.
+function fpEsCarga(t) { return !!t && (t.servicio === 'carga' || /^🚚 CARGA/.test(String(t.notas || ''))); }
+function fpParadasDe(t) { return ((t && t.paradas) || []).map(p => typeof p === 'string' ? p : (p && (p.dir || p.direccion)) || '').filter(s => String(s).trim()); }
+function fpAplica(t) { return !!t && (fpEsCarga(t) || fpParadasDe(t).length > 0); }
+function fpPiezas(l) { return (l || []).reduce((s, a) => s + (+a.cantidad || 1), 0); }
+// Las firmas que pide el trabajo: una por cada dirección donde se recoge y una donde se entrega
+function fpPuntos(t) {
+  const arts = (typeof campoArticulos === 'function') ? campoArticulos(t) : ((t && t.articulosDetalle) || []);
+  const r = artsPorDireccion(Object.assign({}, t, { articulosDetalle: arts }), arts);
+  const total = fpPiezas(arts), out = [];
+  r.stops.forEach(s => {
+    let rec = s.recoge.length > 0, ent = s.entrega.length > 0;
+    if(!r.multi) { rec = s.key === 'o'; ent = s.key !== 'o'; }
+    const base = { key: s.key, n: s.n, etq: s.etq, etqEn: s.etqEn, dir: s.dir || '' };
+    if(rec) out.push(Object.assign({ id: s.key + '|recoge', tipo: 'recoge', esperadas: r.multi ? fpPiezas(s.recoge) : total, de: [] }, base));
+    if(ent) out.push(Object.assign({ id: s.key + '|entrega', tipo: 'entrega', esperadas: r.multi ? fpPiezas(s.entrega.map(x => x.a)) : (s.key === 'd' ? total : 0),
+      de: r.multi ? s.entrega.map(x => x.desde.key).filter((k, i, a) => a.indexOf(k) === i) : ['o'] }, base));
+  });
+  return out;
+}
+function fpClave(cotId) { return 'firmas_paradas_' + (cotId || 'sin_folio'); }
+function fpLeer(cotId) { try { const o = JSON.parse(localStorage.getItem(fpClave(cotId)) || '{}'); return (o && typeof o === 'object') ? o : {}; } catch(e) { return {}; } }
+function fpGuardar(cotId, o) {
+  o._ts = Date.now();
+  try { localStorage.setItem(fpClave(cotId), JSON.stringify(o)); return true; }
+  catch(e) { alert('⚠️ No se pudo guardar en el celular (memoria llena). Sube las fotos pendientes y vuelve a intentar.'); return false; }
+}
+function fpOrden(a, b) { return (a.n || 0) - (b.n || 0) || (a.tipo === 'recoge' ? -1 : 1) - (b.tipo === 'recoge' ? -1 : 1); }
+function fpLista(cotId) { const o = fpLeer(cotId); return Object.keys(o).filter(k => k !== '_ts' && o[k] && o[k].tipo).map(k => o[k]).sort(fpOrden); }
+function fpFaltan(t) { const h = fpLeer(t.cotId); return fpPuntos(t).filter(p => !h[p.id]).length; }
+// Borra del celular las firmas de trabajos de hace más de 40 días
+function fpLimpiarViejas() {
+  try {
+    const lim = Date.now() - 40 * 86400000, borrar = [];
+    for(let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if(k && k.indexOf('firmas_paradas_') === 0) { try { const o = JSON.parse(localStorage.getItem(k) || '{}'); if((o._ts || 0) < lim) borrar.push(k); } catch(e) { borrar.push(k); } } }
+    borrar.forEach(k => localStorage.removeItem(k));
+  } catch(e) {}
+}
+
+// ---------- Fotos: se guardan en IndexedDB del celular (localStorage es muy chico) ----------
+const FP_FOTO_DB = 'mx_fp_fotos_v1', fpFotoMem = new Map();
+function fpFotoDb() { return new Promise((res, rej) => { try { const r = indexedDB.open(FP_FOTO_DB, 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch(e) { rej(e); } }); }
+function fpFotoPut(k, v) {
+  fpFotoMem.set(k, v);
+  return fpFotoDb().then(db => new Promise(res => { try { const tx = db.transaction('f', 'readwrite'); tx.objectStore('f').put(v, k); tx.oncomplete = () => res(true); tx.onerror = () => res(false); } catch(e) { res(false); } })).catch(() => false);
+}
+function fpFotoGet(k) {
+  if(!k) return Promise.resolve('');
+  if(fpFotoMem.has(k)) return Promise.resolve(fpFotoMem.get(k));
+  return fpFotoDb().then(db => new Promise(res => { try { const q = db.transaction('f', 'readonly').objectStore('f').get(k); q.onsuccess = () => { if(q.result) fpFotoMem.set(k, q.result); res(q.result || ''); }; q.onerror = () => res(''); } catch(e) { res(''); } })).catch(() => '');
+}
+function fpFotoSrc(ph) { return !ph ? '' : (ph.d || fpFotoMem.get(ph.k) || ''); }
+async function fpFotoDe(ph) { return !ph ? '' : (ph.d || await fpFotoGet(ph.k)); }
+// Todas las fotos de un registro (las de la carga y las de cada daño)
+function fpFotosDe(f) {
+  const out = [];
+  ((f && f.danos) || []).forEach((dn, i) => { if(dn.foto) out.push({ ph: dn.foto, ref: 'D' + (i + 1) }); });
+  ((f && f.fotos) || []).forEach((ph, i) => out.push({ ph, ref: 'F' + (i + 1) }));
+  return out;
+}
+// Lista para mandar a la computadora: con los datos de cada foto adentro
+async function fpListaCompleta(cotId) {
+  const l = JSON.parse(JSON.stringify(fpLista(cotId)));
+  for(const f of l) {
+    for(const ph of (f.fotos || [])) { ph.d = await fpFotoDe(ph); }
+    for(const dn of (f.danos || [])) { if(dn.foto) dn.foto.d = await fpFotoDe(dn.foto); }
+  }
+  return l;
+}
+// Pinta las miniaturas que esperan su foto (data-fpk)
+function fpHidratar(root) {
+  (root || document).querySelectorAll('img[data-fpk]').forEach(im => { const k = im.getAttribute('data-fpk'); im.removeAttribute('data-fpk'); fpFotoGet(k).then(v => { if(v) im.src = v; }); });
+}
+function fpImgTag(ph, alto, ref) {
+  const src = fpFotoSrc(ph);
+  return '<span style="display:inline-block;text-align:center;margin:0 6px 6px 0;vertical-align:top"><img ' + (src ? 'src="' + src + '"' : 'data-fpk="' + fpEsc(ph.k || '') + '"') + ' onclick="if(this.src)verFotoCompleta(this.src)" style="height:' + alto + 'px;max-width:' + Math.round(alto * 1.5) + 'px;border-radius:6px;object-fit:cover;background:#0f1c2c;cursor:pointer;display:block">'
+    + (ref ? '<span style="font-size:10px;color:#b0c4d8">' + fpEsc(ref) + ' · ' + fpHora(ph.fechaHora) + '</span>' : '') + '</span>';
+}
+
+// Ubicación del celular (pide el permiso la primera vez)
+function fpUbicacion(ms) {
+  ms = ms || 15000;
+  return new Promise(res => {
+    if(!navigator.geolocation) return res({ ok: false, motivo: 'sinGps' });
+    let listo = false;
+    const fin = v => { if(!listo) { listo = true; clearTimeout(tm); res(v); } };
+    const tm = setTimeout(() => fin({ ok: false, motivo: 'tiempo' }), ms);
+    try {
+      navigator.geolocation.getCurrentPosition(
+        p => fin({ ok: true, lat: +(+p.coords.latitude).toFixed(6), lng: +(+p.coords.longitude).toFixed(6), prec: Math.round(+p.coords.accuracy || 0) }),
+        e => fin({ ok: false, motivo: (e && e.code === 1) ? 'negado' : 'nodisp' }),
+        { enableHighAccuracy: true, timeout: ms, maximumAge: 60000 });
+    } catch(e) { fin({ ok: false, motivo: 'nodisp' }); }
+  });
+}
+const FP_MOTIVO = { negado: ['permiso de ubicación negado', 'location permission denied'], sinGps: ['el celular no da ubicación', 'device has no location'], tiempo: ['no se obtuvo a tiempo', 'not obtained in time'], nodisp: ['ubicación no disponible', 'location unavailable'] };
+function fpUbicTxt(f, en) {
+  if(f && f.ubic && isFinite(f.ubic.lat)) return (+f.ubic.lat).toFixed(5) + ', ' + (+f.ubic.lng).toFixed(5) + (f.ubic.prec ? ' (±' + f.ubic.prec + ' m)' : '');
+  const m = FP_MOTIVO[f && f.ubicMotivo]; return (en ? 'No location' : 'Sin ubicación') + (m ? ' (' + m[en ? 1 : 0] + ')' : '');
+}
+function fpMapsUrl(f) { return (f && f.ubic && isFinite(f.ubic.lat)) ? 'https://www.google.com/maps?q=' + f.ubic.lat + ',' + f.ubic.lng : ''; }
+function fpFH(iso, en) {
+  const d = new Date(iso); if(isNaN(d)) return '—';
+  try { return d.toLocaleString(en ? 'en-US' : 'es-US', { day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }); } catch(e) { return d.toISOString(); }
+}
+function fpHora(iso) { const d = new Date(iso); if(isNaN(d)) return ''; try { return d.toLocaleTimeString('es-US', { hour: 'numeric', minute: '2-digit' }); } catch(e) { return ''; } }
+function fpQuienTxt(f, en) { return f.tipo === 'recoge' ? (en ? 'Handed over by' : 'Entregó') : (en ? 'Received by' : 'Recibió'); }
+function fpTipoTxt(f, en) { return f.tipo === 'recoge' ? (en ? 'Pickup' : 'Recogida') : (en ? 'Delivery' : 'Entrega'); }
+function fpEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]); }
+// Texto que acepta quien firma (borrador para que el dueño lo revise)
+function fpDeclaracion(f, en) {
+  const nom = (f.nombre || '').trim() || (en ? 'the undersigned' : 'quien firma');
+  const pz = (f.piezas !== '' && f.piezas != null) ? (en ? f.piezas + ' pieces' : f.piezas + ' piezas') : (en ? 'the load' : 'la carga');
+  const emp = (typeof CFG !== 'undefined' && CFG && CFG.nombre) || 'Mudanzas Express LA';
+  const avisa = (f.aviso || '').trim();
+  const nD = (f.danos || []).length;
+  if(f.tipo === 'recoge') {
+    if(nD) return en
+      ? 'I, ' + nom + ', hand over ' + pz + ' at this address. Before leaving, ' + (avisa ? avisa + ' of ' : '') + emp + ' showed me and told me about the ' + nD + ' pre-existing damage item' + (nD > 1 ? 's' : '') + ' listed with photos. I accept that the load leaves in that condition, and I am responsible for what I sign.'
+      : 'Yo, ' + nom + ', entrego ' + pz + ' en esta dirección. Antes de salir, ' + (avisa ? avisa + ' de ' : '') + emp + ' me mostró y me avisó ' + (nD > 1 ? 'de los ' + nD + ' daños' : 'del daño') + ' que ya tenía la carga, anotado' + (nD > 1 ? 's' : '') + ' con foto. Acepto que la carga sale en ese estado y soy responsable de lo que firmo.';
+    return en
+      ? 'I, ' + nom + ', hand over ' + pz + ' at this address. I checked the load' + (avisa ? ' with ' + avisa : '') + ' of ' + emp + ' before leaving and reported no pre-existing damage. I am responsible for what I sign.'
+      : 'Yo, ' + nom + ', entrego ' + pz + ' en esta dirección. Revisé la carga' + (avisa ? ' con ' + avisa : '') + ' de ' + emp + ' antes de salir y no reporté daños previos. Soy responsable de lo que firmo.';
+  }
+  const nota = (f.nota || '').trim();
+  return en
+    ? 'I, ' + nom + ', receive ' + pz + ' at this address' + (nota ? ' with these remarks: ' + nota : ', complete and with no remarks') + '. I am responsible for what I sign.'
+    : 'Yo, ' + nom + ', recibo ' + pz + ' en esta dirección' + (nota ? ' con estas observaciones: ' + nota : (f.piezas !== '' && f.piezas != null ? ', completas y sin observaciones' : ', completa y sin observaciones')) + '. Soy responsable de lo que firmo.';
+}
+
+// ---------- App de campo: tarjeta con un botón por dirección ----------
+function fpPintar(t) {
+  const card = document.getElementById('campo-firmas-card'), lista = document.getElementById('campo-firmas-lista'), prog = document.getElementById('campo-firmas-prog');
+  if(!card || !lista) return;
+  if(!fpAplica(t)) { card.style.display = 'none'; lista.innerHTML = ''; return; }
+  const puntos = fpPuntos(t), h = fpLeer(t.cotId);
+  const hechas = puntos.filter(p => h[p.id]).length;
+  card.style.display = '';
+  if(prog) { prog.textContent = hechas + ' de ' + puntos.length; prog.style.color = hechas === puntos.length ? '#6ee7b7' : '#EF9F27'; }
+  lista.innerHTML = puntos.map(p => {
+    const f = h[p.id], idq = "'" + p.id + "'", domId = 'fp-det-' + p.id.replace('|', '-');
+    const cab = '<b style="color:#7ab8d8">' + p.n + '. ' + fpEsc(p.etq) + '</b> <span style="color:#b0c4d8">· ' + fpEsc(p.dir || '—') + '</span>';
+    if(!f) {
+      const txt = p.tipo === 'recoge' ? '📦 Recoger' + (p.esperadas ? ' ' + p.esperadas + ' piezas' : '') + ': fotos, daños y firma' : '🏠 Entregar' + (p.esperadas ? ' ' + p.esperadas + ' piezas' : '') + ': quién recibe y firma';
+      return '<div style="border:1px solid #2a3a4a;border-radius:10px;padding:8px 10px;margin-bottom:8px;background:#1a2535"><div style="font-size:12px;line-height:1.4">' + cab + '</div>'
+        + '<button type="button" onclick="fpAbrir(' + idq + ')" style="width:100%;margin-top:6px;padding:10px;border-radius:8px;border:1px solid ' + (p.tipo === 'recoge' ? '#EF9F27;background:#EF9F2718;color:#fcd34d' : '#1D9E75;background:#1D9E7520;color:#6ee7b7') + ';font-weight:700;font-size:14px;cursor:pointer">' + txt + '</button></div>';
+    }
+    const dif = (p.esperadas && f.piezas !== '' && f.piezas != null && +f.piezas !== p.esperadas) ? ' <span style="color:#fcd34d">⚠️ ' + f.piezas + ' de ' + p.esperadas + '</span>' : '';
+    const nF = (f.fotos || []).length, nD = (f.danos || []).length;
+    const extra = (nF ? ' · 📷' + nF : '') + (nD ? ' · <span style="color:#fcd34d">⚠️' + nD + ' daño' + (nD > 1 ? 's' : '') + '</span>' : '');
+    return '<div style="border:1px solid #1D9E75;border-radius:10px;margin-bottom:8px;background:#1a2535">'
+      + '<div onclick="fpToggle(\'' + domId + '\', this)" style="padding:8px 10px;font-size:12.5px;cursor:pointer;line-height:1.4">✅ <b style="color:#6ee7b7">' + p.n + '. ' + fpEsc(p.etq) + ' · ' + fpTipoTxt(f) + '</b> — ' + fpQuienTxt(f) + ': <b>' + fpEsc(f.nombre) + '</b> · ' + fpHora(f.fechaHora) + extra + dif + ' <span class="fp-fl" style="float:right;color:#7ab8d8">▸</span></div>'
+      + '<div id="' + domId + '" style="display:none;padding:0 10px 10px;font-size:12px;color:#b0c4d8;line-height:1.55">'
+      + '<div>' + fpEsc(p.dir || '—') + '</div>'
+      + (f.rol ? '<div>Relación o puesto: <b>' + fpEsc(f.rol) + '</b></div>' : '')
+      + (f.aviso ? '<div>Revisó y avisó: <b>' + fpEsc(f.aviso) + '</b></div>' : '')
+      + (f.piezas !== '' && f.piezas != null ? '<div>Piezas: <b>' + fpEsc(f.piezas) + '</b>' + (p.esperadas ? ' de ' + p.esperadas : '') + '</div>' : '')
+      + '<div>🕐 ' + fpEsc(fpFH(f.fechaHora)) + '</div>'
+      + '<div>📍 ' + fpEsc(fpUbicTxt(f)) + '</div>'
+      + (f.nota ? '<div>📝 ' + fpEsc(f.nota) + '</div>' : '')
+      + (nD ? '<div style="color:#fcd34d;margin-top:4px">⚠️ Daños que ya tenía:</div>' + f.danos.map((dn, i) => '<div>D' + (i + 1) + '. <b>' + fpEsc(dn.articulo) + '</b>' + (dn.desc ? ': ' + fpEsc(dn.desc) : '') + '</div>').join('') : '')
+      + (nF || nD ? '<div style="margin-top:6px">' + fpFotosDe(f).map(x => fpImgTag(x.ph, 54, x.ref)).join('') + '</div>' : '')
+      + (f.firma ? '<img src="' + f.firma + '" alt="Firma" style="display:block;margin-top:6px;max-width:220px;width:100%;border-radius:6px;background:#fff">' : '')
+      + '<button type="button" onclick="fpAbrir(' + idq + ', true)" style="margin-top:8px;padding:7px 12px;border-radius:8px;border:1px solid #33445E;background:none;color:#b0c4d8;font-size:12px;cursor:pointer">↺ Corregir y volver a firmar</button>'
+      + '</div></div>';
+  }).join('');
+  fpHidratar(lista);
+}
+function fpToggle(domId, cab) {
+  const el = document.getElementById(domId); if(!el) return;
+  const abrir = el.style.display === 'none'; el.style.display = abrir ? '' : 'none';
+  const fl = cab && cab.querySelector('.fp-fl'); if(fl) fl.textContent = abrir ? '▾' : '▸';
+}
+
+// ---------- Formulario de una dirección (fotos, daños previos y firma) ----------
+let fpForm = null; // lo que se lleva en el formulario abierto
+function fpQuienEquipo(t) { let n = ''; try { const u = campoUsuario(); n = (u && (u.nombre || u.name)) || ''; } catch(e) {} return n || localStorage.getItem('campo_ayudante_nombre') || (t && t.choferNombre) || ''; }
+function fpAbrir(pid, rehacer) {
+  const t = trabajoActivo; if(!t) return;
+  const p = fpPuntos(t).find(x => x.id === pid); if(!p) return;
+  const h = fpLeer(t.cotId), prev = h[pid];
+  if(prev && rehacer && !confirm('Esta dirección ya tiene firma de ' + prev.nombre + '.\n\n¿Corregir y firmar de nuevo? Las fotos y los daños anotados se quedan.')) return;
+  const esRec = p.tipo === 'recoge';
+  const ubicP = fpUbicacion(15000); // se pide la ubicación desde que se abre, así ya está lista al firmar
+  const cands = [];
+  if(!esRec) p.de.forEach(k => { const f = h[k + '|recoge']; if(f && f.nombre && cands.indexOf(f.nombre) < 0) cands.push(f.nombre); });
+  fpForm = { t, p, esRec, ubic: null, fotos: prev ? JSON.parse(JSON.stringify(prev.fotos || [])) : [], danos: prev ? JSON.parse(JSON.stringify(prev.danos || [])) : [], fotoDano: null, destinoFoto: 'fotos' };
+  const ov = document.createElement('div');
+  ov.id = 'fp-overlay';
+  ov.style.cssText = 'position:fixed;inset:0;background:#000c;z-index:100010;display:flex;align-items:flex-start;justify-content:center;padding:10px;overflow:auto';
+  const inp = 'width:100%;padding:10px;border:1px solid #c8d3e0;border-radius:8px;font-size:15px;margin:4px 0 8px;color:#14243a;background:#fff;box-sizing:border-box';
+  const lbl = 'font-size:12px;font-weight:700;color:#0E524A';
+  const btnS = 'padding:9px 12px;border-radius:8px;font-weight:700;font-size:13.5px;cursor:pointer;';
+  const sec = 'border:1px solid #d6e4df;border-radius:10px;padding:8px 10px;margin:0 0 10px;background:#F5FAF8';
+  ov.innerHTML = '<div style="background:#fff;color:#14243a;border-radius:14px;padding:14px;width:100%;max-width:560px;margin-top:6px">'
+    + '<div style="font-weight:800;font-size:16px;color:#0E524A">' + (esRec ? '📦 Recoger en ' : '🏠 Entregar en ') + p.n + '. ' + fpEsc(p.etq) + '</div>'
+    + '<div style="font-size:12.5px;color:#55657a;margin:2px 0 10px">' + fpEsc(p.dir || '—') + '</div>'
+    // Fotos
+    + '<div style="' + sec + '"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:13px;color:#0E524A">📷 Fotos ' + (esRec ? 'de la carga al recogerla' : 'al entregar (opcional)') + ' (<span id="fp-nf">0</span>)</b>'
+    + '<button type="button" id="fp-btn-foto" style="' + btnS + 'border:1px solid #127868;background:#fff;color:#0E524A">📷 Tomar foto</button></div>'
+    + '<div id="fp-fotos" style="margin-top:6px"></div></div>'
+    // Daños previos (solo al recoger)
+    + (esRec ? '<div style="' + sec + ';border-color:#F1D3A8;background:#FFF8EE"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:13px;color:#8A5208">⚠️ Daños que ya tenía (<span id="fp-nd">0</span>)</b>'
+      + '<button type="button" id="fp-btn-dano" style="' + btnS + 'border:1px solid #EF9F27;background:#fff;color:#8A5208">➕ Agregar daño</button></div>'
+      + '<div style="font-size:11.5px;color:#8A5208;margin-top:2px">Anota con foto todo lo que ya venía dañado, antes de salir.</div>'
+      + '<div id="fp-danos" style="margin-top:6px"></div>'
+      + '<div id="fp-dano-form" style="display:none;margin-top:6px;border-top:1px dashed #F1D3A8;padding-top:6px">'
+      + '<label style="' + lbl + '">Artículo</label><input id="fp-dn-art" placeholder="Ej. tarima 2, cómoda, caja de azulejo" style="' + inp + '">'
+      + '<label style="' + lbl + '">Qué tiene</label><input id="fp-dn-desc" placeholder="Ej. esquina rota, rayón en la tapa, caja abierta" style="' + inp + '">'
+      + '<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><button type="button" id="fp-btn-dn-foto" style="' + btnS + 'border:1px solid #EF9F27;background:#fff;color:#8A5208">📷 Foto del daño</button><span id="fp-dn-foto-prev" style="font-size:12px;color:#55657a">Sin foto</span></div>'
+      + '<div style="display:flex;gap:8px"><button type="button" id="fp-dn-ok" style="' + btnS + 'flex:2;border:none;background:#EF9F27;color:#fff">Agregar a la lista</button><button type="button" id="fp-dn-cancel" style="' + btnS + 'flex:1;border:1px solid #c8d3e0;background:#fff;color:#14243a">Cancelar</button></div></div></div>'
+      + '<label style="' + lbl + '">Del equipo, quién revisó la carga y avisó</label><input id="fp-aviso" value="' + fpEsc(prev && prev.aviso != null ? prev.aviso : fpQuienEquipo(t)) + '" style="' + inp + '">' : '')
+    + '<input id="fp-file" type="file" accept="image/*" capture="environment" style="display:none">'
+    + '<label style="' + lbl + '">' + (esRec ? 'Nombre de quien entrega la carga' : 'Nombre de quien recibe') + '</label>'
+    + '<input id="fp-nom" autocomplete="off" value="' + fpEsc(prev ? prev.nombre : '') + '" style="' + inp + '">'
+    + cands.map(nm => '<button type="button" data-nom="' + fpEsc(nm) + '" class="fp-misma" style="width:100%;' + btnS + 'margin:0 0 8px;border:1px solid #127868;background:#E8F4F0;color:#0E524A">👤 Es la misma persona que entregó: ' + fpEsc(nm) + '</button>').join('')
+    + (esRec ? '' : '<label style="' + lbl + '">Relación o puesto (opcional)</label><input id="fp-rol" value="' + fpEsc(prev ? prev.rol || '' : '') + '" placeholder="Ej. dueño, encargado, recepción, familiar" style="' + inp + '">')
+    + '<label style="' + lbl + '">' + (esRec ? 'Piezas recogidas aquí' : 'Piezas entregadas aquí') + '</label><input id="fp-pz" type="number" min="0" inputmode="numeric" value="' + (prev && prev.piezas !== '' && prev.piezas != null ? prev.piezas : (p.esperadas || '')) + '" style="' + inp + '">'
+    + '<label style="' + lbl + '">' + (esRec ? 'Otra nota (opcional)' : 'Notas o daños al recibir (opcional)') + '</label>'
+    + '<input id="fp-nota" value="' + fpEsc(prev ? prev.nota || '' : '') + '" placeholder="' + (esRec ? 'Ej. el cliente pidió cuidado con la tarima 3' : 'Ej. todo completo, 1 caja golpeada') + '" style="' + inp + '">'
+    + '<div id="fp-decl" style="font-size:12.5px;line-height:1.5;background:#E8F4F0;border-left:4px solid #127868;border-radius:6px;padding:8px 10px;margin:2px 0 8px;color:#14243a"></div>'
+    + '<canvas id="fp-canvas" width="520" height="190" style="width:100%;height:170px;border:2px dashed #127868;border-radius:10px;touch-action:none;background:#fff;display:block"></canvas>'
+    + '<div style="font-size:11px;color:#6b7a90;text-align:center;margin:4px 0 6px">' + (esRec ? 'Firma de quien entrega la carga' : 'Firma de quien recibe') + '</div>'
+    + '<div id="fp-ubic" style="font-size:12px;color:#55657a;margin-bottom:10px">📍 Buscando la ubicación del celular...</div>'
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap">'
+    + '<button id="fp-ok" type="button" style="flex:2;padding:12px;border:none;border-radius:10px;background:#127868;color:#fff;font-weight:800;font-size:15px;cursor:pointer">✅ Guardar firma</button>'
+    + '<button id="fp-limpiar" type="button" style="flex:1;padding:12px;border:1px solid #c8d3e0;border-radius:10px;background:#fff;color:#14243a;cursor:pointer">Borrar firma</button>'
+    + '<button id="fp-cancelar" type="button" style="flex:1;padding:12px;border:1px solid #c8d3e0;border-radius:10px;background:#fff;color:#14243a;cursor:pointer">Cancelar</button></div></div>';
+  document.body.appendChild(ov);
+  const $q = s => ov.querySelector(s);
+  ov.querySelectorAll('.fp-misma').forEach(b => b.onclick = () => { $q('#fp-nom').value = b.getAttribute('data-nom'); const r = $q('#fp-rol'); if(r && !r.value) r.value = 'misma persona que entregó'; fpFormPintar(); });
+  ['#fp-nom', '#fp-pz', '#fp-nota', '#fp-aviso'].forEach(s => { const el = $q(s); if(el) el.addEventListener('input', fpFormPintar); });
+  $q('#fp-btn-foto').onclick = () => { fpForm.destinoFoto = 'fotos'; $q('#fp-file').click(); };
+  $q('#fp-file').onchange = e => { const fl = e.target.files && e.target.files[0]; e.target.value = ''; if(!fl) return; const rd = new FileReader(); rd.onload = () => fpFormFoto(rd.result, fpForm.destinoFoto); rd.readAsDataURL(fl); };
+  if(esRec) {
+    $q('#fp-btn-dano').onclick = () => { $q('#fp-dano-form').style.display = ''; $q('#fp-dn-art').focus(); };
+    $q('#fp-btn-dn-foto').onclick = () => { fpForm.destinoFoto = 'dano'; $q('#fp-file').click(); };
+    $q('#fp-dn-cancel').onclick = () => { fpForm.fotoDano = null; $q('#fp-dano-form').style.display = 'none'; $q('#fp-dn-art').value = ''; $q('#fp-dn-desc').value = ''; $q('#fp-dn-foto-prev').textContent = 'Sin foto'; };
+    $q('#fp-dn-ok').onclick = () => fpFormAgregarDano();
+  }
+  ubicP.then(u => { if(fpForm) fpForm.ubic = u; const el = $q('#fp-ubic'); if(el) { el.textContent = u.ok ? '📍 Ubicación lista (±' + u.prec + ' m)' : '📍 ' + fpUbicTxt({ ubicMotivo: u.motivo }) + '. Se puede firmar de todos modos.'; el.style.color = u.ok ? '#127868' : '#B06810'; } });
+  fpFormPintar();
+  const cv = $q('#fp-canvas'), cx = cv.getContext('2d');
+  let dib = false, hay = false;
+  cx.lineWidth = 2.6; cx.lineCap = 'round'; cx.lineJoin = 'round'; cx.strokeStyle = '#0F2F57';
+  const pos = e => { const r = cv.getBoundingClientRect(); const q = e.touches ? e.touches[0] : e; return { x: (q.clientX - r.left) * cv.width / (r.width || cv.width), y: (q.clientY - r.top) * cv.height / (r.height || cv.height) }; };
+  const ini = e => { e.preventDefault(); dib = true; const q = pos(e); cx.beginPath(); cx.moveTo(q.x, q.y); };
+  const mov = e => { if(!dib) return; e.preventDefault(); const q = pos(e); cx.lineTo(q.x, q.y); cx.stroke(); hay = true; };
+  const fin = () => { dib = false; };
+  cv.addEventListener('mousedown', ini); cv.addEventListener('mousemove', mov); window.addEventListener('mouseup', fin);
+  cv.addEventListener('touchstart', ini, { passive: false }); cv.addEventListener('touchmove', mov, { passive: false }); cv.addEventListener('touchend', fin);
+  $q('#fp-limpiar').onclick = () => { cx.clearRect(0, 0, cv.width, cv.height); hay = false; };
+  $q('#fp-cancelar').onclick = () => { ov.remove(); fpForm = null; };
+  $q('#fp-ok').onclick = async () => {
+    const fechaHora = new Date().toISOString(); // hora exacta del momento en que se firma
+    const reg = fpFormLeer();
+    if(!reg.nombre) { alert(esRec ? 'Escribe el nombre de quien entrega la carga.' : 'Escribe el nombre de quien recibe.'); return; }
+    if(esRec && reg.danos.length && !reg.aviso) { alert('Escribe quién del equipo avisó de los daños.'); return; }
+    if(!hay && !window._fpPrueba) { alert('Falta la firma.'); return; }
+    if($q('#fp-dano-form') && $q('#fp-dano-form').style.display !== 'none' && ($q('#fp-dn-art').value || '').trim() && !confirm('Hay un daño escrito que no agregaste a la lista.\n\n¿Guardar sin ese daño?')) return;
+    if(esRec && !reg.fotos.length && !confirm('No tomaste fotos de la carga.\n\nLas fotos te protegen si alguien reclama después. ¿Guardar sin fotos?')) return;
+    if(p.esperadas && reg.piezas !== '' && reg.piezas !== p.esperadas && !confirm('Se esperaban ' + p.esperadas + ' piezas y anotaste ' + reg.piezas + '.\n\n¿Guardar así? (Conviene escribir en la nota qué faltó o qué sobró.)')) return;
+    const bt = $q('#fp-ok'); bt.disabled = true; bt.textContent = '⏳ Guardando...';
+    const u = fpForm.ubic || await ubicP;
+    let img = '';
+    try {
+      const out = document.createElement('canvas'); out.width = 400; out.height = 146;
+      const o = out.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, out.width, out.height); o.drawImage(cv, 0, 0, out.width, out.height);
+      img = out.toDataURL('image/jpeg', 0.75);
+    } catch(e) { img = ''; }
+    Object.assign(reg, { id: pid, key: p.key, n: p.n, etq: p.etq, etqEn: p.etqEn, dir: p.dir, tipo: p.tipo, esperadas: p.esperadas || 0, firma: img, fechaHora,
+      ubic: u && u.ok ? { lat: u.lat, lng: u.lng, prec: u.prec } : null, ubicMotivo: u && !u.ok ? u.motivo : '' });
+    if(cands.indexOf(reg.nombre) >= 0) reg.misma = true;
+    reg.declaracion = fpDeclaracion(reg);
+    const h2 = fpLeer(t.cotId); h2[pid] = reg;
+    if(!fpGuardar(t.cotId, h2)) { bt.disabled = false; bt.textContent = '✅ Guardar firma'; return; }
+    ov.remove(); fpForm = null;
+    fpPintar(t);
+    try { toastV('✅ Firma guardada · ' + fpHora(fechaHora) + (reg.ubic ? ' · con ubicación' : ' · sin ubicación'), reg.ubic ? '#1D9E75' : '#EF9F27'); } catch(e) {}
+  };
+}
+function fpFormLeer() {
+  const ov = document.getElementById('fp-overlay'), $q = s => ov && ov.querySelector(s), v = s => { const el = $q(s); return el ? (el.value || '').trim() : ''; };
+  const pzTxt = v('#fp-pz');
+  return { nombre: v('#fp-nom'), rol: v('#fp-rol'), aviso: fpForm && fpForm.esRec ? v('#fp-aviso') : '', piezas: pzTxt === '' ? '' : Math.max(0, parseInt(pzTxt, 10) || 0), nota: v('#fp-nota'),
+    fotos: fpForm ? fpForm.fotos.slice() : [], danos: fpForm ? fpForm.danos.slice() : [], tipo: fpForm ? fpForm.p.tipo : '' };
+}
+function fpFormPintar() {
+  const ov = document.getElementById('fp-overlay'); if(!ov || !fpForm) return;
+  const $q = s => ov.querySelector(s);
+  $q('#fp-nf').textContent = fpForm.fotos.length;
+  $q('#fp-fotos').innerHTML = fpForm.fotos.map((ph, i) => '<span style="position:relative;display:inline-block">' + fpImgTag(ph, 56, 'F' + (i + 1)) + '<button type="button" onclick="fpFormQuitar(\'fotos\',' + i + ')" style="position:absolute;top:-6px;right:0;width:22px;height:22px;border-radius:50%;border:none;background:#E24B4A;color:#fff;font-size:12px;cursor:pointer">✕</button></span>').join('');
+  if(fpForm.esRec) {
+    $q('#fp-nd').textContent = fpForm.danos.length;
+    $q('#fp-danos').innerHTML = fpForm.danos.map((dn, i) => '<div style="display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid #F1D3A8;font-size:13px">'
+      + (dn.foto ? fpImgTag(dn.foto, 40) : '<span style="font-size:11px;color:#B06810">sin foto</span>')
+      + '<div style="flex:1"><b>D' + (i + 1) + '. ' + fpEsc(dn.articulo) + '</b>' + (dn.desc ? '<div style="font-size:12px;color:#55657a">' + fpEsc(dn.desc) + '</div>' : '') + '</div>'
+      + '<button type="button" onclick="fpFormQuitar(\'danos\',' + i + ')" style="border:none;background:none;color:#E24B4A;font-size:16px;cursor:pointer">✕</button></div>').join('');
+  }
+  $q('#fp-decl').innerHTML = '<b>Lo que acepta al firmar:</b> ' + fpEsc(fpDeclaracion(fpFormLeer()));
+  fpHidratar(ov);
+}
+function fpFormQuitar(lista, i) { if(!fpForm) return; if(!confirm(lista === 'fotos' ? '¿Quitar esta foto?' : '¿Quitar este daño de la lista?')) return; fpForm[lista].splice(i, 1); fpFormPintar(); }
+// Guarda una foto (ya leída) en el celular: la achica, le pone fecha, hora y ubicación
+async function fpFormFoto(dataUrl, destino) {
+  if(!fpForm || !dataUrl) return;
+  let v = dataUrl;
+  try { if(typeof miniatura === 'function') v = await miniatura(dataUrl, 1000); } catch(e) {}
+  const f = fpForm, k = 'fp_' + (f.t.cotId || 'x') + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const ok = await fpFotoPut(k, v);
+  const ph = { k, fechaHora: new Date().toISOString(), ubic: f.ubic && f.ubic.ok ? { lat: f.ubic.lat, lng: f.ubic.lng, prec: f.ubic.prec } : null };
+  if(!ok) ph.d = v; // sin IndexedDB: la foto se queda dentro del registro
+  if(fpForm !== f) return;
+  if(destino === 'dano') {
+    f.fotoDano = ph;
+    const ov = document.getElementById('fp-overlay'), el = ov && ov.querySelector('#fp-dn-foto-prev');
+    if(el) { el.innerHTML = fpImgTag(ph, 40) + ' Foto lista'; fpHidratar(el); }
+  } else { f.fotos.push(ph); fpFormPintar(); }
+}
+function fpFormAgregarDano() {
+  const ov = document.getElementById('fp-overlay'); if(!ov || !fpForm) return;
+  const art = (ov.querySelector('#fp-dn-art').value || '').trim(), desc = (ov.querySelector('#fp-dn-desc').value || '').trim();
+  if(!art) { alert('Escribe qué artículo tiene el daño.'); return; }
+  if(!fpForm.fotoDano && !confirm('Este daño no tiene foto.\n\nLa foto es la mejor prueba. ¿Agregarlo sin foto?')) return;
+  fpForm.danos.push({ articulo: art, desc, foto: fpForm.fotoDano || null, fechaHora: new Date().toISOString() });
+  fpForm.fotoDano = null;
+  ov.querySelector('#fp-dn-art').value = ''; ov.querySelector('#fp-dn-desc').value = ''; ov.querySelector('#fp-dn-foto-prev').textContent = 'Sin foto';
+  ov.querySelector('#fp-dano-form').style.display = 'none';
+  fpFormPintar();
+}
+
+// ---------- Computadora: ver las firmas del trabajo ----------
+function fpDeCot(c) { const l = (c && c.firmasParadas && c.firmasParadas.length ? c.firmasParadas : null) || (c && c.datosCampo && c.datosCampo.firmasParadas) || []; return Array.isArray(l) ? l.slice().sort(fpOrden) : []; }
+function fpBotonAdmin(c) {
+  const l = fpDeCot(c); if(!l.length) return '';
+  const nD = l.reduce((s, f) => s + (f.danos || []).length, 0);
+  return '<button class="btn btn-sm" onclick="fpVerAdmin(\'' + c.id + '\')">✍️ Firmas por dirección (' + l.length + ')' + (nD ? ' · ⚠️ ' + nD + ' daño' + (nD > 1 ? 's' : '') + ' previo' + (nD > 1 ? 's' : '') : '') + '</button>';
+}
+function fpVerAdmin(id) {
+  const c = (getData().cots || []).find(x => x.id === id); if(!c) return;
+  const l = fpDeCot(c);
+  const ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;background:#000b;z-index:100005;overflow:auto;padding:16px';
+  ov.onclick = e => { if(e.target === ov) ov.remove(); };
+  ov.innerHTML = '<div class="card" style="max-width:680px;margin:20px auto">'
+    + '<div class="card-title" style="display:flex;justify-content:space-between;align-items:center">✍️ Firmas en cada dirección — ' + fpEsc(c.id) + '<button class="btn btn-sm" id="fp-adm-cerrar">✕</button></div>'
+    + (l.length ? l.map(f => {
+      const url = fpMapsUrl(f), fotos = fpFotosDe(f);
+      return '<div style="border:1px solid #2a3a4a;border-radius:10px;padding:10px;margin-bottom:10px">'
+        + '<div style="display:flex;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:220px;font-size:13px;line-height:1.6">'
+        + '<div style="font-weight:700;color:' + (f.tipo === 'recoge' ? '#fcd34d' : '#6ee7b7') + '">' + f.n + '. ' + fpEsc(f.etq) + ' · ' + fpTipoTxt(f) + '</div>'
+        + '<div style="color:#b0c4d8">' + fpEsc(f.dir || '—') + '</div>'
+        + '<div>' + fpQuienTxt(f) + ': <b>' + fpEsc(f.nombre) + '</b>' + (f.rol ? ' (' + fpEsc(f.rol) + ')' : '') + '</div>'
+        + (f.aviso ? '<div>Revisó y avisó (equipo): <b>' + fpEsc(f.aviso) + '</b></div>' : '')
+        + (f.piezas !== '' && f.piezas != null ? '<div>Piezas: <b>' + fpEsc(f.piezas) + '</b>' + (f.esperadas ? ' de ' + f.esperadas : '') + (f.esperadas && +f.piezas !== +f.esperadas ? ' ⚠️' : '') + '</div>' : '')
+        + '<div>🕐 ' + fpEsc(fpFH(f.fechaHora)) + '</div>'
+        + '<div>📍 ' + (url ? '<a href="' + url + '" target="_blank" rel="noopener" style="color:#7ab8d8">' + fpEsc(fpUbicTxt(f)) + '</a>' : fpEsc(fpUbicTxt(f))) + '</div>'
+        + (f.nota ? '<div>📝 ' + fpEsc(f.nota) + '</div>' : '')
+        + '</div>'
+        + (f.firma ? '<img src="' + f.firma + '" alt="Firma" style="height:80px;border-radius:8px;background:#fff;border:1px solid #2a3a4a">' : '')
+        + '</div>'
+        + ((f.danos || []).length ? '<div style="margin-top:6px;font-size:13px"><b style="color:#fcd34d">⚠️ Daños que ya tenía antes de salir:</b>' + f.danos.map((dn, i) => '<div>D' + (i + 1) + '. <b>' + fpEsc(dn.articulo) + '</b>' + (dn.desc ? ': ' + fpEsc(dn.desc) : '') + (dn.foto ? '' : ' <span style="color:#b0c4d8">(sin foto)</span>') + '</div>').join('') + '</div>' : '')
+        + '<div style="margin-top:6px;font-size:12px;color:#b0c4d8;font-style:italic">' + fpEsc(f.declaracion || fpDeclaracion(f)) + '</div>'
+        + (fotos.length ? '<div style="margin-top:8px">' + fotos.map(x => fpImgTag(x.ph, 70, x.ref)).join('') + '</div>' : '')
+        + '</div>';
+    }).join('') : '<div class="empty-state"><p>Este trabajo no tiene firmas por dirección.</p></div>')
+    + '</div>';
+  document.body.appendChild(ov);
+  const bc = ov.querySelector('#fp-adm-cerrar'); if(bc) bc.onclick = () => ov.remove();
+  fpHidratar(ov);
+}
+
+// ---------- Recibo PDF: firmas, daños previos y fotos de cada dirección ----------
+function fpPdfFirmas(doc, c, y, en, NAVY, TINT2) {
+  const l = fpDeCot(c); if(!l.length) return y;
+  const YMAX = 276, X = 12, W = 186;
+  const nueva = () => { doc.addPage(); return 20; };
+  // alto aproximado de la parte de una dirección (para no dejar el título solo al final de la hoja)
+  const altoDe = f => { doc.setFontSize(7); const nl = doc.splitTextToSize(fpDeclaracion(f, en), W - 8).length, nf = fpFotosDe(f).length;
+    return 7 + Math.max((5 + (f.aviso ? 1 : 0) + (f.nota ? 1 : 0)) * 3.4, 23) + ((f.danos || []).length ? 5 + f.danos.length * 3.4 : 0) + nl * 3.2 + 4 + (nf ? 5 + Math.ceil(Math.min(nf, 12) / 6) * 22 : 0) + 4; };
+  if(y + 8 + Math.min(altoDe(l[0]), 120) > YMAX) y = nueva();
+  doc.setFillColor(NAVY[0], NAVY[1], NAVY[2]); doc.rect(X, y - 4, W, 8, 'F');
+  doc.setFont('helvetica', 'bold'); doc.setTextColor(255, 255, 255); doc.setFontSize(8.5);
+  doc.text(en ? 'SIGNATURES, PHOTOS AND CONDITION AT EACH ADDRESS' : 'FIRMAS, FOTOS Y ESTADO DE LA CARGA EN CADA DIRECCIÓN', 16, y + 0.5); y += 7;
+  const ancho = (t, w) => doc.splitTextToSize(String(t || ''), w);
+  l.forEach(f => {
+    const tw = 122, fotos = fpFotosDe(f), danos = f.danos || [];
+    doc.setFontSize(7);
+    const decl = ancho(fpDeclaracion(f, en), W - 8);
+    const lineasTxt = 5 + (f.aviso ? 1 : 0) + (f.nota ? 1 : 0);
+    const hCab = 7 + Math.max(lineasTxt * 3.4, 23);
+    const hDan = danos.length ? 5 + danos.length * 3.4 : 0;
+    const hDec = decl.length * 3.2 + 4;
+    const filas = Math.ceil(Math.min(fotos.length, 12) / 6), hFot = fotos.length ? 5 + filas * 22 : 0;
+    const hTot = hCab + hDan + hDec + hFot + 4;
+    if(y + Math.min(hTot, 120) > YMAX) y = nueva();
+    const y0 = y;
+    // Encabezado de la dirección
+    doc.setFillColor(232, 244, 240); doc.rect(X, y, W, 6, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8);
+    if(f.tipo === 'recoge') doc.setTextColor(176, 104, 16); else doc.setTextColor(18, 120, 104);
+    doc.text(ancho(f.n + '. ' + (en ? (f.etqEn || f.etq) : f.etq) + ' — ' + fpTipoTxt(f, en) + '  ·  ' + (f.dir || '—'), W - 6)[0], X + 3, y + 4.2);
+    y += 10;
+    // Datos (izquierda) y firma (derecha)
+    let ty = y; doc.setTextColor(30, 30, 30); doc.setFontSize(7.4);
+    const fila = (lbl, val, link) => {
+      doc.setFont('helvetica', 'bold'); doc.text(lbl, X + 3, ty);
+      const lw = doc.getTextWidth(lbl + ' ');
+      doc.setFont('helvetica', 'normal');
+      const t = ancho(val, tw - lw)[0] || '';
+      if(link) { doc.setTextColor(18, 120, 104); try { doc.textWithLink(t, X + 3 + lw, ty, { url: link }); } catch(e) { doc.text(t, X + 3 + lw, ty); } doc.setTextColor(30, 30, 30); }
+      else doc.text(t, X + 3 + lw, ty);
+      ty += 3.4;
+    };
+    fila(fpQuienTxt(f, en) + ':', f.nombre + (f.rol ? ' (' + f.rol + ')' : ''));
+    if(f.aviso) fila(en ? 'Checked and notified by (crew):' : 'Revisó y avisó (equipo):', f.aviso);
+    fila(en ? 'Pieces:' : 'Piezas:', (f.piezas !== '' && f.piezas != null ? f.piezas : '—') + (f.esperadas && f.piezas !== '' && +f.piezas !== +f.esperadas ? (en ? ' of ' : ' de ') + f.esperadas + (en ? ' expected' : ' esperadas') : ''));
+    fila(en ? 'Date and time:' : 'Fecha y hora:', fpFH(f.fechaHora, en));
+    fila(en ? 'Phone location:' : 'Ubicación del celular:', fpUbicTxt(f, en), fpMapsUrl(f));
+    fila(en ? 'Photos:' : 'Fotos:', fotos.length ? fotos.length + (en ? ' (shown below)' : ' (abajo)') : (en ? 'none' : 'ninguna'));
+    if(f.nota) fila(en ? 'Note:' : 'Nota:', f.nota);
+    const ix = X + W - 58, iy = y - 3;
+    doc.setFillColor(255, 255, 255); doc.setDrawColor(210, 226, 220); doc.roundedRect(ix, iy, 55, 24, 1.2, 1.2, 'FD');
+    if(f.firma) { try { doc.addImage(f.firma, 'JPEG', ix + 2, iy + 1.5, 51, 15.5); } catch(e) { try { doc.addImage(f.firma, 'PNG', ix + 2, iy + 1.5, 51, 15.5); } catch(e2) {} } }
+    doc.setDrawColor(150, 160, 170); doc.line(ix + 3, iy + 18, ix + 52, iy + 18);
+    doc.setFontSize(6.2); doc.setTextColor(110, 118, 128); doc.text(ancho((en ? 'Signature: ' : 'Firma: ') + f.nombre, 50)[0], ix + 27.5, iy + 21.6, { align: 'center' });
+    y = Math.max(ty, iy + 26) + 1;
+    // Daños que ya tenía
+    if(danos.length) {
+      if(y + hDan > YMAX) y = nueva();
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(7.4); doc.setTextColor(176, 104, 16);
+      doc.text((en ? 'Pre-existing damage reported before leaving (' : 'Daños que ya tenía, avisados antes de salir (') + danos.length + '):', X + 3, y); y += 3.6;
+      doc.setFont('helvetica', 'normal'); doc.setTextColor(30, 30, 30);
+      danos.forEach((dn, i) => { doc.text(ancho('D' + (i + 1) + '. ' + dn.articulo + (dn.desc ? ': ' + dn.desc : '') + (dn.foto ? (en ? ' (photo D' : ' (foto D') + (i + 1) + ')' : (en ? ' (no photo)' : ' (sin foto)')), W - 10)[0], X + 6, y); y += 3.4; });
+      y += 1;
+    }
+    // Lo que acepta quien firma
+    if(y + hDec > YMAX) y = nueva();
+    doc.setFillColor(TINT2[0], TINT2[1], TINT2[2]); doc.rect(X + 2, y - 2.6, W - 4, decl.length * 3.2 + 2.4, 'F');
+    doc.setDrawColor(18, 120, 104); doc.setLineWidth(0.6); doc.line(X + 2, y - 2.6, X + 2, y - 0.2 + decl.length * 3.2); doc.setLineWidth(0.2);
+    doc.setFont('helvetica', 'italic'); doc.setFontSize(7); doc.setTextColor(40, 48, 58);
+    doc.text(decl, X + 5, y); y += decl.length * 3.2 + 2.5;
+    // Fotos
+    if(fotos.length) {
+      if(y + 27 > YMAX) y = nueva();
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(7.2); doc.setTextColor(60, 68, 78);
+      doc.text(en ? 'Photos (date, time):' : 'Fotos (fecha, hora):', X + 3, y); y += 2;
+      const bw = 29, bh = 19, gap = 2.3;
+      fotos.slice(0, 12).forEach((x, i) => {
+        const col = i % 6;
+        if(col === 0 && i > 0) y += bh + 3.5;
+        if(col === 0 && y + bh + 3 > YMAX) y = nueva();
+        const bx = X + 3 + col * (bw + gap);
+        doc.setFillColor(238, 242, 240); doc.rect(bx, y, bw, bh, 'F');
+        const src = fpFotoSrc(x.ph);
+        if(src) {
+          try {
+            const pr = doc.getImageProperties(src), r = Math.min(bw / pr.width, bh / pr.height);
+            const w = pr.width * r, hh = pr.height * r;
+            doc.addImage(src, 'JPEG', bx + (bw - w) / 2, y + (bh - hh) / 2, w, hh);
+          } catch(e) { try { doc.addImage(src, 'JPEG', bx, y, bw, bh); } catch(e2) {} }
+        }
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(5.8); doc.setTextColor(90, 98, 108);
+        doc.text(x.ref + ' · ' + fpFH(x.ph.fechaHora, en).replace(/:\d\d(\s|$)/, '$1'), bx + bw / 2, y + bh + 2.4, { align: 'center' });
+      });
+      y += bh + 4.5;
+      if(fotos.length > 12) { doc.setFontSize(6.6); doc.text((en ? '+' + (fotos.length - 12) + ' more photos in the job record.' : '+' + (fotos.length - 12) + ' fotos más en el registro del trabajo.'), X + 3, y); y += 3.5; }
+    }
+    // Línea entre direcciones
+    doc.setDrawColor(210, 226, 220); doc.line(X, y, X + W, y); y += 5;
+    void y0;
+  });
+  doc.setTextColor(30, 30, 30); doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5);
+  return y + 1;
+}
+try { fpLimpiarViejas(); } catch(e) {}
+
 
 // ===================== FIRMA =====================
 function initFirma() {
@@ -13677,7 +14793,12 @@ async function enviarTerminado() {
       if(!confirm('🔄 Falta la ÚLTIMA VUELTA: contar playo, cobijas, correas y diablitos, y revisar toda la casa.\n\nPresiona CANCELAR para hacerla ahora (ya te la abrí).\n\nAceptar = terminar SIN revisar (quedará anotado en el trabajo).')) return;
     }
   } catch(e) {}
+  try {
+    const _tf = trabajoActivo;
+    if(_tf && _tf.cotId === cotId && fpAplica(_tf)) { const _nf = fpFaltan(_tf); if(_nf > 0 && !confirm('✍️ Faltan ' + _nf + ' firma(s) en las direcciones (recoger o entregar).\n\nPresiona CANCELAR para hacerlas ahora.\n\nAceptar = terminar sin esas firmas.')) { switchTab('asignado'); setTimeout(() => { try { document.getElementById('campo-firmas-card').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch(e) {} }, 300); return; } }
+  } catch(e) {}
   document.getElementById('btn-terminar').disabled = true;
+  let _fpListaEnvio = []; try { _fpListaEnvio = await fpListaCompleta(cotId); } catch(e) { try { _fpListaEnvio = fpLista(cotId); } catch(e2) {} }
   mostrarEstado('terminar-status', '⏳ Enviando...', 'info');
 
   // Recoger 2da forma de pago si aplica
@@ -13718,6 +14839,7 @@ async function enviarTerminado() {
     cobroExtra: extraCampo(),
     detallesTrabajo: leerDetalles('campo-detalles'),
     firmaCliente: obtenerFirmaBase64(),
+    firmasParadas: _fpListaEnvio,
     horasTrabajadas,
     huboDificultad,
     ...campoHorario(),
@@ -13727,7 +14849,8 @@ async function enviarTerminado() {
   };
 
   // Guardar localmente como respaldo
-  localStorage.setItem('terminado_' + cotId, JSON.stringify(payload));
+  try { localStorage.setItem('terminado_' + cotId, JSON.stringify(payload)); }
+  catch(e) { try { localStorage.setItem('terminado_' + cotId, JSON.stringify(Object.assign({}, payload, { firmasParadas: fpLista(cotId) }))); } catch(e2) {} }
 
   // ── SINCRONIZACIÓN DIRECTA CON LA APP ADMIN ─────────────────────────────
   // Como es el mismo archivo y el mismo localStorage, escribimos directamente
@@ -13767,6 +14890,7 @@ async function enviarTerminado() {
           ultimaVuelta:   payload.ultimaVuelta || null,
           detallesTrabajo: leerDetalles('campo-detalles'),
           firmaCliente:   obtenerFirmaBase64(),
+          firmasParadas:  _fpListaEnvio,
           horasTrabajadas,
           huboDificultad,
           horaInicio: payload.horaInicio || '',
@@ -13813,7 +14937,7 @@ async function enviarTerminado() {
         }
       }
 
-      localStorage.setItem(adminKey, JSON.stringify(adminData));
+      localStorage.setItem(adminKey, typeof serializarDatos === 'function' ? serializarDatos(adminData) : JSON.stringify(adminData));
     }
   } catch(syncErr) {
     console.warn('Sync directo con admin falló (no crítico):', syncErr);
@@ -13838,6 +14962,7 @@ async function enviarTerminado() {
     try { jorTrabajoCobrado(cotId, horasTrabajadas); } catch(e) {}
     mostrarEstado('terminar-status', '✅ Trabajo terminado. Buscando el siguiente trabajo...', 'ok');
     borrarBorradorCampo();
+    try { localStorage.removeItem(fpClave(cotId)); } catch(e) {}
     document.getElementById('badge-terminar').style.display = '';
     // Limpiar trabajo activo localmente
     localStorage.removeItem('trabajoActivoCampo');
