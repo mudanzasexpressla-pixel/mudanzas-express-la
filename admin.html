@@ -422,7 +422,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
   <div class="logo">ME</div>
   <div>
     <div class="app-title">Mudanzas Express LA</div>
-    <div class="app-subtitle">Sistema de Gestión Profesional · v13.76</div>
+    <div class="app-subtitle">Sistema de Gestión Profesional · v13.77</div>
   </div>
   <div style="display:flex;align-items:center;gap:12px;margin-left:auto">
     <button onclick="toggleDarkMode()" id="btn-dark" title="Modo oscuro" style="background:none;border:none;font-size:20px;cursor:pointer;padding:4px">🌙</button>
@@ -624,6 +624,11 @@ table.data-table tr:hover td{background:#1A2A42!important}
       <div><label>Forma de pago aceptada</label>
         <select id="c-pago"><option>Zelle, Efectivo o Tarjeta</option><option>Zelle</option><option>Efectivo</option><option>Tarjeta</option></select>
       </div>
+    </div>
+    <!-- v13.77: anticipo para apartar la fecha -->
+    <div class="form-row" style="grid-template-columns:1fr 2fr;margin-bottom:10px">
+      <div><label>💵 Anticipo para apartar la fecha (% del total)</label><input id="c-anticipo" type="number" min="0" max="100" step="1" placeholder="20" oninput="anFormVivo('c')"></div>
+      <div id="c-anticipo-info" style="display:flex;align-items:flex-end;font-size:12.5px;font-weight:700;color:#1D9E75;padding-bottom:9px"></div>
     </div>
     <!-- v13.44: hora extra por escrito en cada cotización -->
     <div class="form-row" style="grid-template-columns:1fr 2fr;margin-bottom:10px">
@@ -853,6 +858,10 @@ table.data-table tr:hover td{background:#1A2A42!important}
     <div class="form-row">
       <div><label>¿Cómo se cobra?</label><select id="k-modo" onchange="calcCarga()"><option value="tarima">Por tarima (incluye millas)</option><option value="hora">Por hora (cajas, varias paradas, carga a mano)</option></select></div>
       <div><label>Forma de pago</label><select id="k-pago"><option>Zelle, Efectivo o Tarjeta</option><option>Zelle</option><option>Efectivo</option><option>Tarjeta</option><option>Factura semanal (Zelle)</option></select></div>
+    </div>
+    <div class="form-row" style="grid-template-columns:1fr 2fr">
+      <div><label>💵 Anticipo para apartar la fecha (% del total)</label><input id="k-anticipo" type="number" min="0" max="100" step="1" placeholder="20" oninput="anFormVivo('k')"></div>
+      <div id="k-anticipo-info" style="display:flex;align-items:flex-end;font-size:12.5px;font-weight:700;color:#1D9E75;padding-bottom:9px"></div>
     </div>
     <div id="k-panel-tarima">
       <div class="form-row three">
@@ -1363,6 +1372,37 @@ table.data-table tr:hover td{background:#1A2A42!important}
 </div>
 
 <!-- Modal agregar/editar vehículo -->
+<!-- v13.77: anticipo para apartar la fecha -->
+<div class="modal-overlay" id="m-anticipo">
+  <div class="modal" style="max-width:500px">
+    <div class="modal-title">💵 Anticipo para apartar la fecha</div>
+    <input type="hidden" id="an-id">
+    <div id="an-precio" style="font-size:13px;margin-bottom:10px;line-height:1.5"></div>
+    <div class="form-row">
+      <div><label>Porcentaje del total (%)</label><input type="number" id="an-pct" min="0" max="100" step="1" oninput="anModalVivo()"></div>
+      <div style="display:flex;align-items:flex-end;font-size:11.5px;color:#b0c4d8;padding-bottom:8px">0 = sin anticipo. Sale en la cotización y en el WhatsApp al cliente.</div>
+    </div>
+    <div id="an-vivo" style="font-weight:700;color:#1D9E75;margin:-2px 0 10px"></div>
+    <label style="display:flex;gap:8px;align-items:center;font-weight:700;margin:6px 0 10px;cursor:pointer"><input type="checkbox" id="an-pagado" onchange="anModalVivo()" style="width:auto;margin:0"> El cliente ya pagó el anticipo</label>
+    <div id="an-pago-box" style="display:none">
+      <div class="form-row">
+        <div><label>Monto recibido ($)</label><input type="number" id="an-monto" step="0.01" min="0" oninput="this.dataset.auto='';anModalVivo()"></div>
+        <div><label>Fecha en que pagó</label><input type="date" id="an-fecha"></div>
+      </div>
+      <div class="form-row">
+        <div><label>Forma de pago</label><select id="an-forma" onchange="anModalVivo()"><option>Zelle</option><option>Efectivo</option><option>Tarjeta</option></select></div>
+        <div><label>🔖 Referencia (opcional)</label><input type="text" id="an-ref" placeholder="Ej: referencia de Zelle"></div>
+      </div>
+      <div id="an-tj1" style="display:none"></div><input type="hidden" id="an-tipo-tj1">
+    </div>
+    <div style="font-size:11.5px;color:#b0c4d8;margin:8px 0 12px">Cuando ya está pagado, se descuenta del total: el celular cobra solo lo que falta, y al firmar y en el recibo sale lo que falta por pagar.</div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="anGuardar()">💾 Guardar</button>
+      <button class="btn btn-danger" onclick="anQuitar()">Quitar anticipo</button>
+      <button class="btn" onclick="cerrar('m-anticipo')">✕ Cancelar</button>
+    </div>
+  </div>
+</div>
 <div class="modal-overlay" id="m-vehiculo">
   <div class="modal" style="max-width:560px">
     <div class="modal-title" id="m-veh-title">🚛 Agregar vehículo</div>
@@ -1476,6 +1516,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
       <div><label>💳 Comisión por cobro con tarjeta (%)</label><input type="number" id="cfg-comision-pct" step="0.1" min="0" placeholder="2.6"><label style="margin-top:6px">+ cargo fijo por cobro ($)</label><input type="number" id="cfg-comision-fija" step="0.01" min="0" placeholder="0.10"><div style="font-size:11px;color:#b0c4d8;margin-top:3px">Chase al acercar la tarjeta: 2.6% + $0.10. Se anota sola en Gastos al terminar un trabajo cobrado con tarjeta. <a href="#" onclick="comisionesRecalcularTodas();return false;" style="color:#7ab8d8">Registrar las de trabajos anteriores</a></div></div>
       <div><label>💵 Tarifa por hora — ayudantes ($/hr)</label><input type="number" id="cfg-tarifa-ayudante" value="22.50" step="0.50" min="0" placeholder="22.50"><div style="font-size:11px;color:#b0c4d8;margin-top:3px">La app usa este valor para calcular el pago automático al terminar el cronómetro.</div></div>
     </div>
+    <div class="form-row"><div><label>💵 Anticipo para apartar la fecha (% del total)</label><input type="number" id="cfg-anticipo-pct" min="0" max="100" step="1" placeholder="20"><div style="font-size:11px;color:#b0c4d8;margin-top:3px">Se pone solo en cada cotización nueva y lo puedes cambiar en cada trabajo. 0 = sin anticipo.</div></div></div>
     <div style="font-size:12px;font-weight:700;color:#EF9F27;margin:6px 0">🏋️ Labor Only (solo mano de obra) — valores por defecto</div>
     <div class="form-row three">
       <div><label>Precio mínimo ($)</label><input type="number" id="cfg-labor-min" step="5" min="0" placeholder="190"></div>
@@ -1698,6 +1739,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
       <div><label>Monto cobrado ($)</label><input type="number" id="tm-monto" placeholder="0.00" step="0.01" oninput="calcResumenTerminar()"></div>
       <div><label>Propina ($)</label><input type="number" id="tm-propina" placeholder="0.00" step="0.01" oninput="calcResumenTerminar()"></div>
     </div>
+    <div id="tm-anticipo-info" style="display:none;font-size:12.5px;font-weight:700;color:#1D9E75;background:#1D9E7514;border:1px solid #1D9E75;border-radius:8px;padding:8px 10px;margin:-4px 0 10px;line-height:1.5"></div>
     <div class="form-row">
       <div><label>🤝 Descuento acordado al cobrar ($)</label><input type="number" id="tm-descuento" placeholder="0.00" step="0.01" min="0" oninput="calcResumenTerminar()"></div>
       <div style="display:flex;align-items:flex-end;font-size:11px;color:#b0c4d8;padding-bottom:6px">Se resta del monto cobrado. Úsalo si al final acordaron un precio menor con el cliente.</div>
@@ -2011,7 +2053,8 @@ function comisionHintTm() {
   const f = (document.getElementById('tm-pago') || {}).value || '';
   const _pEl = document.getElementById('tm-pago'), _lock = !!(_pEl && _pEl.disabled);
   if(!esTarjeta(f)) { el.style.display = 'none'; try { tjWidget('tm', 1, 0, false); } catch(e) {} return; }
-  const m = (parseFloat((document.getElementById('tm-monto') || {}).value) || 0) - (parseFloat((document.getElementById('tm-descuento') || {}).value) || 0) + (parseFloat((document.getElementById('tm-propina') || {}).value) || 0);
+  const _anTm = (function(){ try { return pagoEstadoAnticipo('tm'); } catch(e) { return 0; } })();
+  const m = -_anTm + (parseFloat((document.getElementById('tm-monto') || {}).value) || 0) - (parseFloat((document.getElementById('tm-descuento') || {}).value) || 0) + (parseFloat((document.getElementById('tm-propina') || {}).value) || 0);
   const k = comisionDe(m);
   try { tjWidget('tm', 1, m, !_lock, false); } catch(e) {}
   el.style.display = 'block';
@@ -2056,8 +2099,10 @@ function cobrosTarjetaDet(c) {
   } else if(esTarjeta(c.pagoFinal)) {
     const _propDia = (+c.propina || 0) - (c.propinasPosteriores || []).reduce((s, p) => s + (+p.monto || 0), 0);
     const hoy = +(((+c.montoFinal || +c.total || 0) - (pagoEsp(c) ? ((+c.montoFinal || +c.total || 0) - (+c.montoRecibido || 0) + (c.pagosPosteriores || []).reduce((s, p) => s + (+p.monto || 0), 0)) : 0) + _propDia).toFixed(2));
-    if(hoy > 0) add(hoy, c.tipoTarjeta1, 'Cobro del día');
+    const _hoyA = +(hoy - anPagado(c, +c.montoFinal || +c.total || 0)).toFixed(2); // v13.77: el anticipo se cobró antes
+    if(_hoyA > 0) add(_hoyA, c.tipoTarjeta1, 'Cobro del día');
   }
+  { const _ap = anPagoObj(c); if(_ap && esTarjeta(_ap.forma)) { const _m = anPagado(c, +c.montoFinal || +c.total || 0); if(_m > 0) add(_m, _ap.tipo, 'Anticipo'); } }
   (c.pagosPosteriores || []).forEach(p => { if(esTarjeta(p.forma) && +p.monto > 0) add(p.monto, p.tipoTarjeta, 'Pago posterior ' + (p.fecha || '')); });
   (c.propinasPosteriores || []).forEach(p => { if(esTarjeta(p.forma) && +p.monto > 0) add(p.monto, p.tipoTarjeta, 'Propina posterior ' + (p.fecha || '')); });
   if(c.retencion && c.retencion.cierre && esTarjeta(c.retencion.cierre.formaDif) && +c.retencion.cierre.diferencia > 0) add(c.retencion.cierre.diferencia, c.retencion.cierre.tipoTarjeta, 'Diferencia de la garantía');
@@ -2124,7 +2169,7 @@ function tjCampoBrutos() {
   const monto = v('t-monto') || (trabajoActivo ? (+trabajoActivo.monto || 0) : 0), propina = v('t-propina');
   let hoy = monto;
   try { const pe = leerPagoEstado('t', monto); if(pe.ok && pe.datos) hoy = +pe.datos.montoRecibido || 0; } catch(e) {}
-  return [+(hoy + propina).toFixed(2), 0];
+  return [+(Math.max(0, hoy - anCampo()) + propina).toFixed(2), 0];
 }
 function tjCampoUsa() {
   const p2 = document.getElementById('t-pago2-activo') && document.getElementById('t-pago2-activo').checked;
@@ -2165,6 +2210,182 @@ function selPago(id, v) {
   const el = document.getElementById(id); if(!el) return;
   if(!Array.from(el.options).some(o => o.value === v)) { const o = document.createElement('option'); o.textContent = v; el.appendChild(o); }
   el.value = v;
+}
+
+// ===================== v13.77: ANTICIPO PARA APARTAR LA FECHA =====================
+// En el trabajo: anticipoPct (0 a 100; 0 = sin anticipo) y anticipoPago = { monto, forma, tipo, fecha, ref } cuando el cliente ya pagó.
+// Los trabajos de antes no tienen nada de esto y siguen igual (cuentan como sin anticipo).
+// El anticipo es parte del precio: el día del servicio se cobra el total MENOS el anticipo.
+function anCfgPct() { const v = getCfg().anticipoPct; return (v === '' || v == null || isNaN(+v)) ? 20 : Math.max(0, Math.min(100, +v)); }
+function anPct(c) { const v = c && c.anticipoPct; return (v === '' || v == null || isNaN(+v)) ? 0 : Math.max(0, Math.min(100, +v)); }
+function anMontoDe(total, pct) { return Math.round((+total || 0) * (+pct || 0)) / 100; }
+function anPrecio(c) { return +((c && (c.montoFinal || c.total)) || 0); }
+function anPagoObj(c) { const p = c && c.anticipoPago; return (p && +p.monto > 0) ? p : null; }
+function anPagado(c, precio) {
+  const p = anPagoObj(c); if(!p) return 0;
+  const m = +(+p.monto).toFixed(2);
+  return precio == null ? m : Math.min(m, Math.max(0, +precio || 0));
+}
+function anFecha(f, en) {
+  if(!f) return '';
+  const d = new Date(String(f).slice(0, 10) + 'T12:00:00');
+  return isNaN(d.getTime()) ? String(f) : d.toLocaleDateString(en ? 'en-US' : 'es-US');
+}
+function anFormaTxt(p, en) { return p && p.forma ? tjFormaTxt(p.forma, p.tipo, en) : ''; }
+// Lo que se pide (todavía no pagado) o lo que ya se pagó
+function anInfo(c, en) {
+  const precio = anPrecio(c), pag = anPagado(c, precio), pct = anPct(c);
+  if(pag > 0) return { pagado: true, monto: pag, falta: +(precio - pag).toFixed(2), pct, precio, fecha: anFecha(c.anticipoPago.fecha, en), forma: anFormaTxt(c.anticipoPago, en) };
+  if(pct > 0 && precio > 0) { const m = anMontoDe(precio, pct); return { pagado: false, monto: m, falta: +(precio - m).toFixed(2), pct, precio }; }
+  return null;
+}
+// Línea para las listas de la app
+function anLinea(c) {
+  const a = anInfo(c); if(!a) return '';
+  let t;
+  if(a.pagado) t = 'Anticipo pagado ' + tjM(a.monto) + (a.fecha ? ' el ' + a.fecha : '') + (a.forma ? ' (' + escH(a.forma) + ')' : '') + (c.estatus === 'terminado' ? '' : ' · Falta por pagar ' + tjM(a.falta));
+  else if(c.estatus === 'terminado') return '';
+  else t = 'Anticipo ' + a.pct + '%: ' + tjM(a.monto) + ' <span style="color:#B06810">(todavía no lo paga)</span> · Resto el día del servicio ' + tjM(a.falta);
+  return '<div class="list-item-detail" style="color:#1D9E75;font-weight:600">💵 ' + t + '</div>';
+}
+function anBoton(c) { return c && c.estatus !== 'terminado' ? '<button class="btn btn-sm" onclick="anAbrir(\'' + c.id + '\')">💵 Anticipo</button>' : ''; }
+
+// ── Formulario de cotización (mudanza "c" y carga "k") ──
+function anFormLeer(pfx) { const v = parseFloat((document.getElementById(pfx + '-anticipo') || {}).value); return isNaN(v) ? 0 : Math.max(0, Math.min(100, v)); }
+function anFormPoner(pfx, c) { const e = document.getElementById(pfx + '-anticipo'); if(e) e.value = c ? anPct(c) : anCfgPct(); anFormVivo(pfx); }
+function anFormVivo(pfx) {
+  const el = document.getElementById(pfx + '-anticipo-info'); if(!el) return;
+  const pct = anFormLeer(pfx);
+  const tot = parseFloat(String((document.getElementById(pfx === 'k' ? 'k-total' : 't-total') || {}).textContent || '').replace(/[^0-9.]/g, '')) || 0;
+  if(!(pct > 0)) { el.textContent = 'Sin anticipo (0%).'; return; }
+  const m = anMontoDe(tot, pct);
+  el.textContent = 'Anticipo: ' + tjM(m) + ' · Resto el día del servicio: ' + tjM(Math.max(0, tot - m));
+}
+
+// ── Ventana "💵 Anticipo" (Cotizaciones, Agenda y Trabajos) ──
+function anAbrir(id) {
+  const c = (getData().cots || []).find(x => x.id === id); if(!c) return;
+  if(c.estatus === 'terminado') { alert('Este trabajo ya está terminado.'); return; }
+  const g = k => document.getElementById('an-' + k);
+  g('id').value = id;
+  g('pct').value = (c.anticipoPct === '' || c.anticipoPct == null) ? anCfgPct() : anPct(c);
+  const p = anPagoObj(c);
+  g('pagado').checked = !!p;
+  g('monto').value = p ? (+p.monto).toFixed(2) : '';
+  g('monto').dataset.auto = p ? '' : '1';
+  g('fecha').value = p && p.fecha ? String(p.fecha).slice(0, 10) : hoyLocal();
+  selPago('an-forma', p && p.forma ? p.forma : 'Zelle');
+  g('ref').value = p ? (p.ref || '') : '';
+  g('tipo-tj1').value = p ? tjNorm(p.tipo) : '';
+  g('precio').innerHTML = escH((c.cliente && c.cliente.nombre) || '') + ' · ' + escH(c.id) + '<br>Total del trabajo: <b>' + tjM(anPrecio(c)) + '</b>';
+  anModalVivo();
+  abrir('m-anticipo');
+}
+function anModalVivo() {
+  const g = k => document.getElementById('an-' + k);
+  const c = (getData().cots || []).find(x => x.id === g('id').value); if(!c) return;
+  const precio = anPrecio(c), pct = Math.max(0, Math.min(100, parseFloat(g('pct').value) || 0)), calc = anMontoDe(precio, pct);
+  const pag = g('pagado').checked;
+  g('pago-box').style.display = pag ? '' : 'none';
+  if(pag && (g('monto').dataset.auto === '1' || !g('monto').value)) { g('monto').value = calc > 0 ? calc.toFixed(2) : ''; g('monto').dataset.auto = '1'; }
+  const rec = pag ? (parseFloat(g('monto').value) || 0) : calc;
+  g('vivo').textContent = (pct > 0 || (pag && rec > 0))
+    ? (pag ? 'Anticipo recibido: ' + tjM(rec) : 'Anticipo (' + pct + '%): ' + tjM(calc)) + ' · Falta por pagar el día del servicio: ' + tjM(Math.max(0, precio - rec))
+    : 'Sin anticipo.';
+  try { tjWidget('an', 1, rec, pag && esTarjeta(g('forma').value)); } catch(e) {}
+}
+window._tjRef = window._tjRef || {}; window._tjRef.an = function() { anModalVivo(); };
+function anGuardar() {
+  const g = k => document.getElementById('an-' + k);
+  const d = getData(); const c = (d.cots || []).find(x => x.id === g('id').value); if(!c) return;
+  const precio = anPrecio(c), pct = parseFloat(g('pct').value);
+  if(isNaN(pct) || pct < 0 || pct > 100) { alert('Escribe un porcentaje entre 0 y 100.'); return; }
+  if(g('pagado').checked) {
+    const m = +(parseFloat(g('monto').value) || 0).toFixed(2);
+    if(!(m > 0)) { alert('Escribe cuánto pagó el cliente de anticipo.'); return; }
+    if(m > precio) { alert('El anticipo ($' + m.toFixed(2) + ') no puede ser mayor que el total del trabajo ($' + precio.toFixed(2) + ').'); return; }
+    const forma = g('forma').value;
+    if(esTarjeta(forma) && !tjVal('an', 1)) { alert('💳 Elige si fue tarjeta de Crédito o de Débito.'); return; }
+    if(!g('fecha').value) { alert('Pon la fecha en que pagó el anticipo.'); return; }
+    c.anticipoPago = { monto: m, forma, tipo: esTarjeta(forma) ? tjVal('an', 1) : '', fecha: g('fecha').value, ref: String(g('ref').value || '').trim() };
+  } else delete c.anticipoPago;
+  c.anticipoPct = pct;
+  saveData(d);
+  cerrar('m-anticipo');
+  anRefrescar(c);
+}
+function anQuitar() {
+  const g = k => document.getElementById('an-' + k);
+  const d = getData(); const c = (d.cots || []).find(x => x.id === g('id').value); if(!c) return;
+  if(!confirm('¿Quitar el anticipo de este trabajo? El día del servicio se cobra el total completo.')) return;
+  c.anticipoPct = 0; delete c.anticipoPago;
+  saveData(d);
+  cerrar('m-anticipo');
+  anRefrescar(c);
+}
+function anRefrescar(c) {
+  try { renderCots(); } catch(e) {}
+  try { renderAgenda(); } catch(e) {}
+  try { renderTrabajos(); } catch(e) {}
+  if(c.enviadoCampo && (c.estatus === 'agendado' || c.estatus === 'en_trabajo')
+    && confirm('Este trabajo ya está en la app de campo.\n\n¿Lo vuelvo a mandar para que el celular vea el anticipo y cobre solo lo que falta?')) {
+    try { enviarTrabajoCampoDesdeTrabajos(c.id, true); } catch(e) {}
+  }
+}
+
+// ── Cobro: cuánto del anticipo ya se pagó (celular "t", terminar en la computadora "tm", editar estado "te") ──
+function pagoEstadoAnticipo(pfx) {
+  try {
+    if(pfx === 't') return anCampo();
+    if(pfx === 'te') return +window._teAnticipo || 0;
+    if(pfx === 'tm') { const c = (getData().cots || []).find(x => x.id === currentId); return c ? anPagado(c, pagoEstadoPrecio('tm')) : 0; }
+  } catch(e) {}
+  return 0;
+}
+// App de campo: el anticipo solo se ve si el celular ve el precio
+function anCampoObj() {
+  const t = (typeof trabajoActivo !== 'undefined' && trabajoActivo) || null;
+  if(!t || !(+t.monto > 0)) return null;
+  const p = t.anticipoPago;
+  return (p && +p.monto > 0) ? p : null;
+}
+function anCampo() {
+  const p = anCampoObj(); if(!p) return 0;
+  const m = parseFloat((document.getElementById('t-monto') || {}).value) || (+trabajoActivo.monto || 0);
+  return Math.min(+(+p.monto).toFixed(2), Math.max(0, m));
+}
+function anCampoPintar() {
+  const set = (id, html) => { const e = document.getElementById(id); if(!e) return; e.style.display = html ? '' : 'none'; e.innerHTML = html || ''; };
+  let cobra = true; try { cobra = campoPuedeCobrar(); } catch(e) {}
+  const p = anCampoObj(), A = cobra ? anCampo() : 0;
+  if(!(A > 0)) { ['campo-anticipo-info', 't-anticipo-info', 'firma-saldo'].forEach(i => set(i, '')); return; }
+  const monto = parseFloat((document.getElementById('t-monto') || {}).value) || (+trabajoActivo.monto || 0);
+  const falta = Math.max(0, +(monto - A).toFixed(2));
+  const det = (p.fecha ? ' el ' + anFecha(p.fecha) : '') + (p.forma ? ' (' + anFormaTxt(p) + ')' : '');
+  const txt = '✅ Anticipo ya pagado' + escH(det) + ': −' + tjM(A) + '<br>💵 Cobrar el día del servicio: ' + tjM(falta);
+  set('campo-anticipo-info', txt);
+  set('t-anticipo-info', txt);
+  set('firma-saldo', '<div style="font-weight:800;margin-bottom:4px">💵 Resumen de pago para el cliente</div>'
+    + 'Total del servicio: <b>' + tjM(monto) + '</b><br>Anticipo pagado' + escH(det) + ': <b>−' + tjM(A) + '</b><br>'
+    + '<span style="font-size:17px">Falta por pagar: <b>' + tjM(falta) + '</b></span>');
+}
+// Terminar en la computadora: aviso del anticipo ya pagado
+function anTmPintar() {
+  const el = document.getElementById('tm-anticipo-info'); if(!el) return;
+  const A = pagoEstadoAnticipo('tm');
+  if(!(A > 0)) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  const c = (getData().cots || []).find(x => x.id === currentId), p = anPagoObj(c) || {};
+  const precio = pagoEstadoPrecio('tm');
+  el.style.display = '';
+  el.innerHTML = '💵 Anticipo ya pagado: <b>' + tjM(A) + '</b>' + (p.fecha ? ' el ' + escH(anFecha(p.fecha)) : '') + (p.forma ? ' (' + escH(anFormaTxt(p)) + ')' : '')
+    + ' · El cliente paga hoy: <b>' + tjM(Math.max(0, precio - A)) + '</b> (más propina, si da).<br><span style="font-weight:400">En "Monto cobrado" va el precio total del servicio, con el anticipo incluido.</span>';
+}
+// Frase del recibo cuando hubo anticipo
+function anNotaRecibo(c, monto, en) {
+  const A = anPagado(c, monto); if(!(A > 0)) return '';
+  const p = c.anticipoPago, dia = +(monto - A + (+c.propina || 0)).toFixed(2), f = anFormaTxt(p, en);
+  return en ? ': deposit of $' + A.toFixed(2) + (f ? ' (' + f + ')' : '') + ' and $' + dia.toFixed(2) + ' on the service day'
+            : ': anticipo de $' + A.toFixed(2) + (f ? ' (' + f + ')' : '') + ' y $' + dia.toFixed(2) + ' el día del servicio';
 }
 
 // v13.61: va aquí arriba para que exista desde que abre la página (antes, al arrancar, a veces todavía no existía)
@@ -2485,6 +2706,7 @@ function calcTotal() {
   document.getElementById('t-extras').textContent = '$' + extras.toFixed(2);
   document.getElementById('t-descuento').textContent = '- $' + (desc + descFrecuente).toFixed(2) + (descFrecuente > 0 ? ' (incl. ' + descuentoFrecuente + '% cliente frecuente)' : '');
   document.getElementById('t-total').textContent = '$' + total.toFixed(2);
+  try { anFormVivo('c'); } catch(e) {}
   try { renderCalcCosto(total); } catch(e) { console.error('Calculadora:', e); }
   document.getElementById('millas-display').innerHTML =
     `📍 Recorrido cliente: <strong>${millas.toFixed(1)} mi</strong> — Costo viaje: <strong>$${costoViaje.toFixed(2)}</strong>` +
@@ -2508,6 +2730,7 @@ function limpiarForm(silencioso) {
   document.getElementById('c-fecha-pref').value = '';
   document.getElementById('c-hora').value = '';
   document.getElementById('c-pago').value = PAGO_COT_DEF;
+  try { anFormPoner('c', null); } catch(e) {}
   { const he = document.getElementById('c-hora-extra'); if(he) he.value = ''; }
   const canalEl = document.getElementById('c-canal'); if(canalEl) canalEl.value = '';
   const canalNEl = document.getElementById('c-canal-nombre'); if(canalNEl) canalNEl.value = '';
@@ -2811,6 +3034,7 @@ function guardarCotizacion() {
     descuento: desc, descuentoFrecuentePct: descuentoFrecuente,
     calcCosto: (function(){ try { const r = calcCostoDatos(); delete r._F; delete r._k; return r; } catch(e) { return null; } })(),
     pago: document.getElementById('c-pago').value,
+    anticipoPct: anFormLeer('c'),
     horaExtra: parseFloat((document.getElementById('c-hora-extra')||{}).value) || 0,
     canal: document.getElementById('c-canal').value || '',
     canalNombre: (document.getElementById('c-canal') .value === 'fb_ads' ? document.getElementById('c-canal-nombre').value.trim().replace(/\s+/g,' ').toUpperCase() : document.getElementById('c-canal-nombre').value.trim()) || '',
@@ -2880,6 +3104,7 @@ function editarCot(id) {
   document.getElementById('c-horas').value = cot.horas || 3;
   document.getElementById('c-descuento').value = cot.descuento || 0;
   selPago('c-pago', pagoCot(cot.pago));
+  try { anFormPoner('c', cot); } catch(e) {}
   { const he = document.getElementById('c-hora-extra'); if(he) he.value = cot.horaExtra || ''; }
   const cEd = document.getElementById('c-canal'); if(cEd) { if(cot.canal && ![...cEd.options].some(o => o.value === cot.canal)) { const op = document.createElement('option'); op.value = cot.canal; op.textContent = canalLabel(cot.canal); cEd.appendChild(op); } cEd.value = cot.canal || ''; }
   const cnEd = document.getElementById('c-canal-nombre'); if(cnEd) cnEd.value = cot.canalNombre || '';
@@ -5004,10 +5229,12 @@ function renderCots() {
       <div style="font-size:12px;color:#b0c4d8;margin-bottom:10px">
         ${c.servicio === 'carga' ? cargaResumenLista(c) : serviciosList(c.servicios)} &nbsp;|&nbsp; 🛣️ ${(c.millas+c.millasX).toFixed(1)} mi &nbsp;|&nbsp; 💳 ${pagoCot(c.pago)}
       </div>
+      ${anLinea(c)}
       <div class="btn-row">
         <button class="btn btn-primary btn-sm" onclick="generarPDF('${c.id}')">📄 PDF Cotización</button>
         <button class="btn btn-blue btn-sm" onclick="abrirAgendar('${c.id}')">📅 Agendar trabajo</button>
         <button class="btn btn-sm" onclick="waCliente('${c.id}')">💬 Enviar WhatsApp</button>
+        ${anBoton(c)}
         <button class="btn btn-sm" onclick="editarCot('${c.id}')">✏️ Editar</button>
         <button class="btn btn-danger btn-sm" onclick="cancelarCot('${c.id}')">✕ Cancelar</button>
       </div>
@@ -5182,6 +5409,7 @@ function renderAgenda() {
           <div class="list-item-detail">📱 ${c.cliente.tel} ${c.cliente.email?'· '+c.cliente.email:''}</div>
           ${c.notasAgenda?'<div class="list-item-detail">📝 '+c.notasAgenda+'</div>':''}
           ${equipoLineaCot(c)}
+          ${anLinea(c)}
         </div>
         <div style="text-align:right">
           <span class="badge badge-blue">📅 Agendado</span>
@@ -5195,6 +5423,7 @@ function renderAgenda() {
         <button class="btn btn-orange btn-sm" onclick="abrirCambiarFecha('${c.id}')">📅 Cambiar fecha/hora</button>
         <button class="btn btn-sm" onclick="editarCot('${c.id}')">✏️ Editar datos</button>
         <button class="btn btn-sm" onclick="waCliente('${c.id}')">💬 Notificar cliente (WhatsApp)</button>
+        ${anBoton(c)}
         <button class="btn btn-sm" onclick="generarPDF('${c.id}')">🖨️ Imprimir / PDF</button>
         <button class="btn btn-danger btn-sm" onclick="cancelarCot('${c.id}')">✕ Cancelar</button>
       </div>
@@ -5230,6 +5459,7 @@ function renderTrabajos() {
           ${veh ? '<div class="list-item-detail">🚛 Vehículo: <strong>'+veh.nombre+'</strong></div>' : ''}
           ${(c.choferId || (c.acompanantes||[]).length) ? equipoLineaCot(c) : (c.usaAyudante==='si' && c.nombreAyudante ? '<div class="list-item-detail">Ayudante: <strong>'+c.nombreAyudante+'</strong></div>' : equipoLineaCot(c))}
           ${c.pagoFinal ? '<div class="list-item-detail">💳 Forma de pago: <strong>'+escH(tjPagoTxt(c, false, true))+'</strong></div>' + tjResumenHtml(c) : ''}
+          ${anLinea(c)}
           ${c.propina>0 ? '<div class="list-item-detail" style="color:#EF9F27">🎁 Propina: <strong>$'+Number(c.propina).toFixed(2)+'</strong></div>' : ''}
           ${c.notas?'<div class="list-item-detail">📝 '+c.notas+'</div>':''}
         </div>
@@ -5246,6 +5476,7 @@ function renderTrabajos() {
         <button class="btn btn-orange btn-sm" onclick="abrirCambiarFecha('${c.id}')">📅 Cambiar fecha/hora</button>
         <button class="btn btn-sm" onclick="editarCot('${c.id}')">✏️ Editar datos</button>
         <button class="btn btn-sm" onclick="waCliente('${c.id}')">💬 WhatsApp cliente</button>
+        ${anBoton(c)}
         <button class="btn btn-sm" title="Esto es la COTIZACIÓN. El recibo (REC) sale al marcarlo como TERMINADO." onclick="generarPDF('${c.id}')">🖨️ Cotización PDF</button>
         <button class="btn btn-sm" onclick="verFotosCampo('${c.id}')">📸 Fotos de campo${registrosCampoDe(c.id).length ? ' ('+registrosCampoDe(c.id).length+')' : ''}</button>${fpBotonAdmin(c)}
         <button class="btn btn-danger btn-sm" onclick="cancelarTrabajo('${c.id}')">✕ Cancelar trabajo</button>
@@ -5273,6 +5504,7 @@ function enviarTrabajoCampoDesdeTrabajos(cotId, silencioso) {
     articulosDetalle: cot.articulosDetalle || [],
     millas: cot.millas || 0,
     monto: cot.total || 0,
+    anticipoPago: anPagoObj(cot), // v13.77
     cargosExtra: cot.cargosExtra || [],
     puedeCobrar: !!getCfg().ayudantePuedeCobrar,
     // v13.16: equipo asignado (en el celular solo lo ven ellos; solo el chofer cobra)
@@ -6891,6 +7123,7 @@ function abrirTerminar(id) {
   if(horasEl) horasEl.value = _hrsGuardadas;
   if(dificilEl) dificilEl.checked = _dificilGuardado;
   try { pagoEstadoPoner('tm', dc && dc.pagoEstado ? dc : null); } catch(e) {}
+  try { anTmPintar(); } catch(e) {}
   try { comisionHintTm(); } catch(e) {}
   abrir('m-terminar');
   // Auto-calcular pago al abrir el modal
@@ -7042,6 +7275,7 @@ function laborMontoDe(c, horas) {
 }
 function calcResumenTerminar() {
   try { comisionHintTm(); } catch(e) {}
+  try { anTmPintar(); } catch(e) {}
   // v13.8: Labor Only → el monto se calcula con las horas
   try {
     const _c = (getData().cots||[]).find(x => x.id === currentId);
@@ -7376,6 +7610,10 @@ function waCliente(id) {
   msg += `🏠 *Destino:* ${c.destino}\n`;
   if(c.fechaAgendada) msg += `📅 *Fecha:* ${c.fechaAgendada} a las ${c.horaAgendada}\n`;
   msg += `💵 *Total:* $${(c.montoFinal||c.total).toFixed(2)}\n`;
+  { const _an = c.estatus === 'terminado' ? null : anInfo(c); // v13.77
+    if(_an) msg += _an.pagado
+      ? `✅ *Anticipo recibido:* $${_an.monto.toFixed(2)}${_an.fecha ? ' (' + _an.fecha + ')' : ''}\n💵 *Falta por pagar el día del servicio:* $${_an.falta.toFixed(2)}\n`
+      : `📌 *Anticipo para apartar su fecha (${_an.pct}%):* $${_an.monto.toFixed(2)}\n💵 *Resto el día del servicio:* $${_an.falta.toFixed(2)}\n`; }
   msg += `━━━━━━━━━━━━━━━━━\n`;
   msg += `💳 *Formas de pago:*\n• Zelle: ${cfg.tel}\n• Efectivo\n• Tarjeta (crédito o débito)\n`;
   msg += `━━━━━━━━━━━━━━━━━\n`;
@@ -8138,6 +8376,28 @@ function generarPDF(id, idioma) {
   doc.text(L.total, 16, y+4);
   doc.text('$' + c.total.toFixed(2), 190, y+4, {align:'right'});
   y+=16;
+  { const _an = anInfo(c, idioma === 'en'); // v13.77: anticipo para apartar la fecha
+    if(_an) {
+      const _en = idioma === 'en';
+      const l1 = _an.pagado
+        ? (_en ? 'Deposit received' : 'Anticipo recibido') + (_an.fecha ? (_en ? ' on ' : ' el ') + _an.fecha : '') + (_an.forma ? ' (' + _an.forma + ')' : '')
+        : (_en ? 'Deposit to reserve your date (' : 'Anticipo para apartar su fecha (') + _an.pct + '%)';
+      const l2 = _an.pagado ? (_en ? 'Balance due on the service day' : 'Falta por pagar el día del servicio') : (_en ? 'Balance due on the service day' : 'Resto a pagar el día del servicio');
+      doc.setFillColor(234, 245, 241); doc.setDrawColor(18, 120, 104); doc.setLineWidth(0.4);
+      doc.rect(12, y - 5, 186, 14, 'FD');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(14, 82, 74);
+      doc.text(l1 + ':', 16, y); doc.text('$' + _an.monto.toFixed(2), 190, y, {align:'right'});
+      doc.setTextColor(25, 30, 38);
+      doc.text(l2 + ':', 16, y + 6); doc.text('$' + _an.falta.toFixed(2), 190, y + 6, {align:'right'});
+      y += 13;
+      if(!_an.pagado) {
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(90, 90, 90);
+        doc.text(_en ? 'The deposit is deducted from the total of the service.' : 'El anticipo se descuenta del total del servicio.', 15, y);
+        y += 5;
+      }
+      y += 2;
+    }
+  }
 
   doc.setTextColor(0,0,0); doc.setFontSize(9); doc.setFont('helvetica','normal');
   doc.text(L.formaPago + ': ' + pagoCot(c.pago), 15, y); y+=5;
@@ -8266,6 +8526,16 @@ function generarPDF(id, idioma) {
   pdfTituloVerde(doc, L.resumenServ, 15, y2); y2 += 6;
   doc.setFont('helvetica','normal'); doc.setTextColor(0,0,0); doc.setFontSize(9.5);
   doc.text(L.folio + ': ' + c.id, 15, y2); doc.text(L.totalEst + ': $' + c.total.toFixed(2), 110, y2); y2 += 6;
+  { const _an = anInfo(c, idioma === 'en'); // v13.77: lo que falta al firmar
+    if(_an) {
+      const _en = idioma === 'en';
+      doc.text((_an.pagado ? (_en ? 'Deposit paid' : 'Anticipo pagado') : (_en ? 'Deposit (' : 'Anticipo (') + _an.pct + '%)') + ': $' + _an.monto.toFixed(2), 15, y2);
+      doc.setFont('helvetica', 'bold');
+      doc.text((_en ? 'Balance due' : 'Falta por pagar') + ': $' + _an.falta.toFixed(2), 110, y2);
+      doc.setFont('helvetica', 'normal');
+      y2 += 6;
+    }
+  }
   doc.text(L.cliente + ': ' + c.cliente.nombre, 15, y2); y2 += 6;
   doc.text(L.fechaServ + ': ' + (c.cliente.fechaPref || '—'), 15, y2); y2 += 16;
 
@@ -8951,11 +9221,12 @@ function pagoEstadoEditar(cotId) {
   const d = getData(); const c = (d.cots || []).find(x => x.id === cotId); if(!c) return;
   if(retencionActiva(c) && c.retencion.cierre) { alert('La garantía de este trabajo ya está cerrada.'); return; }
   window._tePrecio = +(c.montoFinal || c.total || 0);
+  window._teAnticipo = anPagado(c, window._tePrecio); // v13.77
   const prev = document.getElementById('te-ov'); if(prev) prev.remove();
   const ov = document.createElement('div'); ov.id = 'te-ov';
   ov.style.cssText = 'position:fixed;inset:0;background:#000c;z-index:100006;overflow:auto;padding:12px';
   ov.innerHTML = '<div class="card" style="max-width:480px;margin:30px auto"><div class="card-title">Estado de pago — ' + escH(cotId) + '</div>'
-    + '<div style="font-size:13px;margin-bottom:6px">Precio del servicio: <b>$' + window._tePrecio.toFixed(2) + '</b></div>'
+    + '<div style="font-size:13px;margin-bottom:6px">Precio del servicio: <b>$' + window._tePrecio.toFixed(2) + '</b>' + (window._teAnticipo > 0 ? ' · Anticipo ya pagado: <b>$' + window._teAnticipo.toFixed(2) + '</b>' : '') + '</div>'
     + pagoEstadoHTML('te')
     + '<div class="btn-row" style="margin-top:10px"><button class="btn btn-primary" id="te-ok">Guardar</button><button class="btn" onclick="document.getElementById(\'te-ov\').remove()">Cancelar</button></div></div>';
   document.body.appendChild(ov);
@@ -9587,14 +9858,15 @@ function pagoEstadoPrecio(pfx) {
 function pagoEstadoCambio(pfx) {
   const g = id => document.getElementById(pfx + '-pe' + id);
   const sel = g(''); if(!sel) return;
-  const v = sel.value, precio = pagoEstadoPrecio(pfx);
+  const v = sel.value, precio = pagoEstadoPrecio(pfx), _A = Math.min(precio, pagoEstadoAnticipo(pfx)), _rest = Math.max(0, precio - _A);
+  const _anT = _A > 0 ? ' (ya pagó $' + _A.toFixed(2) + ' de anticipo)' : '';
   g('-par').style.display = v === 'Parcial' ? 'block' : 'none';
   g('-ret').style.display = v === 'Retenido en garantía' ? 'block' : 'none';
   const lim = g('-limite'); if(lim && !lim.value) lim.value = incSumarDias(14);
   const info = g('-info'); let txt = '';
-  if(v === 'Pendiente') txt = 'El cliente no paga hoy. Quedan pendientes $' + precio.toFixed(2) + '.';
-  if(v === 'Parcial') { const r = parseFloat(g('-recibido').value) || 0; txt = 'Paga hoy $' + r.toFixed(2) + ' · Queda pendiente $' + Math.max(0, precio - r).toFixed(2) + '.'; }
-  if(v === 'Retenido en garantía') { const r = parseFloat(g('-monto').value) || 0; txt = 'Precio $' + precio.toFixed(2) + ' · Retiene $' + r.toFixed(2) + ' · El cliente paga hoy $' + Math.max(0, precio - r).toFixed(2) + ' (más propina, si da).'; }
+  if(v === 'Pendiente') txt = 'El cliente no paga hoy. Quedan pendientes $' + _rest.toFixed(2) + _anT + '.';
+  if(v === 'Parcial') { const r = parseFloat(g('-recibido').value) || 0; txt = 'Paga hoy $' + r.toFixed(2) + ' · Queda pendiente $' + Math.max(0, _rest - r).toFixed(2) + _anT + '.'; }
+  if(v === 'Retenido en garantía') { const r = parseFloat(g('-monto').value) || 0; txt = 'Precio $' + precio.toFixed(2) + (_A > 0 ? ' · Anticipo ya pagado $' + _A.toFixed(2) : '') + ' · Retiene $' + r.toFixed(2) + ' · El cliente paga hoy $' + Math.max(0, _rest - r).toFixed(2) + ' (más propina, si da).'; }
   info.textContent = txt; info.style.display = txt ? 'block' : 'none';
   try { if(pfx === 't') tjCampoPintar(); } catch(e) {}
   const box = g('-box'); if(box) box.style.borderColor = v === 'Pagado' ? '#8aa0b8' : '#EF9F27';
@@ -9605,16 +9877,18 @@ function leerPagoEstado(pfx, precio) {
   const sel = g(''); const v = sel ? sel.value : 'Pagado';
   if(!v || v === 'Pagado') return { ok: true, datos: null };
   precio = +(+precio || 0).toFixed(2);
-  if(v === 'Pendiente') return { ok: true, datos: { pagoEstado: v, montoRecibido: 0, retencion: null } };
+  // v13.77: el anticipo ya pagado cuenta como recibido
+  const _A = +Math.min(precio, pagoEstadoAnticipo(pfx)).toFixed(2), _rest = +(precio - _A).toFixed(2);
+  if(v === 'Pendiente') return { ok: true, datos: { pagoEstado: v, montoRecibido: _A, retencion: null } };
   if(v === 'Parcial') {
     const r = +(parseFloat(g('-recibido').value) || 0).toFixed(2);
     if(!(r > 0)) return { ok: false, error: 'Escribe cuánto pagó hoy el cliente.' };
-    if(r >= precio) return { ok: false, error: 'Lo que pagó hoy cubre todo el precio: elige "Pagado".' };
-    return { ok: true, datos: { pagoEstado: v, montoRecibido: r, retencion: null } };
+    if(r >= _rest) return { ok: false, error: _A > 0 ? 'Lo que pagó hoy cubre todo lo que faltaba después del anticipo: elige "Pagado".' : 'Lo que pagó hoy cubre todo el precio: elige "Pagado".' };
+    return { ok: true, datos: { pagoEstado: v, montoRecibido: +(r + _A).toFixed(2), retencion: null } };
   }
   const monto = +(parseFloat(g('-monto').value) || 0).toFixed(2);
   if(!(monto > 0)) return { ok: false, error: 'Escribe el monto que el cliente retiene.' };
-  if(monto > precio) return { ok: false, error: 'El monto retenido ($' + monto.toFixed(2) + ') no puede ser mayor que el precio del servicio ($' + precio.toFixed(2) + ').' };
+  if(monto > _rest) return { ok: false, error: _A > 0 ? 'El monto retenido ($' + monto.toFixed(2) + ') no puede ser mayor que lo que faltaba por pagar después del anticipo ($' + _rest.toFixed(2) + ').' : 'El monto retenido ($' + monto.toFixed(2) + ') no puede ser mayor que el precio del servicio ($' + precio.toFixed(2) + ').' };
   const motivo = (g('-motivo').value || '').trim(); if(!motivo) return { ok: false, error: 'Escribe el motivo de la retención.' };
   const lim = g('-limite').value; if(!lim) return { ok: false, error: 'Pon la fecha límite para resolver.' };
   return { ok: true, datos: { pagoEstado: v, montoRecibido: +(precio - monto).toFixed(2), retencion: { monto, motivo, fechaLimite: lim, formaDif: g('-forma').value || RET_FORMAS[0], creada: new Date().toISOString(), danoIds: [] } } };
@@ -9628,7 +9902,7 @@ function pagoEstadoPoner(pfx, x) {
   const s = document.getElementById(pfx + '-pe'); if(!s || !x || !x.pagoEstado) { pagoEstadoReset(pfx); return; }
   s.value = x.pagoEstado;
   const set = (k, v) => { const e = document.getElementById(pfx + '-pe' + k); if(e && v != null) e.value = v; };
-  if(x.pagoEstado === 'Parcial') set('-recibido', x.montoRecibido);
+  if(x.pagoEstado === 'Parcial') { let _A = 0; try { _A = pagoEstadoAnticipo(pfx); } catch(e) {} set('-recibido', +Math.max(0, (+x.montoRecibido || 0) - _A).toFixed(2)); }
   if(x.retencion) { set('-monto', x.retencion.monto); set('-motivo', x.retencion.motivo); set('-limite', x.retencion.fechaLimite); set('-forma', x.retencion.formaDif); }
   pagoEstadoCambio(pfx);
 }
@@ -9640,6 +9914,7 @@ function reciboCampoCtx() {
   const g = id => ((document.getElementById(id) || {}).value || '');
   const monto = parseFloat(g('t-monto')) || (+t.monto || 0);
   const c = { montoFinal: monto, total: monto, propina: parseFloat(g('t-propina')) || 0, pagoFinal: g('t-pago'), origen: t.origen || '',
+    anticipoPago: (function(){ try { return anCampoObj(); } catch(e) { return null; } })(),
     danos: (function(){ try { return danosDeTrabajo(t.cotId); } catch(e) { return []; } })() };
   try { const r = leerPagoEstado('t', monto); if(r.ok && r.datos) Object.assign(c, r.datos); } catch(e) {}
   c._garantia = reciboModoGarantia(c);
@@ -9655,7 +9930,9 @@ function reciboGarantiaHTML(c, en) {
   const hoy = ret ? precio - ret.monto : (pagoEsp(c) ? (+c.montoRecibido || 0) : precio);
   let h = '<table style="border-collapse:collapse">' + fila(T('Precio del servicio:', 'Service price:'), '<b>' + m(precio) + '</b>') + fila(T('Estado:', 'Status:'), '<b>' + estado + '</b>');
   if(ret) h += fila(T('Monto retenido:', 'Amount withheld:'), '<b>' + m(ret.monto) + '</b>') + fila(T('Motivo:', 'Reason:'), escH(ret.motivo || ''));
-  if(hoy > 0) h += fila(T('Pagado el día del servicio:', 'Paid on the service day:'), m(hoy) + (c.pagoFinal ? ' (' + escH(c.pagoFinal) + ')' : ''));
+  const _anA = anPagado(c, precio); // v13.77
+  if(_anA > 0) h += fila(T('Anticipo pagado:', 'Deposit paid:'), m(_anA) + (c.anticipoPago.fecha ? ' (' + escH(anFecha(c.anticipoPago.fecha, en)) + ')' : ''));
+  if(hoy - _anA > 0.009) h += fila(T('Pagado el día del servicio:', 'Paid on the service day:'), m(hoy - _anA) + (c.pagoFinal ? ' (' + escH(c.pagoFinal) + ')' : ''));
   if(!ret && pagoEsp(c)) h += fila(T('Saldo pendiente:', 'Balance due:'), '<b>' + m(noCobrado(c)) + '</b>');
   h += '</table>';
   let out = caja(T('RESUMEN DE COBRO', 'PAYMENT SUMMARY'), '#143F74', h);
@@ -9745,7 +10022,9 @@ function dibujarReciboGarantia(doc, c, idioma, y) {
     const diaServ = +(precio - ret.monto).toFixed(2);
     fila(en ? 'Status:' : 'Estado:', pagadoTodo ? (en ? 'Paid in full — incident resolved and case closed' : 'Pagado en su totalidad — incidencia resuelta y caso cerrado')
       : (en ? 'Incident resolved — $' + (+cierre.aplicado).toFixed(2) + ' of the price was applied to the repair' : 'Incidencia resuelta — se aplicaron $' + (+cierre.aplicado).toFixed(2) + ' del precio a la reparación'), true);
-    if(diaServ > 0) fila(en ? 'Paid on the service day:' : 'Pagado el día del servicio:', '$' + diaServ.toFixed(2) + (c.pagoFinal ? ' (' + c.pagoFinal + ')' : ''));
+    const _anA1 = anPagado(c, precio); // v13.77
+    if(_anA1 > 0) fila(en ? 'Deposit paid:' : 'Anticipo pagado:', '$' + _anA1.toFixed(2) + (c.anticipoPago.fecha ? ' (' + anFecha(c.anticipoPago.fecha, en) + ')' : ''));
+    if(diaServ - _anA1 > 0.009) fila(en ? 'Paid on the service day:' : 'Pagado el día del servicio:', '$' + (diaServ - _anA1).toFixed(2) + (c.pagoFinal ? ' (' + c.pagoFinal + ')' : ''));
     if(+cierre.diferencia > 0) fila(en ? 'Difference sent by the customer:' : 'Diferencia enviada por el cliente:', '$' + (+cierre.diferencia).toFixed(2) + (cierre.formaDif ? ' (' + String(cierre.formaDif).replace(/^Zelle al .*/, 'Zelle') + ')' : '') + ' — ' + incFechaCorta(cierre.fecha, en));
     fila(en ? 'Actual repair cost:' : 'Costo real de la reparación:', +cierre.costoReal > 0 ? '$' + (+cierre.costoReal).toFixed(2) : (en ? 'No cost' : 'Sin costo'));
     fila(en ? 'Amount applied to the repair:' : 'Monto aplicado a la reparación:', '$' + (+cierre.aplicado || 0).toFixed(2));
@@ -9765,7 +10044,9 @@ function dibujarReciboGarantia(doc, c, idioma, y) {
   if(ret) fila(en ? 'Amount withheld:' : 'Monto retenido:', '$' + (+ret.monto).toFixed(2), true);
   if(ret && ret.motivo) fila(en ? 'Reason:' : 'Motivo:', ret.motivo);
   const forma = c.pagoFinal ? ' (' + c.pagoFinal + ')' : '';
-  if(recibidoHoy > 0) fila(en ? 'Paid on the service day:' : 'Pagado el día del servicio:', '$' + recibidoHoy.toFixed(2) + forma);
+  const _anA2 = anPagado(c, precio); // v13.77
+  if(_anA2 > 0) fila(en ? 'Deposit paid:' : 'Anticipo pagado:', '$' + _anA2.toFixed(2) + (c.anticipoPago.fecha ? ' (' + anFecha(c.anticipoPago.fecha, en) + ')' : ''));
+  if(recibidoHoy - _anA2 > 0.009) fila(en ? 'Paid on the service day:' : 'Pagado el día del servicio:', '$' + (recibidoHoy - _anA2).toFixed(2) + forma);
   if(!ret && pagoEsp(c)) fila(en ? 'Balance due:' : 'Saldo pendiente:', '$' + noCobrado(c).toFixed(2), true);
   if((+c.propina || 0) > 0) fila(en ? 'Tip:' : 'Propina:', '$' + (+c.propina).toFixed(2));
   y += 3;
@@ -10067,18 +10348,18 @@ function construirReciboPDF(c, idioma) {
   } else if(_garantia) {
     const _rec = Math.max(0, monto - noCobrado(c));
     notasPartes.push(idioma==='en'
-      ? 'We appreciate your trust. ' + (_rec > 0 ? 'Amount received: $' + _rec.toFixed(2) + ' via ' + (c.pagoFinal||'—') + '. ' : '') + 'See the payment summary' + (_danos.length ? ', the incident recorded' : '') + (retencionActiva(c) ? ' and the agreed conditions' : '') + ' in this receipt.'
-      : 'Agradecemos su confianza. ' + (_rec > 0 ? 'Monto recibido: $' + _rec.toFixed(2) + ' mediante ' + (c.pagoFinal||'—') + '. ' : '') + 'Consulte el resumen de cobro' + (_danos.length ? ', la incidencia registrada' : '') + (retencionActiva(c) ? ' y las condiciones acordadas' : '') + ' en este recibo.');
+      ? 'We appreciate your trust. ' + (_rec > 0 ? 'Amount received: $' + _rec.toFixed(2) + ' via ' + (c.pagoFinal||'—') + (anPagado(c, monto) > 0 ? ' (includes a $' + anPagado(c, monto).toFixed(2) + ' deposit)' : '') + '. ' : '') + 'See the payment summary' + (_danos.length ? ', the incident recorded' : '') + (retencionActiva(c) ? ' and the agreed conditions' : '') + ' in this receipt.'
+      : 'Agradecemos su confianza. ' + (_rec > 0 ? 'Monto recibido: $' + _rec.toFixed(2) + ' mediante ' + (c.pagoFinal||'—') + (anPagado(c, monto) > 0 ? ' (incluye anticipo de $' + anPagado(c, monto).toFixed(2) + ')' : '') + '. ' : '') + 'Consulte el resumen de cobro' + (_danos.length ? ', la incidencia registrada' : '') + (retencionActiva(c) ? ' y las condiciones acordadas' : '') + ' en este recibo.');
   } else
   notasPartes.push(idioma==='en'
-    ? 'We appreciate your trust. Payment received in full via ' + (tjPagoTxt(c, true)||'—') + '. ' + (_danos.length ? 'Your belongings were transported and delivered as agreed, except for the incident recorded in this receipt, which Mudanzas Express LA will resolve as described.' : 'Your belongings were transported and delivered as agreed.')
-    : 'Agradecemos su confianza. Pago recibido en su totalidad mediante ' + (tjPagoTxt(c, false)||'—') + '. ' + (_danos.length ? 'Sus pertenencias fueron transportadas y entregadas conforme a lo acordado, con excepción de la incidencia registrada en este recibo, que Mudanzas Express LA atenderá según lo descrito.' : 'Sus pertenencias fueron transportadas y entregadas conforme a lo acordado.'));
+    ? 'We appreciate your trust. Payment received in full' + anNotaRecibo(c, monto, true) + ' via ' + (tjPagoTxt(c, true)||'—') + '. ' + (_danos.length ? 'Your belongings were transported and delivered as agreed, except for the incident recorded in this receipt, which Mudanzas Express LA will resolve as described.' : 'Your belongings were transported and delivered as agreed.')
+    : 'Agradecemos su confianza. Pago recibido en su totalidad' + anNotaRecibo(c, monto, false) + ' mediante ' + (tjPagoTxt(c, false)||'—') + '. ' + (_danos.length ? 'Sus pertenencias fueron transportadas y entregadas conforme a lo acordado, con excepción de la incidencia registrada en este recibo, que Mudanzas Express LA atenderá según lo descrito.' : 'Sus pertenencias fueron transportadas y entregadas conforme a lo acordado.'));
   let notasLines = [];
   notasPartes.forEach(t => { notasLines = notasLines.concat(doc.splitTextToSize(t, 90)); });
 
   const _descR = +c.descuentoFinal || 0;
   const _split = !!(c.formaPago2 && +c.montoPago2 > 0);
-  const filasTotales = 2 + ((c.propina||0)>0?1:0) + (c.refPago?1:0) + (_descR>0?2:0) + (_split?1:0) + (_garantia && noCobrado(c) > 0 ? 1 : 0);
+  const filasTotales = 2 + ((c.propina||0)>0?1:0) + (c.refPago?1:0) + (_descR>0?2:0) + (_split?1:0) + (_garantia && noCobrado(c) > 0 ? 1 : 0) + (anPagado(c, monto) > 0 ? 2 : 0);
   const altoTotales = 14 + filasTotales*6 + 8;
   const altoNotas = 12 + notasLines.length*3.6;
   const altoBloque = Math.max(altoTotales, altoNotas, 34);
@@ -10121,6 +10402,14 @@ function construirReciboPDF(c, idioma) {
   } else {
   doc.text(idioma==='en'?'TOTAL PAID:':'TOTAL PAGADO:', 123, yT);
   doc.text('$'+totalPagado.toFixed(2), 193, yT, {align:'right'}); yT += 6;
+  }
+  { const _anA = anPagado(c, monto); // v13.77: anticipo y lo pagado el día del servicio
+    if(_anA > 0) {
+      const _p = c.anticipoPago, _en = idioma === 'en';
+      doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(14,82,74);
+      doc.text((_en ? 'Deposit paid' : 'Anticipo pagado') + (_p.fecha ? ' ' + anFecha(_p.fecha, _en) : '') + ':', 123, yT); doc.text('$' + _anA.toFixed(2), 193, yT, {align:'right'}); yT += 5;
+      if(!(_garantia && !_final)) { doc.text(_en ? 'Paid on the service day:' : 'Pagado el día del servicio:', 123, yT); doc.text('$' + Math.max(0, totalPagado - _anA).toFixed(2), 193, yT, {align:'right'}); yT += 5; }
+    }
   }
   doc.setFont('helvetica','normal'); doc.setFontSize(7.6); doc.setTextColor(GRIS[0],GRIS[1],GRIS[2]);
   if(_split) {
@@ -10982,6 +11271,7 @@ function calcCarga() {
   const r = cargaCalc(p);
   document.getElementById('k-desglose').innerHTML = r.lineas.map(([l, m]) => '<div class="total-row"><span' + (m < 0 ? ' style="color:#E24B4A"' : '') + '>' + escHtmlCarga(l) + '</span><span style="font-weight:600' + (m < 0 ? ';color:#E24B4A' : '') + '">' + (m < 0 ? '- $' : '$') + Math.abs(m).toFixed(2) + '</span></div>').join('');
   el.textContent = '$' + r.total.toFixed(2);
+  try { anFormVivo('k'); } catch(e) {}
   const av = [];
   if(!hora && cnt.tarimas === 0 && p.precioTarimas == null) av.push('No hay tarimas en la carga. Cambia a "Por hora" o escribe el precio de la carga.');
   if(!hora && cnt.tarimas > 5) av.push('Son más de 5 tarimas: revisa si caben en tu camión. El precio sigue la lista: +$' + Math.max(0, K.tarimas[4] - K.tarimas[3]) + ' por cada tarima arriba de 5.');
@@ -11002,6 +11292,7 @@ function limpiarCarga(silencioso) {
   document.getElementById('k-precio-parada').value = K.parada;
   document.getElementById('k-horas').value = K.horasMin;
   document.getElementById('k-pago').value = PAGO_COT_DEF;
+  try { anFormPoner('k', null); } catch(e) {}
   document.getElementById('k-terminos').value = cargaTerminos();
   document.getElementById('k-lineas').innerHTML = '';
   cargaEditandoId = null;
@@ -11042,6 +11333,7 @@ function guardarCarga() {
     descuento: _m2(r.lineas.filter(x => x[1] < 0).reduce((s, x) => s - x[1], 0)), descuentoFrecuentePct: 0,
     calcCosto: null,
     pago: _kv('k-pago') || PAGO_COT_DEF,
+    anticipoPct: anFormLeer('k'),
     horaExtra: p.modo === 'hora' ? p.tarifaHora : cfgCarga().espera * 2,
     notas: _kv('k-notas'),
     terminos: _kv('k-terminos'),
@@ -11098,6 +11390,7 @@ function editarCarga(id) {
   set('k-descuento', k.descuento || '');
   document.getElementById('k-fijo').checked = !!k.fijo;
   selPago('k-pago', pagoCot(c.pago));
+  try { anFormPoner('k', c); } catch(e) {}
   set('k-notas', c.notas); set('k-terminos', c.terminos || cargaTerminos());
   document.getElementById('k-lineas').innerHTML = '';
   cargaPonerParadas(c.paradas || []);
@@ -11373,6 +11666,7 @@ function guardarConfig() {
   CFG.tarifaMilla = parseFloat(document.getElementById('cfg-milla').value)||2.50;
   CFG.tarifaAyudanteHr = parseFloat(document.getElementById('cfg-tarifa-ayudante').value)||22.50;
   { const _p = (document.getElementById('cfg-comision-pct') || {}).value, _f = (document.getElementById('cfg-comision-fija') || {}).value; CFG.comisionPct = _p === '' || _p == null ? 2.6 : parseFloat(_p); CFG.comisionFija = _f === '' || _f == null ? 0.10 : parseFloat(_f); }
+  { const _a = (document.getElementById('cfg-anticipo-pct') || {}).value; CFG.anticipoPct = (_a === '' || _a == null) ? 20 : Math.max(0, Math.min(100, parseFloat(_a) || 0)); }
   CFG.tarifaLaborHr = parseFloat((document.getElementById('cfg-tarifa-labor')||{}).value)||90;
   CFG.laborPrecioMin = parseFloat((document.getElementById('cfg-labor-min')||{}).value)||190;
   CFG.laborHorasIncl = parseFloat((document.getElementById('cfg-labor-horas')||{}).value)||2;
@@ -12845,7 +13139,7 @@ function enviarTrabajoCampo(cotId) {
   var notas = cot.servicio === 'carga' ? cargaResumenCampo(cot) + (cot.notas ? '\n' + cot.notas : '') : (cot.notas || '');
   var fotosInventario = cot.fotosInventario || [];
   // BUG 4 FIX: Use fechaAgendada/horaAgendada (the confirmed scheduled date), not cot.fecha (creation date)
-  var trabajoCampo = { cotId:cotId, servicio: cot.servicio || '', nombre:nombre, tel:tel, origen:origen, paradas: cot.paradas||[], destino:destino, fecha: cot.fechaAgendada||fecha, hora: cot.horaAgendada||hora, notas:notas, fotos:fotosInventario, monto: cot.total||0, puedeCobrar: !!getCfg().ayudantePuedeCobrar, choferId: cot.choferId||'', choferNombre: cot.choferNombre||'', acompanantes: cot.acompanantes||[], recogida: cot.recogida||null, enviado:new Date().toISOString(), ayudanteId:'default' };
+  var trabajoCampo = { cotId:cotId, servicio: cot.servicio || '', nombre:nombre, tel:tel, origen:origen, paradas: cot.paradas||[], destino:destino, fecha: cot.fechaAgendada||fecha, hora: cot.horaAgendada||hora, notas:notas, fotos:fotosInventario, monto: cot.total||0, anticipoPago: anPagoObj(cot), puedeCobrar: !!getCfg().ayudantePuedeCobrar, choferId: cot.choferId||'', choferNombre: cot.choferNombre||'', acompanantes: cot.acompanantes||[], recogida: cot.recogida||null, enviado:new Date().toISOString(), ayudanteId:'default' };
   try { localStorage.setItem('trabajoActivoCampo', JSON.stringify(trabajoCampo)); } catch(e) {}
   if(APPS_SCRIPT_URL && !APPS_SCRIPT_URL.includes('PEGA_AQUI')) {
     fetch(APPS_SCRIPT_URL, { method:'POST', body:JSON.stringify(Object.assign({action:'enviarTrabajoCampo'}, trabajoCampo)) })
@@ -12876,6 +13170,7 @@ if(lblTarifa) lblTarifa.textContent = CFG.tarifaAyudanteHr||23;
 CRONO_TARIFA_AYUDANTE = CFG.tarifaAyudanteHr||23;
 const cfgTarifaAyEl = document.getElementById('cfg-tarifa-ayudante');
 if(cfgTarifaAyEl) cfgTarifaAyEl.value = CFG.tarifaAyudanteHr||22.50;
+try { const _ap = document.getElementById('cfg-anticipo-pct'); if(_ap) _ap.value = anCfgPct(); ['c', 'k'].forEach(p => { const e = document.getElementById(p + '-anticipo'); if(e && e.value === '') { e.value = anCfgPct(); anFormVivo(p); } }); } catch(e) {}
 try { const _cp = document.getElementById('cfg-comision-pct'), _cf = document.getElementById('cfg-comision-fija'); if(_cp) _cp.value = comisionCfg().pct; if(_cf) _cf.value = comisionCfg().fija.toFixed(2); } catch(e) {}
 try { const pw = precioWebCfg(); Object.keys(pw).forEach(k => { const el = document.getElementById('cfg-pw-' + k); if(!el) return; if(k === 'bonito') el.checked = !!pw.bonito; else el.value = pw[k]; }); } catch(e) {}
 // Cargar dirección de casa guardada
@@ -13056,6 +13351,7 @@ initDarkMode();
         <div id="campo-monto-wrap" style="display:none;margin-bottom:8px;background:#143F7415;border-radius:10px;padding:10px">
           <div style="font-size:12px;color:#7ab8d8;font-weight:700;margin-bottom:2px">💵 Total a cobrar</div>
           <div id="campo-monto-display" style="font-size:22px;font-weight:900;color:#7ab8d8"></div>
+          <div id="campo-anticipo-info" style="display:none;font-size:13.5px;font-weight:700;color:#1D9E75;margin-top:4px;line-height:1.5"></div>
         </div>
         <div id="campo-notas-wrap" style="display:none;margin-bottom:8px"><span style="font-weight:700;color:#7ab8d8">📝 Notas:</span><div id="campo-notas" style="background:#1a2535;border-radius:8px;padding:8px;margin-top:4px;font-size:13px;white-space:pre-wrap;overflow:hidden"></div><button type="button" id="campo-notas-mas" onclick="campoNotasToggle()" style="display:none;background:none;border:none;color:#7ab8d8;font-weight:700;font-size:13px;padding:4px 0;cursor:pointer">Ver todo ▾</button></div>
         <!-- v13.46: muebles del trabajo (se abre y se cierra) -->
@@ -13224,6 +13520,7 @@ initDarkMode();
         <div style="font-size:12px;color:#7ab8d8;font-weight:700;margin-bottom:4px">💵 Total acordado del servicio</div>
         <div id="t-monto-display" style="font-size:26px;font-weight:900;color:#7ab8d8">$0.00</div>
         <input id="t-monto" type="hidden" value="0">
+        <div id="t-anticipo-info" style="display:none;font-size:14px;font-weight:700;color:#1D9E75;margin-top:6px;line-height:1.5"></div>
       </div>
 
       <!-- v13.72: opcionales plegados (se abren solos si ya tienen algo) -->
@@ -13318,6 +13615,7 @@ initDarkMode();
       <div class="card-title">✍️ Conformidad del cliente</div>
       <div class="notice notice-amber">Al firmar, el cliente confirma que el servicio se realizó conforme a lo acordado. Si hubo alguna incidencia, quedó registrada en su recibo y Mudanzas Express LA dará seguimiento hasta resolverla.</div>
       <div id="firma-dec-mov" class="notice notice-amber" style="display:none"></div>
+      <div id="firma-saldo" style="display:none;background:#EAF5F1;color:#0E524A;border:1.5px solid #12786A;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:14px;line-height:1.6"></div>
       <canvas id="firma-canvas" width="440" height="160"></canvas>
       <div class="firma-row">
         <button onclick="limpiarFirma()">🗑️ Limpiar firma</button>
@@ -14260,6 +14558,7 @@ function mostrarTrabajo(t, pendientes) {
   document.getElementById('t-monto').value = t.monto || 0;
   document.getElementById('t-monto-display').textContent = '$' + Number(t.monto||0).toFixed(2);
   window._montoBaseCampo = +t.monto || 0;
+  try { anCampoPintar(); } catch(e) {}
   { const _td = document.getElementById('t-descuento'); if(_td) _td.value = ''; const _ti = document.getElementById('t-descuento-info'); if(_ti) _ti.style.display = 'none'; }
   document.getElementById('t-propina').value = '';
   document.getElementById('t-total-display').style.display = 'none';
@@ -14894,7 +15193,7 @@ function mostrarQRZelle2() {
 // v13.30: lo que sobra entre las dos formas de pago se vuelve cobro extra o propina
 function pagoSobranteComo(tipo) {
   const a = parseFloat(document.getElementById('t-monto-pago1').value) || 0, b = parseFloat(document.getElementById('t-monto-pago2').value) || 0;
-  const total = (parseFloat(document.getElementById('t-monto').value) || 0) + (parseFloat(document.getElementById('t-propina').value) || 0);
+  const total = (parseFloat(document.getElementById('t-monto').value) || 0) - anCampo() + (parseFloat(document.getElementById('t-propina').value) || 0);
   const diff = +(a + b - total).toFixed(2); if(diff <= 0) return;
   const id = tipo === 'extra' ? 't-extra' : 't-propina';
   const e = document.getElementById(id); e.value = ((parseFloat(e.value) || 0) + diff).toFixed(2);
@@ -14904,15 +15203,17 @@ function pagoSobranteComo(tipo) {
 function autoPago2() {
   const e2 = document.getElementById('t-monto-pago2'); if(!e2) return;
   if(e2.value && e2.dataset.auto !== '1') return;
-  const total = (parseFloat(document.getElementById('t-monto').value) || 0) + (parseFloat(document.getElementById('t-propina').value) || 0);
+  const total = (parseFloat(document.getElementById('t-monto').value) || 0) - anCampo() + (parseFloat(document.getElementById('t-propina').value) || 0);
   const m1 = parseFloat(document.getElementById('t-monto-pago1').value) || 0;
   const resta = Math.max(0, total - m1);
   e2.value = m1 > 0 ? resta.toFixed(2) : ''; e2.dataset.auto = '1';
 }
 function actualizarTotalCampo() {
+  try { anCampoPintar(); } catch(e) {}
   const monto = parseFloat(document.getElementById('t-monto').value) || 0;
   const propina = parseFloat(document.getElementById('t-propina').value) || 0;
-  const total = monto + propina;
+  const _anC = anCampo(); // v13.77: el anticipo ya pagado no se cobra hoy
+  const total = monto - _anC + propina;
   const totalDisplay = document.getElementById('t-total-display');
   const _p2 = document.getElementById('t-pago2-activo') && document.getElementById('t-pago2-activo').checked;
   if(_p2) {
@@ -14922,9 +15223,9 @@ function actualizarTotalCampo() {
     totalDisplay.innerHTML = '💵 TOTAL PAGADO: <span style="font-size:20px">$' + (a + b).toFixed(2) + '</span><br><span style="font-size:12px;font-weight:600">'
       + escH(document.getElementById('t-pago').value) + ' $' + a.toFixed(2) + ' + ' + escH(document.getElementById('t-pago2').value) + ' $' + b.toFixed(2)
       + (propina > 0 ? ' · incluye propina $' + propina.toFixed(2) : '') + '</span>';
-  } else if(propina > 0) {
+  } else if(propina > 0 || _anC > 0) {
     totalDisplay.style.display = '';
-    totalDisplay.textContent = '🎁 Total con propina: $' + total.toFixed(2);
+    totalDisplay.textContent = _anC > 0 ? '💵 Cobrar hoy' + (propina > 0 ? ' con propina' : '') + ': $' + total.toFixed(2) : '🎁 Total con propina: $' + total.toFixed(2);
   } else {
     totalDisplay.style.display = 'none';
   }
@@ -14974,7 +15275,7 @@ async function enviarTerminado() {
     }
     _pe.datos.retencion.danoIds = _inc.map(x => x.id);
   }
-  const _cobraHoy = _pe.datos ? _pe.datos.montoRecibido : monto;
+  const _cobraHoy = (_pe.datos ? _pe.datos.montoRecibido : monto) - anCampo(); // v13.77: sin el anticipo
   // v13.28: con dos formas de pago, la suma debe dar el total
   if(document.getElementById('t-pago2-activo') && document.getElementById('t-pago2-activo').checked) {
     const a = parseFloat(document.getElementById('t-monto-pago1').value) || 0, b = parseFloat(document.getElementById('t-monto-pago2').value) || 0;
@@ -15009,7 +15310,7 @@ async function enviarTerminado() {
   // Recoger 2da forma de pago si aplica
   const pago2Activo = document.getElementById('t-pago2-activo') && document.getElementById('t-pago2-activo').checked;
   const pago2 = pago2Activo ? document.getElementById('t-pago2').value : '';
-  const montoPago1 = pago2Activo ? (parseFloat(document.getElementById('t-monto-pago1').value)||0) : monto;
+  const montoPago1 = pago2Activo ? (parseFloat(document.getElementById('t-monto-pago1').value)||0) : +(monto - anCampo()).toFixed(2);
   const montoPago2 = pago2Activo ? (parseFloat(document.getElementById('t-monto-pago2').value)||0) : 0;
   const ref2 = pago2Activo ? (document.getElementById('t-ref2').value||'') : '';
   // Horas: tomar del cronómetro directamente (aunque siga corriendo)
@@ -15426,6 +15727,9 @@ function imprimirRecibo(idioma) {
     ${descuentoCampo()>0 ? '<div class="subtotal-row"><span>'+t2('Servicio:','Service:')+'</span><span>$'+(monto+descuentoCampo()).toFixed(2)+'</span></div><div class="subtotal-row" style="color:#1D9E75"><span>'+t2('Descuento acordado:','Agreed discount:')+'</span><span>−$'+descuentoCampo().toFixed(2)+'</span></div>' : ''}
     <div class="subtotal-row"><span>Subtotal:</span><span>$${monto.toFixed(2)}</span></div>
     ${propina>0?'<div class="subtotal-row propina"><span>'+t2('Propina recibida:','Tip received:')+'</span><span>+$'+propina.toFixed(2)+'</span></div>':''}
+    ${(function(){ try { const _c = reciboCampoCtx(), _a = anPagado(_c, monto); if(!(_a > 0)) return ''; const _p = _c.anticipoPago;
+      return '<div class="subtotal-row" style="color:#0E524A"><span>' + t2('Anticipo pagado','Deposit paid') + (_p.fecha ? ' (' + anFecha(_p.fecha, E) + ')' : '') + ':</span><span>$' + _a.toFixed(2) + '</span></div>'
+        + (_c._garantia ? '' : '<div class="subtotal-row" style="color:#0E524A"><span>' + t2('Pagado el día del servicio:','Paid on the service day:') + '</span><span>$' + Math.max(0, totalConPropina - _a).toFixed(2) + '</span></div>'); } catch(e) { return ''; } })()}
   </div>
 
   ${pago2Activo ? `
@@ -15562,7 +15866,7 @@ async function reciboCampoPDF(idioma) {
     cliente: { nombre: t.nombre || '—', tel: t.tel || '', email: '' },
     origen: t.origen || '', destino: t.destino || '', paradas: t.paradas || [],
     millas: +t.millas || 0, millasX: 0, usaAyudante: t.usaAyudante || '', servicios: t.servicios || {},
-    montoFinal: monto, total: monto, propina, cargosExtra: t.cargosExtra || [],
+    montoFinal: monto, total: monto, propina, cargosExtra: t.cargosExtra || [], anticipoPago: anCampoObj(),
     fechaAgendada: t.fecha || '', horaAgendada: t.hora || '',
     articulosDetalle: arts, articulos: typeof t.articulos === 'string' ? t.articulos : '',
     notas: t.notas || '', obsFinales: obsCampoFinal(),
@@ -16006,6 +16310,7 @@ function aplicarRolCampo() {
   const tb = document.getElementById('tab-terminar-btn'); if(tb) tb.style.display = cobra ? '' : 'none';
   const bi = document.getElementById('btn-ir-terminar'); if(bi) bi.style.display = cobra ? '' : 'none';
   const mw = document.getElementById('campo-monto-wrap'); if(mw && !cobra) mw.style.display = 'none';
+  try { anCampoPintar(); } catch(e) {}
   const bd = document.getElementById('btn-modo-dueno'); if(bd) bd.textContent = dueno ? '🔒 Salir de modo administrador' : '🔓 Modo administrador';
   const bG = document.getElementById('tab-gasto-btn'); if(bG) bG.style.display = dueno ? '' : 'none';
   const bDir = document.getElementById('campo-btn-dir'); if(bDir) bDir.style.display = (dueno || cobra) && trabajoActivo && trabajoActivo.cotId ? '' : 'none';
