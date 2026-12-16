@@ -422,7 +422,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
   <div class="logo">ME</div>
   <div>
     <div class="app-title">Mudanzas Express LA</div>
-    <div class="app-subtitle">Sistema de Gestión Profesional · v13.77</div>
+    <div class="app-subtitle">Sistema de Gestión Profesional · v13.80</div>
   </div>
   <div style="display:flex;align-items:center;gap:12px;margin-left:auto">
     <button onclick="toggleDarkMode()" id="btn-dark" title="Modo oscuro" style="background:none;border:none;font-size:20px;cursor:pointer;padding:4px">🌙</button>
@@ -2380,6 +2380,49 @@ function anTmPintar() {
   el.innerHTML = '💵 Anticipo ya pagado: <b>' + tjM(A) + '</b>' + (p.fecha ? ' el ' + escH(anFecha(p.fecha)) : '') + (p.forma ? ' (' + escH(anFormaTxt(p)) + ')' : '')
     + ' · El cliente paga hoy: <b>' + tjM(Math.max(0, precio - A)) + '</b> (más propina, si da).<br><span style="font-weight:400">En "Monto cobrado" va el precio total del servicio, con el anticipo incluido.</span>';
 }
+// v13.78: frase de pago en inglés (se paga al terminar de bajar el último mueble). Con depósito usa anInfo: depósito + saldo = total.
+function pagoCuandoEN(c) {
+  const a = anInfo(c, true);
+  return a ? 'The remaining balance of $' + a.falta.toFixed(2) + ' is due when the last item has been unloaded at the destination.'
+           : 'Full payment is due when the last item has been unloaded at the destination.';
+}
+// v13.79: lo mismo en español
+function pagoCuandoES(c) {
+  const a = anInfo(c, false);
+  return a ? 'El saldo de $' + a.falta.toFixed(2) + ' se paga al terminar de bajar el último mueble en el destino.'
+           : 'El pago completo se hace al terminar de bajar el último mueble en el destino.';
+}
+// v13.78/13.79: términos de la cotización: punto 1 con la frase de pago, y punto nuevo del depósito solo si hay depósito
+function anTerminos(t, c, en) {
+  const a = anInfo(c, !!en);
+  let x = String(t || '');
+  x = en ? x.replace(/Full payment must be made BEFORE[^.]*\./i, pagoCuandoEN(c))
+         : x.replace(/El pago completo debe realizarse ANTES[^.]*\./i, pagoCuandoES(c));
+  // v13.80: sin depósito, el punto de cancelación en español dice "cargo" (no "depósito")
+  if(!a) return en ? x : x.replace(/se cobra dep[oó]sito del/i, 'se cobra un cargo del');
+  // v13.80: con depósito hay una sola regla de cancelación: la del depósito (5 días). Se quita la de 24 horas y se renumera.
+  const dep = '$' + a.monto.toFixed(2);
+  const punto = en ? 'The deposit of ' + dep + ' reserves the date and is applied to the total. If the customer cancels 5 or more days before the service, the deposit is refunded. If the customer cancels with less than 5 days\' notice, the deposit is non-refundable.'
+                   : 'El depósito de ' + dep + ' aparta la fecha y se descuenta del total. Si el cliente cancela con 5 días o más de anticipación, se le devuelve el depósito. Si cancela con menos de 5 días, el depósito no se devuelve.';
+  const esCancel = s => /cancel\S*\s+(with\s+less\s+than|con\s+menos\s+de)\s+24/i.test(s);
+  const items = terminosPuntos(x);
+  if(!items) { // términos sin numerar: quitar la frase de 24 horas y agregar la del depósito
+    const y = x.split(/(?<=\.)\s+/).filter(s => !esCancel(s)).join(' ').replace(/\s+$/, '');
+    return y + (y ? ' ' : '') + punto;
+  }
+  let i = items.findIndex(esCancel);
+  if(i >= 0) items.splice(i, 1, punto); else items.push(punto);
+  return items.map((s, k) => (k + 1) + '. ' + s).join(' ');
+}
+// v13.80: separa "1. ... 2. ... 3. ..." en puntos (solo si van en orden desde 1)
+function terminosPuntos(x) {
+  const re = /(^|\s)(\d{1,2})\.\s/g, pos = [];
+  let m, esp = 1;
+  while((m = re.exec(x))) { if(parseInt(m[2], 10) === esp) { pos.push({ ini: m.index + m[1].length, txt: m.index + m[0].length }); esp++; } }
+  if(!pos.length || pos[0].ini > 0 && x.slice(0, pos[0].ini).trim()) return null;
+  return pos.map((p, k) => x.slice(p.txt, k + 1 < pos.length ? pos[k + 1].ini : x.length).trim());
+}
+function anTerminosEN(t, c) { return anTerminos(t, c, true); }
 // Frase del recibo cuando hubo anticipo
 function anNotaRecibo(c, monto, en) {
   const A = anPagado(c, monto); if(!(A > 0)) return '';
@@ -7974,8 +8017,8 @@ function condicionesServicio(c, en) {
                              : 'Incluye UN solo viaje: ' + ruta + '. Otra dirección, parada o un segundo viaje se cotiza y se acuerda por escrito antes de hacerlo.');
   if((c.articulosDetalle || []).length) r.push(en ? 'The price is for the items listed in this quote. Large items not on the list may change the price.'
                                                   : 'El precio es para los artículos de la lista de esta cotización. Artículos grandes que no estén en la lista pueden cambiar el precio.');
-  r.push(en ? 'Payment: ' + pagoEN(pagoCot(c.pago)) + '. Full payment before unloading.'
-            : 'Forma de pago: ' + pagoCot(c.pago) + '. Pago completo antes de descargar.');
+  r.push(en ? 'Payment: ' + pagoEN(pagoCot(c.pago)) + '. ' + pagoCuandoEN(c) // v13.78
+            : 'Forma de pago: ' + pagoCot(c.pago) + '. ' + pagoCuandoES(c)); // v13.79
   return r;
 }
 function terminosEN(t) { return TERMINOS_EN_MAP[String(t||'').trim()] || ''; }
@@ -8222,6 +8265,7 @@ function generarPDF(id, idioma) {
     window._enListo = null;
     c = versionIngles(c);
   }
+  if(c.servicio !== 'carga') c = Object.assign({}, c, { terminos: anTerminos(c.terminos, c, idioma === 'en') }); // v13.78/13.79
   const _K = c.servicio === 'carga'; // v13.73: cotización de carga
 
   const T = {
