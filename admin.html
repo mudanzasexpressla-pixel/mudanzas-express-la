@@ -13,6 +13,7 @@
 (function(){
   var LS = window.localStorage, SP = Storage.prototype;
   var oGet = SP.getItem, oSet = SP.setItem, oDel = SP.removeItem;
+  window.__lsOrig = { get: oGet, set: oSet, del: oDel }; // v13.85: el candado lee y escribe lo real con estas
   var FLAG = 'mx_modo_prueba', PFX = 'PRB::', BORRADO = '\u0000PRB_BORRADO';
   var activo = false;
   try { activo = oGet.call(LS, FLAG) === '1'; } catch(e) {}
@@ -20,7 +21,7 @@
   try { window.MODO_FIRMA = new URLSearchParams(location.search).get('firma') || ''; } catch(e) { window.MODO_FIRMA = ''; } // v13.82
   // Solo estas claves de configuración se leen del lado real (sin escribir nunca en él),
   // para que la app funcione igual: nombre, tarifas, acceso del celular, etc.
-  var LEER_REAL = ['mudanzas_express_la_v3_cfg', 'campo_ayudante_nombre', 'mudanzas_modo', 'campo_token', 'eq_srv', 'eq_pin_ok', 'eq_cache',
+  var LEER_REAL = ['mx_candado', 'mudanzas_express_la_v3_cfg', 'campo_ayudante_nombre', 'mudanzas_modo', 'campo_token', 'eq_srv', 'eq_pin_ok', 'eq_cache',
     'campo_usuario', 'campo_rol', 'campo_dk', 'equipo_cantidades', 'darkMode', 'vj_geo_cache', 'campo_tarifas_extra', 'campo_acceso_pedido',
     'vj_ultimo_veh', 'viajes_cfg_v1'];
 
@@ -241,6 +242,298 @@
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pintar); else pintar();
 })();
 </script>
+<script>
+// ===================== v13.85: CANDADO DE LA COMPUTADORA =====================
+// Si el candado está activado en este navegador:
+//  - Al abrir la app pide la contraseña antes de cargar nada (la app ni siquiera arranca).
+//  - Tus trabajos, clientes y pagos (localStorage) y la clave de administrador quedan CIFRADOS
+//    con tu contraseña (AES-GCM, llave sacada con PBKDF2). Sin la contraseña no se pueden leer.
+//  - Se bloquea sola después de X minutos sin usarla, y con el botón 🔒 Bloquear.
+//  - Mientras está desbloqueada, la copia legible vive solo en esta pestaña (sessionStorage) y se borra al bloquear.
+// Los enlaces de firma de los trabajadores (?firma=) nunca piden contraseña.
+(function(){
+  var LS = window.localStorage, SS = window.sessionStorage, SP = Storage.prototype;
+  var O = window.__lsOrig || { get: SP.getItem, set: SP.setItem, del: SP.removeItem };
+  var rGet = function(k){ try { return O.get.call(LS, k); } catch(e) { return null; } };
+  var rSet = function(k, v){ O.set.call(LS, k, v); };
+  var rDel = function(k){ try { O.del.call(LS, k); } catch(e) {} };
+  var DKEY = 'mudanzas_express_la_v3', CKEY = DKEY + '_cfg', MKEY = 'mx_candado';
+  var SK = { k: 'mx_cand_k', d: 'mx_cand_d', c: 'mx_cand_c', t: 'mx_cand_t' };
+  var PREF = 'ENC1:', CHK = 'MX-CANDADO-OK';
+  var ssGet = function(k){ try { return SS.getItem(k); } catch(e) { return null; } };
+  var ssSet = function(k, v){ try { SS.setItem(k, v); } catch(e) {} };
+  var ssDel = function(k){ try { SS.removeItem(k); } catch(e) {} };
+  var cfgCandado = function(){ try { return JSON.parse(rGet(MKEY) || 'null'); } catch(e) { return null; } };
+
+  // ---------- Cifrado ----------
+  var te = window.TextEncoder ? new TextEncoder() : null, td = window.TextDecoder ? new TextDecoder() : null;
+  function b64(buf){ var u = new Uint8Array(buf), s = '', i; for(i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); }
+  function deb64(s){ var t = atob(s), u = new Uint8Array(t.length); for(var i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u; }
+  function hayCripto(){ return !!(window.crypto && crypto.subtle && window.TextEncoder); }
+  async function zip(bytes){
+    if(typeof CompressionStream === 'undefined') return null;
+    var cs = new CompressionStream('gzip'), w = cs.writable.getWriter(); w.write(bytes); w.close();
+    return new Uint8Array(await new Response(cs.readable).arrayBuffer());
+  }
+  async function unzip(bytes){
+    var ds = new DecompressionStream('gzip'), w = ds.writable.getWriter(); w.write(bytes); w.close();
+    return new Uint8Array(await new Response(ds.readable).arrayBuffer());
+  }
+  async function llaveDe(pass, saltB64, it){
+    var base = await crypto.subtle.importKey('raw', te.encode(pass), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: deb64(saltB64), iterations: it, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+  }
+  async function cifrar(key, texto){
+    var raw = te.encode(texto), z = await zip(raw), datos = z || raw;
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    var ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, datos));
+    var out = new Uint8Array(13 + ct.length); out[0] = z ? 1 : 0; out.set(iv, 1); out.set(ct, 13);
+    return PREF + b64(out);
+  }
+  async function descifrar(key, s){
+    var u = deb64(String(s).slice(PREF.length));
+    var pt = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.subarray(1, 13) }, key, u.subarray(13)));
+    return td.decode(u[0] === 1 ? await unzip(pt) : pt);
+  }
+
+  // ---------- Estado ----------
+  var C = cfgCandado();
+  var cifrado = String(rGet(DKEY) || '').indexOf(PREF) === 0;
+  var activo = !!(C && C.salt) || cifrado;
+  var mem = null;          // { d, c } texto legible mientras está desbloqueada
+  var llave = null;        // CryptoKey
+  var minutos = function(){ var m = +((cfgCandado() || {}).min) || 10; return Math.max(1, Math.min(240, m)); };
+
+  window.CANDADO = { activo: function(){ return activo; }, desbloqueado: function(){ return !!mem; } };
+  window._candRecargar = window._candRecargar || function(){ location.reload(); };
+
+  // ---------- Guardar cifrado (en fila, para que no se crucen) ----------
+  var fila = Promise.resolve(), pendD = false, pendC = false, tmr = null;
+  function programar(){ if(tmr) clearTimeout(tmr); tmr = setTimeout(vaciar, 400); }
+  function vaciar(){
+    if(tmr) { clearTimeout(tmr); tmr = null; }
+    fila = fila.then(async function(){
+      if(!llave || !mem) return;
+      try {
+        if(pendD) { pendD = false; if(mem.d === null) rDel(DKEY); else rSet(DKEY, await cifrar(llave, mem.d)); }
+        if(pendC) { pendC = false; await guardarCfgReal(); }
+      } catch(e) {
+        try { alert('⚠️ No se pudo guardar cifrado en este navegador (' + (e && e.message || e) + '). No cierres la página y descarga un respaldo.'); } catch(x) {}
+      }
+    });
+    return fila;
+  }
+  window.candadoVaciar = vaciar;
+  async function guardarCfgReal(){
+    if(mem.c === null) { rDel(CKEY); return; }
+    var c = {}; try { c = JSON.parse(mem.c) || {}; } catch(e) { rSet(CKEY, mem.c); return; }
+    var ak = c.adminKey; delete c.adminKey;
+    if(ak) c._akEnc = await cifrar(llave, String(ak)); else delete c._akEnc;
+    rSet(CKEY, JSON.stringify(c));
+  }
+
+  // ---------- Interceptar el almacenamiento (solo con el candado activo y desbloqueado, fuera del modo prueba) ----------
+  var wGet = SP.getItem, wSet = SP.setItem, wDel = SP.removeItem;
+  var toca = function(st, k){ return mem && st === LS && !window.MODO_PRUEBA && (k === DKEY || k === CKEY); };
+  // Bloqueada: aunque algo de la app llegara a correr, no lee los datos ni puede escribir encima de lo cifrado
+  var bloqueadoAhora = false;
+  var protegida = function(st, k){ return bloqueadoAhora && st === LS && (k === DKEY || k === CKEY || k === MKEY); };
+  SP.getItem = function(k){ if(protegida(this, k)) return k === DKEY ? null : wGet.apply(this, arguments); if(toca(this, k)) return k === DKEY ? mem.d : mem.c; return wGet.apply(this, arguments); };
+  SP.setItem = function(k, v){
+    if(protegida(this, k)) return;
+    if(toca(this, k)) {
+      v = String(v);
+      if(k === DKEY) { mem.d = v; ssSet(SK.d, v); pendD = true; } else { mem.c = v; ssSet(SK.c, v); pendC = true; }
+      programar(); return;
+    }
+    return wSet.apply(this, arguments);
+  };
+  SP.removeItem = function(k){
+    if(protegida(this, k)) return;
+    if(toca(this, k)) { if(k === DKEY) { mem.d = null; ssDel(SK.d); pendD = true; } else { mem.c = null; ssDel(SK.c); pendC = true; } programar(); return; }
+    return wDel.apply(this, arguments);
+  };
+  window.addEventListener('pagehide', function(){ if(pendD || pendC) vaciar(); });
+  document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'hidden' && (pendD || pendC)) vaciar(); });
+
+  // ---------- Actividad / bloqueo por tiempo ----------
+  var ultimaMarca = 0;
+  function marcar(){ var n = Date.now(); if(n - ultimaMarca > 10000) { ultimaMarca = n; ssSet(SK.t, String(n)); } }
+  function limpiarSesion(){ [SK.k, SK.d, SK.c, SK.t].forEach(ssDel); }
+  async function bloquear(){
+    if(!activo) return;
+    try { await vaciar(); } catch(e) {}
+    limpiarSesion(); mem = null; llave = null;
+    window._candRecargar();
+  }
+  window.candadoBloquear = bloquear;
+  function vigilar(){
+    ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'wheel'].forEach(function(n){ window.addEventListener(n, marcar, { passive: true, capture: true }); });
+    setInterval(function(){ var t = +ssGet(SK.t) || 0; if(mem && Date.now() - t > minutos() * 60000) bloquear(); }, 20000);
+  }
+
+  // ---------- Pantalla del candado ----------
+  var intentos = 0, esperaHasta = 0;
+  function pantalla(){
+    var sinDatos = !(C && C.salt);
+    var h = '<div id="cand-pant" style="position:fixed;inset:0;z-index:2147483600;background:#0F1623;color:#E4E9F0;display:flex;align-items:center;justify-content:center;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;padding:16px">'
+      + '<div style="background:#16202F;border:1px solid #2A3A52;border-radius:16px;padding:26px 22px;width:100%;max-width:360px;text-align:center">'
+      + '<div style="font-size:40px">🔒</div><div style="font-size:19px;font-weight:800;margin:6px 0 2px">Mudanzas Express LA</div>'
+      + '<div style="font-size:13px;color:#9FB0C6;margin-bottom:16px">' + (sinDatos ? 'Los datos de este navegador están cifrados, pero falta la información del candado.' : 'La app está bloqueada. Escribe tu contraseña.') + '</div>'
+      + (sinDatos ? '' : '<input id="cand-pass" type="password" autocomplete="current-password" placeholder="Contraseña" style="width:100%;box-sizing:border-box;padding:13px;border-radius:10px;border:1px solid #33445E;background:#0F1623;color:#fff;font-size:16px;text-align:center">'
+      + '<button id="cand-ok" style="width:100%;margin-top:10px;padding:13px;border:none;border-radius:10px;background:#1D9E75;color:#fff;font-size:15px;font-weight:800;cursor:pointer">Desbloquear</button>')
+      + '<div id="cand-msg" style="font-size:13px;min-height:18px;margin-top:10px;color:#F28B82"></div>'
+      + '<button id="cand-olvide" style="margin-top:8px;background:none;border:none;color:#7ab8d8;font-size:12px;cursor:pointer;text-decoration:underline">¿Olvidaste la contraseña?</button>'
+      + '</div></div>';
+    // Bloqueada: nada sale a internet y la app (si algo llegara a cargar) queda tapada
+    bloqueadoAhora = true;
+    try { window.fetch = function(){ return Promise.reject(new Error('App bloqueada')); }; } catch(e) {}
+    try { XMLHttpRequest.prototype.send = function(){ var x = this; setTimeout(function(){ try { if(x.onerror) x.onerror(new Event('error')); } catch(e) {} }, 0); }; } catch(e) {}
+    try { if(navigator.sendBeacon) navigator.sendBeacon = function(){ return false; }; } catch(e) {}
+    // Con <plaintext> el navegador deja de leer el resto de la página: la app no arranca
+    document.write('<style>body>*:not(#cand-pant){display:none!important}</style>' + h + '<plaintext style="display:none">');
+    var listo = function(){
+      var pant = document.getElementById('cand-pant');
+      if(pant && document.body && pant.parentNode !== document.body) document.body.appendChild(pant);
+      if(document.body) Array.prototype.forEach.call(document.body.children, function(el){ if(el.id !== 'cand-pant') el.style.setProperty('display', 'none', 'important'); });
+      var p = document.getElementById('cand-pass'), b = document.getElementById('cand-ok'), m = document.getElementById('cand-msg');
+      if(b) b.onclick = function(){ entrar(p, b, m); };
+      if(p) { p.onkeydown = function(e){ if(e.key === 'Enter') entrar(p, b, m); }; try { p.focus(); } catch(e) {} }
+      var o = document.getElementById('cand-olvide'); if(o) o.onclick = olvide;
+    };
+    if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', listo); else setTimeout(listo, 0);
+  }
+  async function entrar(p, b, m){
+    if(Date.now() < esperaHasta) { m.textContent = 'Espera unos segundos e intenta otra vez.'; return; }
+    var pass = p.value; if(!pass) { m.textContent = 'Escribe tu contraseña.'; return; }
+    if(!hayCripto()) { m.textContent = 'Este navegador no puede abrir datos cifrados.'; return; }
+    b.disabled = true; b.textContent = 'Abriendo…'; m.textContent = '';
+    try {
+      var k = await llaveDe(pass, C.salt, C.it);
+      try { if(await descifrar(k, C.chk) !== CHK) throw 0; }
+      catch(e) {
+        intentos++; if(intentos >= 5) { esperaHasta = Date.now() + 30000; intentos = 0; }
+        m.textContent = 'Contraseña incorrecta.'; p.value = ''; b.disabled = false; b.textContent = 'Desbloquear'; return;
+      }
+      var dRaw = rGet(DKEY), d = dRaw === null ? null : (String(dRaw).indexOf(PREF) === 0 ? await descifrar(k, dRaw) : dRaw);
+      var cRaw = rGet(CKEY), c = cRaw;
+      if(cRaw) { try { var co = JSON.parse(cRaw); if(co && co._akEnc) { co.adminKey = await descifrar(k, co._akEnc); delete co._akEnc; } c = JSON.stringify(co); } catch(e) {} }
+      ssSet(SK.k, b64(await crypto.subtle.exportKey('raw', k)));
+      if(d !== null) ssSet(SK.d, d); else ssDel(SK.d);
+      if(c !== null) ssSet(SK.c, c); else ssDel(SK.c);
+      ssSet(SK.t, String(Date.now()));
+      window._candRecargar();
+    } catch(e) {
+      m.textContent = 'No se pudo abrir: ' + (e && e.message || e); b.disabled = false; b.textContent = 'Desbloquear';
+    }
+  }
+  function olvide(){
+    var ok = confirm('Sin la contraseña, los datos guardados en ESTE navegador no se pueden abrir (están cifrados).\n\nLo que sí puedes hacer: borrar los datos de este navegador y después restaurar tu respaldo de Google Drive o de un archivo de respaldo (Configuración → Respaldo).\n\n¿Quieres borrar los datos cifrados de este navegador?');
+    if(!ok) return;
+    var t = prompt('Para confirmar escribe: BORRAR');
+    if(String(t || '').trim().toUpperCase() !== 'BORRAR') return;
+    rDel(DKEY); rDel(MKEY);
+    try { var co = JSON.parse(rGet(CKEY) || 'null'); if(co) { delete co._akEnc; rSet(CKEY, JSON.stringify(co)); } } catch(e) {}
+    limpiarSesion();
+    alert('Listo. La app se abre vacía: ve a Configuración y restaura tu respaldo. Vuelve a poner tu clave de administrador.');
+    window._candRecargar();
+  }
+
+  // ---------- Arranque ----------
+  if(activo && !window.MODO_FIRMA) {
+    var sk = ssGet(SK.k), st = +ssGet(SK.t) || 0;
+    if(sk && C && C.salt && Date.now() - st < minutos() * 60000 && hayCripto()) {
+      mem = { d: ssGet(SK.d), c: ssGet(SK.c) };
+      ssSet(SK.t, String(Date.now()));
+      crypto.subtle.importKey('raw', deb64(sk), { name: 'AES-GCM' }, true, ['encrypt', 'decrypt']).then(function(k){ llave = k; if(pendD || pendC) programar(); });
+      vigilar();
+    } else {
+      limpiarSesion();
+      pantalla();
+    }
+  }
+
+  // ---------- Configuración (tarjeta "Candado de esta computadora") ----------
+  function nuevaSal(){ return b64(crypto.getRandomValues(new Uint8Array(16))); }
+  async function cifrarTodoCon(k){
+    // escribe en el almacenamiento real todo lo que está en memoria, cifrado con k
+    var prev = llave; llave = k; pendD = true; pendC = true;
+    try { await vaciar(); } finally { if(!llave) llave = prev; }
+  }
+  function val(id){ var e = document.getElementById(id); return e ? e.value : ''; }
+  function limpiarCampos(){ ['cand-p1', 'cand-p2', 'cand-pa', 'cand-pn1', 'cand-pn2', 'cand-pq'].forEach(function(i){ var e = document.getElementById(i); if(e) e.value = ''; }); }
+  window.candadoActivar = async function(){
+    if(window.MODO_PRUEBA) { alert('Sal del modo prueba para activar el candado.'); return; }
+    if(!hayCripto()) { alert('Este navegador no puede cifrar datos. Abre la app desde tu página (https).'); return; }
+    var p1 = val('cand-p1'), p2 = val('cand-p2'), min = +val('cand-min') || 10;
+    if(p1.length < 6) { alert('⚠️ La contraseña debe tener al menos 6 caracteres.'); return; }
+    if(p1 !== p2) { alert('⚠️ Las dos contraseñas no son iguales.'); return; }
+    if(!confirm('🔒 Vas a activar el candado en esta computadora.\n\n• Cada vez que abras la app te va a pedir esta contraseña.\n• Se bloquea sola después de ' + min + ' minutos sin usarla.\n• Tus datos en este navegador quedan cifrados con la contraseña.\n\nIMPORTANTE: si olvidas la contraseña, los datos de este navegador no se pueden abrir y tendrías que restaurar tu respaldo. Anótala en un lugar seguro.\n\n¿Activar?')) return;
+    var sal = nuevaSal(), it = 310000, k = await llaveDe(p1, sal, it);
+    mem = { d: rGet(DKEY), c: rGet(CKEY) };
+    ssSet(SK.k, b64(await crypto.subtle.exportKey('raw', k)));
+    if(mem.d !== null) ssSet(SK.d, mem.d); if(mem.c !== null) ssSet(SK.c, mem.c); ssSet(SK.t, String(Date.now()));
+    await cifrarTodoCon(k);
+    rSet(MKEY, JSON.stringify({ v: 1, salt: sal, it: it, chk: await cifrar(k, CHK), min: min, desde: new Date().toISOString() }));
+    C = cfgCandado(); activo = true; vigilar(); limpiarCampos(); window.candadoPintarCfg();
+    try { toastV('🔒 Candado activado'); } catch(e) {}
+  };
+  async function verificar(pass){
+    var c = cfgCandado(); if(!c) return null;
+    var k = await llaveDe(pass, c.salt, c.it);
+    try { return (await descifrar(k, c.chk)) === CHK ? k : null; } catch(e) { return null; }
+  }
+  window.candadoCambiar = async function(){
+    if(!mem) return;
+    var pa = val('cand-pa'), n1 = val('cand-pn1'), n2 = val('cand-pn2');
+    if(!(await verificar(pa))) { alert('❌ La contraseña actual no es correcta.'); return; }
+    if(n1.length < 6) { alert('⚠️ La nueva contraseña debe tener al menos 6 caracteres.'); return; }
+    if(n1 !== n2) { alert('⚠️ Las dos contraseñas nuevas no son iguales.'); return; }
+    var sal = nuevaSal(), it = 310000, k = await llaveDe(n1, sal, it), c = cfgCandado();
+    await cifrarTodoCon(k);
+    c.salt = sal; c.it = it; c.chk = await cifrar(k, CHK); rSet(MKEY, JSON.stringify(c));
+    ssSet(SK.k, b64(await crypto.subtle.exportKey('raw', k))); C = cfgCandado(); limpiarCampos();
+    alert('✅ Contraseña cambiada.');
+  };
+  window.candadoMinutos = function(){
+    var c = cfgCandado(); if(!c) return;
+    c.min = +val('cand-min2') || 10; rSet(MKEY, JSON.stringify(c)); C = cfgCandado(); window.candadoPintarCfg();
+    try { toastV('⏱️ Se bloquea después de ' + c.min + ' min sin usarla'); } catch(e) {}
+  };
+  window.candadoQuitar = async function(){
+    if(!mem) return;
+    if(!(await verificar(val('cand-pq')))) { alert('❌ La contraseña no es correcta.'); return; }
+    if(!confirm('¿Quitar el candado? La app ya no pedirá contraseña en esta computadora y los datos se guardan otra vez sin cifrar.')) return;
+    await vaciar();
+    if(mem.d !== null) rSet(DKEY, mem.d); else rDel(DKEY);
+    if(mem.c !== null) rSet(CKEY, mem.c); else rDel(CKEY);
+    rDel(MKEY); limpiarSesion(); mem = null; llave = null; activo = false; C = null;
+    window.candadoPintarCfg(); alert('Candado quitado.');
+  };
+  window.candadoPintarCfg = function(){
+    var el = document.getElementById('cand-cfg'); var hb = document.getElementById('btn-bloquear');
+    if(hb) hb.style.display = (activo && mem) ? '' : 'none';
+    if(!el) return;
+    var inp = function(id, ph){ return '<input type="password" id="' + id + '" placeholder="' + ph + '" autocomplete="new-password" style="flex:1;min-width:160px">'; };
+    var sel = function(id, v){ return '<select id="' + id + '">' + [5, 10, 15, 30, 60].map(function(n){ return '<option value="' + n + '"' + (n === v ? ' selected' : '') + '>' + n + ' minutos</option>'; }).join('') + '</select>'; };
+    if(activo && mem) {
+      var m = minutos();
+      el.innerHTML = '<div class="notice notice-green">🔒 <b>Activado.</b> Pide la contraseña al abrir la app y se bloquea sola después de ' + m + ' minutos sin usarla. Tus datos en este navegador están cifrados.</div>'
+        + '<div class="btn-row" style="margin-bottom:10px"><button class="btn btn-primary btn-sm" onclick="candadoBloquear()">🔒 Bloquear ahora</button></div>'
+        + '<div style="font-size:12px;color:#b0c4d8;margin:6px 0 4px">Bloquear después de:</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">' + sel('cand-min2', m) + '<button class="btn btn-sm" onclick="candadoMinutos()">Guardar</button></div>'
+        + '<details style="margin-bottom:8px"><summary style="cursor:pointer;font-size:13px">Cambiar contraseña</summary><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">' + inp('cand-pa', 'Contraseña actual') + inp('cand-pn1', 'Nueva (mínimo 6)') + inp('cand-pn2', 'Repetir nueva') + '<button class="btn btn-sm" onclick="candadoCambiar()">Cambiar</button></div></details>'
+        + '<details><summary style="cursor:pointer;font-size:13px">Quitar el candado</summary><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">' + inp('cand-pq', 'Contraseña') + '<button class="btn btn-sm" style="color:#E24B4A" onclick="candadoQuitar()">Quitar candado</button></div></details>';
+    } else {
+      el.innerHTML = '<div class="notice notice-amber">Sin candado: cualquiera que abra este navegador ve todo. Actívalo en tu computadora (en los celulares de tus trabajadores no hace falta).</div>'
+        + (window.MODO_PRUEBA ? '<div style="font-size:12px;color:#EF9F27">Sal del modo prueba para activarlo.</div>' : '')
+        + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">' + inp('cand-p1', 'Contraseña (mínimo 6)') + inp('cand-p2', 'Repetir contraseña') + '</div>'
+        + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span style="font-size:12px;color:#b0c4d8">Bloquear después de</span>' + sel('cand-min', 10) + '<button class="btn btn-primary btn-sm" onclick="candadoActivar()">🔒 Activar candado</button></div>'
+        + '<div style="font-size:11.5px;color:#b0c4d8;margin-top:8px">Anota tu contraseña en un lugar seguro. Si la olvidas, tendrías que restaurar tu respaldo.</div>';
+    }
+  };
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function(){ window.candadoPintarCfg(); }); else setTimeout(window.candadoPintarCfg, 0);
+})();
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -440,9 +733,10 @@ table.data-table tr:hover td{background:#1A2A42!important}
   <div class="logo">ME</div>
   <div>
     <div class="app-title">Mudanzas Express LA</div>
-    <div class="app-subtitle">Sistema de Gestión Profesional · v13.84</div>
+    <div class="app-subtitle">Sistema de Gestión Profesional · v13.85</div>
   </div>
   <div style="display:flex;align-items:center;gap:12px;margin-left:auto">
+    <button onclick="candadoBloquear()" id="btn-bloquear" title="Bloquear la app (pide contraseña)" style="display:none;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.35);border-radius:8px;font-size:12px;cursor:pointer;padding:5px 10px;color:#fff">🔒 Bloquear</button>
     <button onclick="toggleDarkMode()" id="btn-dark" title="Modo oscuro" style="background:none;border:none;font-size:20px;cursor:pointer;padding:4px">🌙</button>
     <button onclick="volverAlSelector()" title="Cambiar modo (Admin / Ayudante)" style="background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.35);border-radius:8px;font-size:12px;cursor:pointer;padding:5px 10px;color:#fff">🔄 Cambiar modo</button>
     <div class="header-right" style="margin-left:0">
@@ -1606,6 +1900,10 @@ table.data-table tr:hover td{background:#1A2A42!important}
     <div class="notice notice-amber">Escribe aquí <strong>la misma clave</strong> que pusiste en <code>ADMIN_KEY</code> del Apps Script. Sin ella, nadie puede leer tus clientes ni mandar trabajos al celular. Ponla solo en tu compu (y en tu celular si lo usas en modo administrador). <strong>Nunca</strong> en el celular de un ayudante.</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><input type="password" id="cfg-admin-key" style="flex:1;min-width:220px" placeholder="Tu clave de administrador" autocomplete="off"><button class="btn btn-primary btn-sm" onclick="guardarClaveAdmin()">💾 Guardar</button><button class="btn btn-sm" onclick="probarClaveAdmin()">🧪 Probar conexión</button></div>
     <div id="cfg-admin-key-estado" style="font-size:12px;margin-top:8px;color:#b0c4d8"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">🔒 Candado de esta computadora</div>
+    <div id="cand-cfg"></div>
   </div>
   <div class="card">
     <div class="card-title">✍️ Firma autorizada de la empresa (comprobantes de adelanto)</div>
