@@ -440,7 +440,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
   <div class="logo">ME</div>
   <div>
     <div class="app-title">Mudanzas Express LA</div>
-    <div class="app-subtitle">Sistema de Gestión Profesional · v13.82</div>
+    <div class="app-subtitle">Sistema de Gestión Profesional · v13.83</div>
   </div>
   <div style="display:flex;align-items:center;gap:12px;margin-left:auto">
     <button onclick="toggleDarkMode()" id="btn-dark" title="Modo oscuro" style="background:none;border:none;font-size:20px;cursor:pointer;padding:4px">🌙</button>
@@ -17303,10 +17303,27 @@ async function adlRevisarFirmas(silencioso) {
   else if(!silencioso) { try { toastV('Todavía no hay firmas nuevas'); } catch(e) {} }
   return n;
 }
-function adlWhats(a, link) {
+// v13.83: teléfono del trabajador (del Equipo, o el que escribiste aquí la última vez)
+function adlTelDe(nombre) {
+  const d = getData(), k = ayNormNombre(nombre || '');
+  const m = (d.equipo || []).find(x => ayNormNombre(x.nombre) === k && telWa(x.tel).length >= 10);
+  if(m) return String(m.tel);
+  return String(((d.adlTels || {})[k]) || '');
+}
+function adlTelGuardar(nombre, tel) {
+  const d = getData(), k = ayNormNombre(nombre || ''); tel = String(tel || '').trim(); if(!k) return;
+  if(!d.adlTels) d.adlTels = {};
+  if(tel) d.adlTels[k] = tel; else delete d.adlTels[k];
+  let eq = false;
+  if(tel) (d.equipo || []).forEach(m => { if(ayNormNombre(m.nombre) === k && telWa(m.tel).length < 10) { m.tel = tel; eq = true; } });
+  saveData(d);
+  if(eq) { try { eqSyncServidor(); } catch(e) {} }
+}
+function adlWhats(a, link, tel) {
   const s = adlSnap(a);
   const msg = 'Hola ' + String(a.nombre || '').split(' ')[0] + ', te mandé tu comprobante de ' + (s.tipo === 'descuento' ? 'descuento de pago semanal' : 'adelanto') + ' por ' + adlM(s.monto) + ' (folio ' + a.id + '). Tu saldo pendiente queda en ' + adlM(s.saldoNuevo) + '. Ábrelo, revísalo y fírmalo con el dedo aquí: ' + link + ' . Después puedes descargar tu PDF desde el mismo enlace.';
-  window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+  const n = telWa(tel || '');
+  window.open('https://wa.me/' + (n.length >= 11 ? n : '') + '?text=' + encodeURIComponent(msg), '_blank');
 }
 // Ventana después de guardar: estado, enlace para el trabajador y PDF
 async function adlModalFirma(id) {
@@ -17332,6 +17349,9 @@ async function adlModalFirma(id) {
         + '<div style="font-size:12px;color:#646C76;margin:8px 0 4px">Enlace solo para este comprobante (no lleva tu clave):</div>'
         + '<input id="adlm-link" readonly value="' + escH(link) + '" style="width:100%;padding:9px;border:1px solid #BDD0EE;border-radius:8px;font-size:12px">'
         + (window.MODO_PRUEBA ? '<div style="font-size:11px;color:#8a5a00;margin-top:6px">Modo prueba: este enlace solo funciona en este navegador.</div>' : '')
+        + '<div style="font-size:12px;color:#646C76;margin:10px 0 4px">Teléfono (WhatsApp) de ' + escH(String(fresco.nombre || '').split(' ')[0] || 'el trabajador') + ':</div>'
+        + '<input id="adlm-tel" type="tel" inputmode="tel" autocomplete="off" placeholder="Ej. (323) 555-1234" value="' + escH(adlTelDe(fresco.nombre)) + '" style="width:100%;padding:9px;border:1px solid #BDD0EE;border-radius:8px;font-size:14px">'
+        + '<div style="font-size:11px;color:#646C76;margin-top:3px">Se guarda para la próxima vez. WhatsApp se abre ya en su chat con el mensaje listo: solo toca enviar.</div>'
         + btn('', '#1D9E75') + 'id="adlm-wa">💬 Mandar enlace por WhatsApp</button>'
         + btn('', '#EDF3FB', '#143F74') + 'id="adlm-copiar">📋 Copiar enlace</button>'
         + btn('', '#EDF3FB', '#143F74') + 'id="adlm-pdf">📄 Descargar PDF (pendiente de firma)</button>'
@@ -17348,7 +17368,13 @@ async function adlModalFirma(id) {
     const on = (i, fn) => { const e = document.getElementById(i); if(e) e.onclick = fn; };
     on('adlm-x', () => ov.remove());
     on('adlm-pdf', () => comprobanteAdelanto(id));
-    on('adlm-wa', () => adlWhats(fresco, adlEnlace(fresco.firma.token)));
+    on('adlm-wa', () => {
+      const ti = document.getElementById('adlm-tel'), tel = ti ? ti.value.trim() : '';
+      if(tel && telWa(tel).length < 11) { alert('⚠️ Revisa el teléfono: escribe los 10 dígitos, por ejemplo (323) 555-1234.'); if(ti) ti.focus(); return; }
+      if(tel !== adlTelDe(fresco.nombre)) adlTelGuardar(fresco.nombre, tel);
+      adlWhats(fresco, adlEnlace(fresco.firma.token), tel);
+    });
+    { const ti = document.getElementById('adlm-tel'); if(ti) ti.onchange = () => { const v = ti.value.trim(); if(!v || telWa(v).length >= 11) adlTelGuardar(fresco.nombre, v); }; }
     on('adlm-copiar', () => { const i = document.getElementById('adlm-link'); try { navigator.clipboard.writeText(i.value).then(() => toastV('📋 Enlace copiado')); } catch(e) { i.select(); try { document.execCommand('copy'); } catch(e2) {} } });
     on('adlm-rev', async () => { await adlRevisarFirmas(false); const x = (getData().adelantos || []).find(z => z.id === id); if(x && x.firma && x.firma.estado === 'firmado') pintar('firmado'); });
     on('adlm-retry', () => correr());
@@ -17438,24 +17464,31 @@ function firmaPagina() {
   const verPendiente = () => {
     cont.innerHTML = adlResumenHtml(doc, null)
       + '<div style="background:#fff;border-radius:12px;padding:12px;margin-top:12px"><div style="font-weight:800;color:#143F74;margin-bottom:6px">✍️ Firma con el dedo</div>'
-      + '<canvas id="fp-canvas" style="width:100%;aspect-ratio:3/1;border:2px dashed #BDD0EE;border-radius:10px;touch-action:none;background:#FBFCFE;display:block"></canvas>'
+      + '<canvas id="fp-canvas" width="900" height="300" style="width:100%;height:auto;border:2px dashed #BDD0EE;border-radius:10px;touch-action:none;-ms-touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:#FBFCFE;display:block"></canvas>'
       + '<button id="fp-borrar" style="margin-top:8px;padding:9px 14px;border:none;border-radius:8px;background:#EDF3FB;color:#143F74;font-weight:700">🗑️ Borrar firma</button>'
       + '<div style="font-size:12px;color:#646C76;margin-top:8px">Al firmar confirmas que revisaste este comprobante y que estás de acuerdo con los montos.</div></div>'
       + boton('fp-ok', 'Confirmar y firmar', '#1D9E75') + '<div id="fp-msg" style="font-size:13px;margin-top:8px;text-align:center"></div>';
-    const cv = document.getElementById('fp-canvas'); const ctx = cv.getContext ? cv.getContext('2d') : null; let trazos = 0, dib = false;
-    const ajustar = () => { if(!ctx) return; const r = cv.getBoundingClientRect(), dpr = Math.max(1, window.devicePixelRatio || 1); cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#14213D'; trazos = 0; };
-    ajustar();
-    const pt = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-    cv.addEventListener('pointerdown', e => { if(!ctx) return; dib = true; try { cv.setPointerCapture(e.pointerId); } catch(x) {} const [x, y] = pt(e); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 0.1, y + 0.1); ctx.stroke(); trazos++; e.preventDefault(); });
-    cv.addEventListener('pointermove', e => { if(!dib || !ctx) return; const [x, y] = pt(e); ctx.lineTo(x, y); ctx.stroke(); e.preventDefault(); });
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => cv.addEventListener(n, () => { dib = false; }));
+    // v13.83: dibuja con touch (celular) y mouse (compu); el recuadro mide siempre 900x300 y se escala al tocar
+    const cv = document.getElementById('fp-canvas'); const ctx = cv.getContext ? cv.getContext('2d') : null; let trazos = 0, dib = false, ult = null, tocoHace = 0;
+    const tinta = () => { if(!ctx) return; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#14213D'; ctx.fillStyle = '#14213D'; };
+    tinta();
+    const pt = e => { const r = cv.getBoundingClientRect(); const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]) || e; const sx = cv.width / (r.width || cv.width), sy = cv.height / (r.height || cv.height); return [(t.clientX - r.left) * sx, (t.clientY - r.top) * sy]; };
+    const ini = e => { if(!ctx) return; if(e.cancelable) e.preventDefault(); dib = true; const p = pt(e); ult = p; tinta(); ctx.beginPath(); ctx.arc(p[0], p[1], 3, 0, Math.PI * 2); ctx.fill(); trazos++; };
+    const mov = e => { if(!dib || !ctx) return; if(e.cancelable) e.preventDefault(); const p = pt(e); ctx.beginPath(); ctx.moveTo(ult[0], ult[1]); ctx.lineTo(p[0], p[1]); ctx.stroke(); ult = p; };
+    const fin = () => { dib = false; ult = null; };
+    cv.addEventListener('touchstart', e => { tocoHace = Date.now(); ini(e); }, { passive: false });
+    cv.addEventListener('touchmove', mov, { passive: false });
+    cv.addEventListener('touchend', fin); cv.addEventListener('touchcancel', fin);
+    cv.addEventListener('mousedown', e => { if(Date.now() - tocoHace < 800) return; ini(e); });
+    cv.addEventListener('mousemove', e => { if(Date.now() - tocoHace < 800) return; mov(e); });
+    window.addEventListener('mouseup', fin);
     document.getElementById('fp-borrar').onclick = () => { if(ctx) { ctx.clearRect(0, 0, cv.width, cv.height); } trazos = 0; };
     const ok = document.getElementById('fp-ok'), msg = document.getElementById('fp-msg');
     ok.onclick = async () => {
       if(!trazos) { msg.style.color = '#A33'; msg.textContent = 'Primero firma en el recuadro.'; return; }
       ok.disabled = true; ok.textContent = 'Guardando firma…';
       let img = '';
-      try { const ex = document.createElement('canvas'); ex.width = 600; ex.height = 200; ex.getContext('2d').drawImage(cv, 0, 0, 600, 200); img = ex.toDataURL('image/png'); } catch(e) { img = cv.toDataURL('image/png'); }
+      try { const ex = document.createElement('canvas'); ex.width = 600; ex.height = 200; const ec = ex.getContext('2d'); ec.fillStyle = '#ffffff'; ec.fillRect(0, 0, 600, 200); ec.drawImage(cv, 0, 0, 600, 200); img = ex.toDataURL('image/png'); } catch(e) { img = cv.toDataURL('image/png'); }
       try {
         const j = await firmaEnviar(token, srv, img);
         if(j.ok || j.estado === 'firmado') { firma = j.firma || { img, en: new Date().toISOString() }; verFirmado(); try { window.scrollTo(0, 0); ov.scrollTop = 0; } catch(e) {} return; }
