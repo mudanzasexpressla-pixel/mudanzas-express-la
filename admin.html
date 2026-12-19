@@ -243,13 +243,17 @@
 })();
 </script>
 <script>
-// ===================== v13.85: CANDADO DE LA COMPUTADORA =====================
+// ===================== v13.85 / v13.86: CANDADO DE LA COMPUTADORA =====================
 // Si el candado está activado en este navegador:
 //  - Al abrir la app pide la contraseña antes de cargar nada (la app ni siquiera arranca).
 //  - Tus trabajos, clientes y pagos (localStorage) y la clave de administrador quedan CIFRADOS
-//    con tu contraseña (AES-GCM, llave sacada con PBKDF2). Sin la contraseña no se pueden leer.
+//    (AES-GCM). Sin la contraseña no se pueden leer.
 //  - Se bloquea sola después de X minutos sin usarla, y con el botón 🔒 Bloquear.
 //  - Mientras está desbloqueada, la copia legible vive solo en esta pestaña (sessionStorage) y se borra al bloquear.
+// v13.86: los datos se cifran con una llave al azar, y esa llave se guarda cerrada de 3 formas:
+//  1) con tu contraseña, 2) con el código de recuperación que anotas en papel,
+//  3) con un secreto que guarda tu Apps Script y que solo entrega con el código que llega a tu correo de Google.
+//  Ninguna de las 3 sirve sola sin esta computadora. Un candado de la v13.85 pasa solo al formato nuevo al abrirlo.
 // Los enlaces de firma de los trabajadores (?firma=) nunca piden contraseña.
 (function(){
   var LS = window.localStorage, SS = window.sessionStorage, SP = Storage.prototype;
@@ -259,17 +263,20 @@
   var rDel = function(k){ try { O.del.call(LS, k); } catch(e) {} };
   var DKEY = 'mudanzas_express_la_v3', CKEY = DKEY + '_cfg', MKEY = 'mx_candado';
   var SK = { k: 'mx_cand_k', d: 'mx_cand_d', c: 'mx_cand_c', t: 'mx_cand_t' };
-  var PREF = 'ENC1:', CHK = 'MX-CANDADO-OK';
+  var PREF = 'ENC1:', CHK = 'MX-CANDADO-OK', ITER = 310000;
+  var fetch0 = window.fetch;   // la de verdad: con la app bloqueada se apaga para todo lo demás
   var ssGet = function(k){ try { return SS.getItem(k); } catch(e) { return null; } };
   var ssSet = function(k, v){ try { SS.setItem(k, v); } catch(e) {} };
   var ssDel = function(k){ try { SS.removeItem(k); } catch(e) {} };
   var cfgCandado = function(){ try { return JSON.parse(rGet(MKEY) || 'null'); } catch(e) { return null; } };
+  var guardarCandado = function(c){ rSet(MKEY, JSON.stringify(c)); C = c; };
 
   // ---------- Cifrado ----------
   var te = window.TextEncoder ? new TextEncoder() : null, td = window.TextDecoder ? new TextDecoder() : null;
   function b64(buf){ var u = new Uint8Array(buf), s = '', i; for(i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); }
   function deb64(s){ var t = atob(s), u = new Uint8Array(t.length); for(var i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u; }
   function hayCripto(){ return !!(window.crypto && crypto.subtle && window.TextEncoder); }
+  function azar(n){ return crypto.getRandomValues(new Uint8Array(n)); }
   async function zip(bytes){
     if(typeof CompressionStream === 'undefined') return null;
     var cs = new CompressionStream('gzip'), w = cs.writable.getWriter(); w.write(bytes); w.close();
@@ -283,9 +290,10 @@
     var base = await crypto.subtle.importKey('raw', te.encode(pass), 'PBKDF2', false, ['deriveKey']);
     return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: deb64(saltB64), iterations: it, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
   }
+  function llaveAES(raw){ return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, true, ['encrypt', 'decrypt']); }
   async function cifrar(key, texto){
     var raw = te.encode(texto), z = await zip(raw), datos = z || raw;
-    var iv = crypto.getRandomValues(new Uint8Array(12));
+    var iv = azar(12);
     var ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, datos));
     var out = new Uint8Array(13 + ct.length); out[0] = z ? 1 : 0; out.set(iv, 1); out.set(ct, 13);
     return PREF + b64(out);
@@ -295,13 +303,31 @@
     var pt = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.subarray(1, 13) }, key, u.subarray(13)));
     return td.decode(u[0] === 1 ? await unzip(pt) : pt);
   }
+  // Cerrar / abrir la llave de los datos con otra llave
+  async function envolver(kek, raw){
+    var iv = azar(12), ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, kek, raw));
+    var out = new Uint8Array(12 + ct.length); out.set(iv, 0); out.set(ct, 12); return b64(out);
+  }
+  async function desenvolver(kek, s){
+    var u = deb64(s);
+    return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.subarray(0, 12) }, kek, u.subarray(12)));
+  }
+  var ALF = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // sin O/0 ni I/1 para que no se confundan al anotar
+  function codigoNuevo(){ var u = azar(20), s = ''; for(var i = 0; i < 20; i++) { if(i && i % 4 === 0) s += '-'; s += ALF[u[i] & 31]; } return s; }
+  function normCodigo(s){ return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  function ficha(){ return b64(azar(18)).replace(/\+/g, '-').replace(/\//g, '_'); }
+  async function llamar(url, obj){
+    var f = fetch0 || window.fetch;
+    var r = await f.call(window, url, { method: 'POST', body: JSON.stringify(obj) });
+    try { return await r.json(); } catch(e) { return { ok: false, error: 'Tu script no contestó como se esperaba' }; }
+  }
 
   // ---------- Estado ----------
   var C = cfgCandado();
   var cifrado = String(rGet(DKEY) || '').indexOf(PREF) === 0;
   var activo = !!(C && C.salt) || cifrado;
   var mem = null;          // { d, c } texto legible mientras está desbloqueada
-  var llave = null;        // CryptoKey
+  var llave = null;        // CryptoKey de los datos
   var minutos = function(){ var m = +((cfgCandado() || {}).min) || 10; return Math.max(1, Math.min(240, m)); };
 
   window.CANDADO = { activo: function(){ return activo; }, desbloqueado: function(){ return !!mem; } };
@@ -367,23 +393,95 @@
     window._candRecargar();
   }
   window.candadoBloquear = bloquear;
+  var vigilando = false;
   function vigilar(){
+    if(vigilando) return; vigilando = true;
     ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'wheel'].forEach(function(n){ window.addEventListener(n, marcar, { passive: true, capture: true }); });
     setInterval(function(){ var t = +ssGet(SK.t) || 0; if(mem && Date.now() - t > minutos() * 60000) bloquear(); }, 20000);
   }
 
+  // ---------- La llave de los datos ----------
+  // Devuelve la llave de los datos (bytes) si la contraseña es correcta; si no, null. Sirve para el formato viejo (v13.85) y el nuevo.
+  async function llaveConPass(pass, c){
+    c = c || cfgCandado(); if(!c || !c.salt || !pass) return null;
+    var kek = await llaveDe(pass, c.salt, c.it);
+    if(c.v >= 2) { try { return await desenvolver(kek, c.wrapP); } catch(e) { return null; } }
+    try { if(await descifrar(kek, c.chk) === CHK) return new Uint8Array(await crypto.subtle.exportKey('raw', kek)); } catch(e) {}
+    return null;
+  }
+  // Guarda la llave de los datos cerrada con una contraseña (nueva o la misma). Pasa el formato viejo al nuevo.
+  async function ponerPass(raw, pass){
+    var c = cfgCandado() || {}, sal = b64(azar(16));
+    c.v = 2; c.salt = sal; c.it = ITER; c.wrapP = await envolver(await llaveDe(pass, sal, ITER), raw);
+    if(!c.chk) c.chk = await cifrar(await llaveAES(raw), CHK);
+    if(c.rec === undefined) c.rec = null; if(c.mail === undefined) c.mail = null;
+    guardarCandado(c);
+  }
+  async function ponerCodigo(raw){
+    var code = codigoNuevo(), sal = b64(azar(16)), c = cfgCandado();
+    c.rec = { salt: sal, it: ITER, wrap: await envolver(await llaveDe(normCodigo(code), sal, ITER), raw), desde: new Date().toISOString() };
+    guardarCandado(c);
+    return code;
+  }
+  // Con la llave de los datos en la mano: abre todo y deja la pestaña desbloqueada
+  async function abrirCon(raw){
+    var k = await llaveAES(raw), c = cfgCandado();
+    if(await descifrar(k, c.chk) !== CHK) throw new Error('La llave no corresponde');
+    var dRaw = rGet(DKEY), d = dRaw === null ? null : (String(dRaw).indexOf(PREF) === 0 ? await descifrar(k, dRaw) : dRaw);
+    var cRaw = rGet(CKEY), cc = cRaw;
+    if(cRaw) { try { var co = JSON.parse(cRaw); if(co && co._akEnc) { co.adminKey = await descifrar(k, co._akEnc); delete co._akEnc; } cc = JSON.stringify(co); } catch(e) {} }
+    ssSet(SK.k, b64(raw));
+    if(d !== null) ssSet(SK.d, d); else ssDel(SK.d);
+    if(cc !== null) ssSet(SK.c, cc); else ssDel(SK.c);
+    ssSet(SK.t, String(Date.now()));
+    window._candRecargar();
+  }
+
   // ---------- Pantalla del candado ----------
   var intentos = 0, esperaHasta = 0;
+  var EST_IN = 'width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #33445E;background:#0F1623;color:#fff;font-size:15px;text-align:center;margin-top:8px';
+  var EST_BP = 'width:100%;margin-top:10px;padding:12px;border:none;border-radius:10px;background:#1D9E75;color:#fff;font-size:15px;font-weight:800;cursor:pointer';
+  var EST_BS = 'width:100%;margin-top:8px;padding:11px;border:1px solid #33445E;border-radius:10px;background:#1B2838;color:#E4E9F0;font-size:14px;font-weight:700;cursor:pointer;text-align:left';
+  var EST_LK = 'margin-top:10px;background:none;border:none;color:#7ab8d8;font-size:12px;cursor:pointer;text-decoration:underline';
+  function inp(id, tipo, ph, extra){ return '<input id="' + id + '" type="' + tipo + '" placeholder="' + ph + '" ' + (extra || '') + ' style="' + EST_IN + '">'; }
   function pantalla(){
     var sinDatos = !(C && C.salt);
-    var h = '<div id="cand-pant" style="position:fixed;inset:0;z-index:2147483600;background:#0F1623;color:#E4E9F0;display:flex;align-items:center;justify-content:center;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;padding:16px">'
-      + '<div style="background:#16202F;border:1px solid #2A3A52;border-radius:16px;padding:26px 22px;width:100%;max-width:360px;text-align:center">'
+    var conRec = !!(C && C.rec && C.rec.wrap), conMail = !!(C && C.mail && C.mail.id && C.mail.url);
+    var h = '<div id="cand-pant" style="position:fixed;inset:0;z-index:2147483600;background:#0F1623;color:#E4E9F0;display:flex;align-items:center;justify-content:center;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;padding:16px;overflow:auto">'
+      + '<div style="background:#16202F;border:1px solid #2A3A52;border-radius:16px;padding:26px 22px;width:100%;max-width:380px;text-align:center;margin:auto">'
       + '<div style="font-size:40px">🔒</div><div style="font-size:19px;font-weight:800;margin:6px 0 2px">Mudanzas Express LA</div>'
-      + '<div style="font-size:13px;color:#9FB0C6;margin-bottom:16px">' + (sinDatos ? 'Los datos de este navegador están cifrados, pero falta la información del candado.' : 'La app está bloqueada. Escribe tu contraseña.') + '</div>'
-      + (sinDatos ? '' : '<input id="cand-pass" type="password" autocomplete="current-password" placeholder="Contraseña" style="width:100%;box-sizing:border-box;padding:13px;border-radius:10px;border:1px solid #33445E;background:#0F1623;color:#fff;font-size:16px;text-align:center">'
-      + '<button id="cand-ok" style="width:100%;margin-top:10px;padding:13px;border:none;border-radius:10px;background:#1D9E75;color:#fff;font-size:15px;font-weight:800;cursor:pointer">Desbloquear</button>')
+      // Vista 1: contraseña
+      + '<div id="cand-vpass">'
+      + '<div style="font-size:13px;color:#9FB0C6;margin-bottom:8px">' + (sinDatos ? 'Los datos de este navegador están cifrados, pero falta la información del candado.' : 'La app está bloqueada. Escribe tu contraseña.') + '</div>'
+      + (sinDatos ? '' : inp('cand-pass', 'password', 'Contraseña', 'autocomplete="current-password"') + '<button id="cand-ok" style="' + EST_BP + '">Desbloquear</button>')
       + '<div id="cand-msg" style="font-size:13px;min-height:18px;margin-top:10px;color:#F28B82"></div>'
-      + '<button id="cand-olvide" style="margin-top:8px;background:none;border:none;color:#7ab8d8;font-size:12px;cursor:pointer;text-decoration:underline">¿Olvidaste la contraseña?</button>'
+      + '<button id="cand-olvide" style="' + EST_LK + '">¿Olvidaste la contraseña?</button>'
+      + '</div>'
+      // Vista 2: recuperar
+      + '<div id="cand-vrec" style="display:none;text-align:left">'
+      + '<div style="font-size:15px;font-weight:800;text-align:center;margin:4px 0 10px">¿Olvidaste la contraseña?</div>'
+      + '<div id="cand-rmenu">'
+      + (conRec ? '<button id="cand-opc-papel" style="' + EST_BS + '">📝 Tengo mi código de recuperación<div style="font-size:11.5px;font-weight:400;color:#9FB0C6;margin-top:2px">El que anotaste en papel cuando activaste el candado</div></button>' : '')
+      + (conMail ? '<button id="cand-opc-correo" style="' + EST_BS + '">✉️ Mandar un código a mi correo<div style="font-size:11.5px;font-weight:400;color:#9FB0C6;margin-top:2px">Llega a ' + (C.mail.a ? escT(C.mail.a) : 'tu correo de Google') + '</div></button>' : '')
+      + (!conRec && !conMail && !sinDatos ? '<div style="font-size:12.5px;color:#9FB0C6;margin-bottom:6px">Este candado se activó sin código de recuperación ni correo.</div>' : '')
+      + '<button id="cand-borrar" style="' + EST_BS + '">🗑️ No tengo ninguno: borrar y restaurar mi respaldo<div style="font-size:11.5px;font-weight:400;color:#9FB0C6;margin-top:2px">Borra los datos cifrados de este navegador; después restauras tu respaldo de Google Drive</div></button>'
+      + '</div>'
+      + '<div id="cand-rpapel" style="display:none">'
+      + '<div style="font-size:12.5px;color:#9FB0C6">Escribe tu código de recuperación (con o sin guiones) y una contraseña nueva.</div>'
+      + inp('cand-rc', 'text', 'XXXX-XXXX-XXXX-XXXX-XXXX', 'autocomplete="off" autocapitalize="characters" spellcheck="false"')
+      + inp('cand-rn1', 'password', 'Contraseña nueva (mínimo 6)', 'autocomplete="new-password"') + inp('cand-rn2', 'password', 'Repetir contraseña nueva', 'autocomplete="new-password"')
+      + '<button id="cand-rok" style="' + EST_BP + '">Abrir con el código</button>'
+      + '</div>'
+      + '<div id="cand-rcorreo" style="display:none">'
+      + '<div id="cand-minfo" style="font-size:12.5px;color:#9FB0C6">Mandando el código…</div>'
+      + inp('cand-mc', 'text', 'Código de 6 números', 'inputmode="numeric" autocomplete="one-time-code" maxlength="8"')
+      + inp('cand-mn1', 'password', 'Contraseña nueva (mínimo 6)', 'autocomplete="new-password"') + inp('cand-mn2', 'password', 'Repetir contraseña nueva', 'autocomplete="new-password"')
+      + '<button id="cand-mok" style="' + EST_BP + '">Abrir con el código</button>'
+      + '<button id="cand-motro" style="' + EST_LK + '">Mandar otro código</button>'
+      + '</div>'
+      + '<div id="cand-rmsg" style="font-size:13px;min-height:18px;margin-top:10px;color:#F28B82;text-align:center"></div>'
+      + '<div style="text-align:center"><button id="cand-volver" style="' + EST_LK + '">← Volver</button></div>'
+      + '</div>'
       + '</div></div>';
     // Bloqueada: nada sale a internet y la app (si algo llegara a cargar) queda tapada
     bloqueadoAhora = true;
@@ -396,39 +494,94 @@
       var pant = document.getElementById('cand-pant');
       if(pant && document.body && pant.parentNode !== document.body) document.body.appendChild(pant);
       if(document.body) Array.prototype.forEach.call(document.body.children, function(el){ if(el.id !== 'cand-pant') el.style.setProperty('display', 'none', 'important'); });
-      var p = document.getElementById('cand-pass'), b = document.getElementById('cand-ok'), m = document.getElementById('cand-msg');
+      var $ = function(id){ return document.getElementById(id); };
+      var p = $('cand-pass'), b = $('cand-ok'), m = $('cand-msg');
       if(b) b.onclick = function(){ entrar(p, b, m); };
       if(p) { p.onkeydown = function(e){ if(e.key === 'Enter') entrar(p, b, m); }; try { p.focus(); } catch(e) {} }
-      var o = document.getElementById('cand-olvide'); if(o) o.onclick = olvide;
+      var ver = function(cual){
+        $('cand-vpass').style.display = cual === 'pass' ? '' : 'none';
+        $('cand-vrec').style.display = cual === 'pass' ? 'none' : '';
+        $('cand-rmenu').style.display = cual === 'menu' ? '' : 'none';
+        $('cand-rpapel').style.display = cual === 'papel' ? '' : 'none';
+        $('cand-rcorreo').style.display = cual === 'correo' ? '' : 'none';
+        $('cand-rmsg').textContent = '';
+      };
+      $('cand-olvide').onclick = function(){ ver('menu'); };
+      $('cand-volver').onclick = function(){ ver($('cand-rmenu').style.display === 'none' ? 'menu' : 'pass'); };
+      $('cand-borrar').onclick = borrarTodo;
+      if($('cand-opc-papel')) $('cand-opc-papel').onclick = function(){ ver('papel'); try { $('cand-rc').focus(); } catch(e) {} };
+      if($('cand-opc-correo')) $('cand-opc-correo').onclick = function(){ ver('correo'); pedirCorreo(); };
+      $('cand-motro').onclick = pedirCorreo;
+      $('cand-rok').onclick = function(){ recuperarConPapel($('cand-rc').value, $('cand-rn1').value, $('cand-rn2').value, $('cand-rok'), $('cand-rmsg')); };
+      $('cand-mok').onclick = function(){ recuperarConCorreo($('cand-mc').value, $('cand-mn1').value, $('cand-mn2').value, $('cand-mok'), $('cand-rmsg')); };
     };
     if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', listo); else setTimeout(listo, 0);
   }
+  function escT(s){ return String(s || '').replace(/[&<>"']/g, function(c){ return '&#' + c.charCodeAt(0) + ';'; }); }
+  function fallo(m, txt){ intentos++; if(intentos >= 5) { esperaHasta = Date.now() + 30000; intentos = 0; } m.textContent = txt; }
   async function entrar(p, b, m){
     if(Date.now() < esperaHasta) { m.textContent = 'Espera unos segundos e intenta otra vez.'; return; }
     var pass = p.value; if(!pass) { m.textContent = 'Escribe tu contraseña.'; return; }
     if(!hayCripto()) { m.textContent = 'Este navegador no puede abrir datos cifrados.'; return; }
     b.disabled = true; b.textContent = 'Abriendo…'; m.textContent = '';
     try {
-      var k = await llaveDe(pass, C.salt, C.it);
-      try { if(await descifrar(k, C.chk) !== CHK) throw 0; }
-      catch(e) {
-        intentos++; if(intentos >= 5) { esperaHasta = Date.now() + 30000; intentos = 0; }
-        m.textContent = 'Contraseña incorrecta.'; p.value = ''; b.disabled = false; b.textContent = 'Desbloquear'; return;
-      }
-      var dRaw = rGet(DKEY), d = dRaw === null ? null : (String(dRaw).indexOf(PREF) === 0 ? await descifrar(k, dRaw) : dRaw);
-      var cRaw = rGet(CKEY), c = cRaw;
-      if(cRaw) { try { var co = JSON.parse(cRaw); if(co && co._akEnc) { co.adminKey = await descifrar(k, co._akEnc); delete co._akEnc; } c = JSON.stringify(co); } catch(e) {} }
-      ssSet(SK.k, b64(await crypto.subtle.exportKey('raw', k)));
-      if(d !== null) ssSet(SK.d, d); else ssDel(SK.d);
-      if(c !== null) ssSet(SK.c, c); else ssDel(SK.c);
-      ssSet(SK.t, String(Date.now()));
-      window._candRecargar();
+      var raw = await llaveConPass(pass, C);
+      if(!raw) { fallo(m, 'Contraseña incorrecta.'); p.value = ''; b.disabled = false; b.textContent = 'Desbloquear'; return; }
+      if(!(C.v >= 2)) await ponerPass(raw, pass);   // candado de la v13.85: pasa solo al formato nuevo
+      await abrirCon(raw);
     } catch(e) {
       m.textContent = 'No se pudo abrir: ' + (e && e.message || e); b.disabled = false; b.textContent = 'Desbloquear';
     }
   }
-  function olvide(){
-    var ok = confirm('Sin la contraseña, los datos guardados en ESTE navegador no se pueden abrir (están cifrados).\n\nLo que sí puedes hacer: borrar los datos de este navegador y después restaurar tu respaldo de Google Drive o de un archivo de respaldo (Configuración → Respaldo).\n\n¿Quieres borrar los datos cifrados de este navegador?');
+  function revisarNueva(n1, n2, m){
+    if(String(n1 || '').length < 6) { m.textContent = 'La contraseña nueva debe tener al menos 6 caracteres.'; return false; }
+    if(n1 !== n2) { m.textContent = 'Las dos contraseñas nuevas no son iguales.'; return false; }
+    return true;
+  }
+  async function recuperarConPapel(code, n1, n2, b, m){
+    if(Date.now() < esperaHasta) { m.textContent = 'Espera unos segundos e intenta otra vez.'; return; }
+    var c = cfgCandado(); if(!c || !c.rec) return;
+    if(normCodigo(code).length !== 20) { m.textContent = 'El código tiene 20 letras y números (5 grupos de 4).'; return; }
+    if(!revisarNueva(n1, n2, m)) return;
+    b.disabled = true; b.textContent = 'Abriendo…'; m.textContent = '';
+    try {
+      var raw = null;
+      try { raw = await desenvolver(await llaveDe(normCodigo(code), c.rec.salt, c.rec.it), c.rec.wrap); } catch(e) { raw = null; }
+      if(!raw) { fallo(m, 'Ese código no es el correcto.'); b.disabled = false; b.textContent = 'Abrir con el código'; return; }
+      await ponerPass(raw, n1);
+      m.style.color = '#5DCAA5'; m.textContent = '✅ Contraseña nueva guardada. Abriendo…';
+      await abrirCon(raw);
+    } catch(e) { m.textContent = 'No se pudo abrir: ' + (e && e.message || e); b.disabled = false; b.textContent = 'Abrir con el código'; }
+  }
+  var pidiendo = false;
+  async function pedirCorreo(){
+    var info = document.getElementById('cand-minfo'), m = document.getElementById('cand-rmsg'), c = cfgCandado();
+    if(pidiendo || !c || !c.mail) return; pidiendo = true;
+    info.textContent = 'Mandando el código a tu correo…'; m.textContent = '';
+    try {
+      var r = await llamar(c.mail.url, { action: 'recPedir', id: c.mail.id });
+      if(r && r.ok) info.textContent = 'Te mandamos un código de 6 números a ' + (r.a || 'tu correo de Google') + '. Puede tardar 1 o 2 minutos (revisa también Spam). Vence en 15 minutos.';
+      else { info.textContent = 'No se pudo mandar el código.'; m.textContent = (r && r.error) || 'Tu script no contestó.'; }
+    } catch(e) { info.textContent = 'No se pudo mandar el código.'; m.textContent = 'Revisa que esta computadora tenga internet. (' + (e && e.message || e) + ')'; }
+    pidiendo = false;
+  }
+  async function recuperarConCorreo(code, n1, n2, b, m){
+    var c = cfgCandado(); if(!c || !c.mail) return;
+    code = String(code || '').replace(/\D/g, '');
+    if(code.length !== 6) { m.textContent = 'Escribe el código de 6 números que llegó a tu correo.'; return; }
+    if(!revisarNueva(n1, n2, m)) return;
+    b.disabled = true; b.textContent = 'Abriendo…'; m.textContent = '';
+    try {
+      var r = await llamar(c.mail.url, { action: 'recUsar', id: c.mail.id, c: code });
+      if(!r || !r.ok || !r.e) { m.textContent = (r && r.error) || 'No se pudo comprobar el código.'; b.disabled = false; b.textContent = 'Abrir con el código'; return; }
+      var raw = await desenvolver(await llaveAES(deb64(r.e)), c.mail.wrap);
+      await ponerPass(raw, n1);
+      m.style.color = '#5DCAA5'; m.textContent = '✅ Contraseña nueva guardada. Abriendo…';
+      await abrirCon(raw);
+    } catch(e) { m.textContent = 'No se pudo abrir: ' + (e && e.message || e); b.disabled = false; b.textContent = 'Abrir con el código'; }
+  }
+  function borrarTodo(){
+    var ok = confirm('Sin la contraseña ni un código de recuperación, los datos guardados en ESTE navegador no se pueden abrir (están cifrados).\n\nLo que sí puedes hacer: borrar los datos de este navegador y después restaurar tu respaldo de Google Drive o de un archivo de respaldo (Configuración → Respaldo).\n\n¿Quieres borrar los datos cifrados de este navegador?');
     if(!ok) return;
     var t = prompt('Para confirmar escribe: BORRAR');
     if(String(t || '').trim().toUpperCase() !== 'BORRAR') return;
@@ -445,7 +598,7 @@
     if(sk && C && C.salt && Date.now() - st < minutos() * 60000 && hayCripto()) {
       mem = { d: ssGet(SK.d), c: ssGet(SK.c) };
       ssSet(SK.t, String(Date.now()));
-      crypto.subtle.importKey('raw', deb64(sk), { name: 'AES-GCM' }, true, ['encrypt', 'decrypt']).then(function(k){ llave = k; if(pendD || pendC) programar(); });
+      llaveAES(deb64(sk)).then(function(k){ llave = k; if(pendD || pendC) programar(); });
       vigilar();
     } else {
       limpiarSesion();
@@ -454,57 +607,117 @@
   }
 
   // ---------- Configuración (tarjeta "Candado de esta computadora") ----------
-  function nuevaSal(){ return b64(crypto.getRandomValues(new Uint8Array(16))); }
-  async function cifrarTodoCon(k){
-    // escribe en el almacenamiento real todo lo que está en memoria, cifrado con k
-    var prev = llave; llave = k; pendD = true; pendC = true;
-    try { await vaciar(); } finally { if(!llave) llave = prev; }
-  }
   function val(id){ var e = document.getElementById(id); return e ? e.value : ''; }
-  function limpiarCampos(){ ['cand-p1', 'cand-p2', 'cand-pa', 'cand-pn1', 'cand-pn2', 'cand-pq'].forEach(function(i){ var e = document.getElementById(i); if(e) e.value = ''; }); }
+  function limpiarCampos(){ ['cand-p1', 'cand-p2', 'cand-pa', 'cand-pn1', 'cand-pn2', 'cand-pq', 'cand-rpass'].forEach(function(i){ var e = document.getElementById(i); if(e) e.value = ''; }); }
+  function llaveSesion(){ var s = ssGet(SK.k); return s ? deb64(s) : null; }
+  function claveAdmin(){ try { return (JSON.parse((mem && mem.c) || rGet(CKEY) || '{}') || {}).adminKey || ''; } catch(e) { return ''; } }
+
+  // Ventana que muestra el código de recuperación UNA vez
+  window.candadoMostrarCodigo = function(code){
+    var v = document.getElementById('cand-codigo'); if(v) v.remove();
+    v = document.createElement('div'); v.id = 'cand-codigo';
+    v.setAttribute('style', 'position:fixed;inset:0;z-index:2147483000;background:rgba(10,15,25,.82);display:flex;align-items:center;justify-content:center;padding:16px;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif');
+    v.innerHTML = '<div style="background:#fff;color:#1a2433;border-radius:14px;padding:22px 20px;max-width:440px;width:100%;text-align:center">'
+      + '<div style="font-size:30px">📝</div><div style="font-size:18px;font-weight:800;margin:4px 0 6px">Tu código de recuperación</div>'
+      + '<div style="font-size:13px;color:#4a5668;margin-bottom:12px">Anótalo en papel y guárdalo en un lugar seguro (no en esta computadora). Si olvidas tu contraseña, con este código entras y pones una nueva. <b>No se vuelve a mostrar.</b></div>'
+      + '<div id="cand-codigo-txt" style="font-family:Consolas,Menlo,monospace;font-size:21px;font-weight:800;letter-spacing:1.5px;background:#F1F5F9;border:2px dashed #94A3B8;border-radius:10px;padding:14px 8px;user-select:all;word-break:break-all">' + code + '</div>'
+      + '<div style="font-size:11.5px;color:#64748B;margin-top:6px">Solo letras y números: no lleva la letra O ni el número 0, ni la I ni el 1.</div>'
+      + '<label style="display:flex;gap:8px;align-items:center;justify-content:center;margin:14px 0 4px;font-size:14px;cursor:pointer"><input type="checkbox" id="cand-anote"> Ya lo anoté en papel</label>'
+      + '<button id="cand-listo" disabled style="width:100%;margin-top:8px;padding:12px;border:none;border-radius:10px;background:#1D9E75;color:#fff;font-size:15px;font-weight:800;cursor:pointer;opacity:.45">Listo</button>'
+      + '</div>';
+    document.body.appendChild(v);
+    var chk = document.getElementById('cand-anote'), bt = document.getElementById('cand-listo');
+    chk.onchange = function(){ bt.disabled = !chk.checked; bt.style.opacity = chk.checked ? '1' : '.45'; };
+    bt.onclick = function(){ if(!chk.checked) return; v.remove(); };
+  };
+
   window.candadoActivar = async function(){
     if(window.MODO_PRUEBA) { alert('Sal del modo prueba para activar el candado.'); return; }
     if(!hayCripto()) { alert('Este navegador no puede cifrar datos. Abre la app desde tu página (https).'); return; }
     var p1 = val('cand-p1'), p2 = val('cand-p2'), min = +val('cand-min') || 10;
     if(p1.length < 6) { alert('⚠️ La contraseña debe tener al menos 6 caracteres.'); return; }
     if(p1 !== p2) { alert('⚠️ Las dos contraseñas no son iguales.'); return; }
-    if(!confirm('🔒 Vas a activar el candado en esta computadora.\n\n• Cada vez que abras la app te va a pedir esta contraseña.\n• Se bloquea sola después de ' + min + ' minutos sin usarla.\n• Tus datos en este navegador quedan cifrados con la contraseña.\n\nIMPORTANTE: si olvidas la contraseña, los datos de este navegador no se pueden abrir y tendrías que restaurar tu respaldo. Anótala en un lugar seguro.\n\n¿Activar?')) return;
-    var sal = nuevaSal(), it = 310000, k = await llaveDe(p1, sal, it);
+    if(!confirm('🔒 Vas a activar el candado en esta computadora.\n\n• Cada vez que abras la app te va a pedir esta contraseña.\n• Se bloquea sola después de ' + min + ' minutos sin usarla.\n• Tus datos en este navegador quedan cifrados.\n\nSi olvidas la contraseña tienes 2 formas de entrar:\n1) Un código de recuperación que te vamos a mostrar ahorita para que lo anotes en papel.\n2) Un código que llega a tu correo de Google (si tu script ya tiene la parte nueva).\n\n¿Activar?')) return;
+    var raw = azar(32), k = await llaveAES(raw);
     mem = { d: rGet(DKEY), c: rGet(CKEY) };
-    ssSet(SK.k, b64(await crypto.subtle.exportKey('raw', k)));
+    ssSet(SK.k, b64(raw));
     if(mem.d !== null) ssSet(SK.d, mem.d); if(mem.c !== null) ssSet(SK.c, mem.c); ssSet(SK.t, String(Date.now()));
-    await cifrarTodoCon(k);
-    rSet(MKEY, JSON.stringify({ v: 1, salt: sal, it: it, chk: await cifrar(k, CHK), min: min, desde: new Date().toISOString() }));
-    C = cfgCandado(); activo = true; vigilar(); limpiarCampos(); window.candadoPintarCfg();
+    llave = k; pendD = true; pendC = true; await vaciar();
+    guardarCandado({ v: 2, min: min, desde: new Date().toISOString(), chk: await cifrar(k, CHK), rec: null, mail: null });
+    await ponerPass(raw, p1);
+    var code = await ponerCodigo(raw);
+    activo = true; vigilar(); limpiarCampos(); window.candadoPintarCfg();
+    window.candadoMostrarCodigo(code);
     try { toastV('🔒 Candado activado'); } catch(e) {}
+    window._candCorreoListo = window.candadoCorreo(true);
   };
-  async function verificar(pass){
-    var c = cfgCandado(); if(!c) return null;
-    var k = await llaveDe(pass, c.salt, c.it);
-    try { return (await descifrar(k, c.chk)) === CHK ? k : null; } catch(e) { return null; }
-  }
+
+  // Conectar (o volver a conectar) el código por correo con tu Apps Script
+  var conectando = false;
+  window.candadoCorreo = async function(silencioso){
+    if(!mem || conectando) return;
+    var c = cfgCandado(), raw = llaveSesion(); if(!c || !(c.v >= 2) || !raw) return;
+    var url = ''; try { url = (typeof urlAppsScript === 'function' && urlAppsScript()) || ''; } catch(e) {}
+    var ak = claveAdmin();
+    var anotar = function(err){ var c2 = cfgCandado(); c2.correoError = err; guardarCandado(c2); window.candadoPintarCfg(); if(!silencioso) alert('⚠️ ' + err); };
+    if(!url) { anotar('Falta la dirección de tu Apps Script (Configuración).'); return; }
+    if(!ak) { anotar('Falta tu clave de administrador en esta computadora (Configuración).'); return; }
+    conectando = true;
+    try {
+      var E = azar(32), id = ficha();
+      var wrap = await envolver(await llaveAES(E), raw);
+      var r = null;
+      try { r = await llamar(url, { action: 'recCrear', id: id, e: b64(E), k: ak }); } catch(e) { r = { ok: false, error: 'Sin internet o tu script no contestó (' + (e && e.message || e) + ')' }; }
+      if(r && r.ok) {
+        var c3 = cfgCandado(), viejo = c3.mail;
+        c3.mail = { id: id, wrap: wrap, url: url, a: r.a || '', desde: new Date().toISOString() }; delete c3.correoError;
+        guardarCandado(c3); window.candadoPintarCfg();
+        if(viejo && viejo.id && viejo.id !== id) { try { llamar(viejo.url, { action: 'recBorrar', id: viejo.id, k: ak }).catch(function(){}); } catch(e) {} }
+        if(!silencioso) { try { toastV('✉️ Listo: el código llegará a ' + (r.a || 'tu correo')); } catch(e) {} }
+      } else {
+        var err = (r && r.error) || '';
+        anotar(/No autorizado/i.test(err) ? 'Tu script no aceptó la clave de administrador.' : 'Falta pegar la parte nueva en tu Apps Script' + (err ? ' (' + err + ')' : '') + '.');
+      }
+    } finally { conectando = false; }
+  };
+
+  // Hacer un código de recuperación nuevo (el anterior deja de servir). También sirve para un candado de la v13.85.
+  window.candadoNuevoCodigo = async function(){
+    if(!mem) return;
+    var pass = val('cand-rpass'), raw = await llaveConPass(pass);
+    if(!raw) { alert('❌ La contraseña no es correcta.'); return; }
+    var c = cfgCandado();
+    if(!(c.v >= 2)) await ponerPass(raw, pass);
+    var tenia = !!c.rec;
+    if(tenia && !confirm('Vas a hacer un código de recuperación nuevo. El que tienes anotado deja de servir.\n\n¿Seguir?')) return;
+    var code = await ponerCodigo(raw);
+    limpiarCampos(); window.candadoPintarCfg(); window.candadoMostrarCodigo(code);
+    if(!cfgCandado().mail) window._candCorreoListo = window.candadoCorreo(true);
+  };
+
   window.candadoCambiar = async function(){
     if(!mem) return;
     var pa = val('cand-pa'), n1 = val('cand-pn1'), n2 = val('cand-pn2');
-    if(!(await verificar(pa))) { alert('❌ La contraseña actual no es correcta.'); return; }
+    var raw = await llaveConPass(pa);
+    if(!raw) { alert('❌ La contraseña actual no es correcta.'); return; }
     if(n1.length < 6) { alert('⚠️ La nueva contraseña debe tener al menos 6 caracteres.'); return; }
     if(n1 !== n2) { alert('⚠️ Las dos contraseñas nuevas no son iguales.'); return; }
-    var sal = nuevaSal(), it = 310000, k = await llaveDe(n1, sal, it), c = cfgCandado();
-    await cifrarTodoCon(k);
-    c.salt = sal; c.it = it; c.chk = await cifrar(k, CHK); rSet(MKEY, JSON.stringify(c));
-    ssSet(SK.k, b64(await crypto.subtle.exportKey('raw', k))); C = cfgCandado(); limpiarCampos();
-    alert('✅ Contraseña cambiada.');
+    await ponerPass(raw, n1);   // los datos no cambian: solo se cierra la llave con la contraseña nueva
+    limpiarCampos(); window.candadoPintarCfg();
+    alert('✅ Contraseña cambiada. Tu código de recuperación y el correo siguen funcionando igual.');
   };
   window.candadoMinutos = function(){
     var c = cfgCandado(); if(!c) return;
-    c.min = +val('cand-min2') || 10; rSet(MKEY, JSON.stringify(c)); C = cfgCandado(); window.candadoPintarCfg();
+    c.min = +val('cand-min2') || 10; guardarCandado(c); window.candadoPintarCfg();
     try { toastV('⏱️ Se bloquea después de ' + c.min + ' min sin usarla'); } catch(e) {}
   };
   window.candadoQuitar = async function(){
     if(!mem) return;
-    if(!(await verificar(val('cand-pq')))) { alert('❌ La contraseña no es correcta.'); return; }
+    if(!(await llaveConPass(val('cand-pq')))) { alert('❌ La contraseña no es correcta.'); return; }
     if(!confirm('¿Quitar el candado? La app ya no pedirá contraseña en esta computadora y los datos se guardan otra vez sin cifrar.')) return;
     await vaciar();
+    var c = cfgCandado(), ak = claveAdmin();
+    if(c && c.mail && c.mail.id && ak) { try { llamar(c.mail.url, { action: 'recBorrar', id: c.mail.id, k: ak }).catch(function(){}); } catch(e) {} }
     if(mem.d !== null) rSet(DKEY, mem.d); else rDel(DKEY);
     if(mem.c !== null) rSet(CKEY, mem.c); else rDel(CKEY);
     rDel(MKEY); limpiarSesion(); mem = null; llave = null; activo = false; C = null;
@@ -514,21 +727,28 @@
     var el = document.getElementById('cand-cfg'); var hb = document.getElementById('btn-bloquear');
     if(hb) hb.style.display = (activo && mem) ? '' : 'none';
     if(!el) return;
-    var inp = function(id, ph){ return '<input type="password" id="' + id + '" placeholder="' + ph + '" autocomplete="new-password" style="flex:1;min-width:160px">'; };
+    var inpC = function(id, ph){ return '<input type="password" id="' + id + '" placeholder="' + ph + '" autocomplete="new-password" style="flex:1;min-width:160px">'; };
     var sel = function(id, v){ return '<select id="' + id + '">' + [5, 10, 15, 30, 60].map(function(n){ return '<option value="' + n + '"' + (n === v ? ' selected' : '') + '>' + n + ' minutos</option>'; }).join('') + '</select>'; };
+    var fecha = function(iso){ try { return new Date(iso).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }); } catch(e) { return ''; } };
     if(activo && mem) {
-      var m = minutos();
+      var m = minutos(), c = cfgCandado() || {};
+      var rec = c.rec ? '✅ <b>Código en papel:</b> lo hiciste el ' + fecha(c.rec.desde) + '.' : '⚠️ <b>Código en papel:</b> todavía no tienes.';
+      var mail = c.mail ? '✅ <b>Código a tu correo:</b> llega a ' + escT(c.mail.a || 'tu correo de Google') + '.'
+        : '⚠️ <b>Código a tu correo:</b> ' + escT(c.correoError || 'sin conectar.') + ' <button class="btn btn-sm" onclick="candadoCorreo()">Conectar correo</button>';
+      var nada = !c.rec && !c.mail;
       el.innerHTML = '<div class="notice notice-green">🔒 <b>Activado.</b> Pide la contraseña al abrir la app y se bloquea sola después de ' + m + ' minutos sin usarla. Tus datos en este navegador están cifrados.</div>'
         + '<div class="btn-row" style="margin-bottom:10px"><button class="btn btn-primary btn-sm" onclick="candadoBloquear()">🔒 Bloquear ahora</button></div>'
+        + '<div class="notice ' + (nada ? 'notice-amber' : 'notice-green') + '" style="font-size:13px;line-height:1.6">🔑 <b>Si olvidas la contraseña</b><br>' + rec + '<br>' + mail + '</div>'
+        + '<details style="margin-bottom:8px"' + (c.rec ? '' : ' open') + '><summary style="cursor:pointer;font-size:13px">' + (c.rec ? 'Hacer un código de recuperación nuevo' : 'Crear mi código de recuperación') + '</summary><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">' + inpC('cand-rpass', 'Tu contraseña') + '<button class="btn btn-sm" onclick="candadoNuevoCodigo()">' + (c.rec ? 'Hacer código nuevo' : 'Crear código') + '</button></div>' + (c.rec ? '<div style="font-size:11.5px;color:#b0c4d8;margin-top:4px">El código que tienes anotado deja de servir.</div>' : '') + '</details>'
         + '<div style="font-size:12px;color:#b0c4d8;margin:6px 0 4px">Bloquear después de:</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">' + sel('cand-min2', m) + '<button class="btn btn-sm" onclick="candadoMinutos()">Guardar</button></div>'
-        + '<details style="margin-bottom:8px"><summary style="cursor:pointer;font-size:13px">Cambiar contraseña</summary><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">' + inp('cand-pa', 'Contraseña actual') + inp('cand-pn1', 'Nueva (mínimo 6)') + inp('cand-pn2', 'Repetir nueva') + '<button class="btn btn-sm" onclick="candadoCambiar()">Cambiar</button></div></details>'
-        + '<details><summary style="cursor:pointer;font-size:13px">Quitar el candado</summary><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">' + inp('cand-pq', 'Contraseña') + '<button class="btn btn-sm" style="color:#E24B4A" onclick="candadoQuitar()">Quitar candado</button></div></details>';
+        + '<details style="margin-bottom:8px"><summary style="cursor:pointer;font-size:13px">Cambiar contraseña</summary><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">' + inpC('cand-pa', 'Contraseña actual') + inpC('cand-pn1', 'Nueva (mínimo 6)') + inpC('cand-pn2', 'Repetir nueva') + '<button class="btn btn-sm" onclick="candadoCambiar()">Cambiar</button></div></details>'
+        + '<details><summary style="cursor:pointer;font-size:13px">Quitar el candado</summary><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">' + inpC('cand-pq', 'Contraseña') + '<button class="btn btn-sm" style="color:#E24B4A" onclick="candadoQuitar()">Quitar candado</button></div></details>';
     } else {
       el.innerHTML = '<div class="notice notice-amber">Sin candado: cualquiera que abra este navegador ve todo. Actívalo en tu computadora (en los celulares de tus trabajadores no hace falta).</div>'
         + (window.MODO_PRUEBA ? '<div style="font-size:12px;color:#EF9F27">Sal del modo prueba para activarlo.</div>' : '')
-        + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">' + inp('cand-p1', 'Contraseña (mínimo 6)') + inp('cand-p2', 'Repetir contraseña') + '</div>'
+        + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">' + inpC('cand-p1', 'Contraseña (mínimo 6)') + inpC('cand-p2', 'Repetir contraseña') + '</div>'
         + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span style="font-size:12px;color:#b0c4d8">Bloquear después de</span>' + sel('cand-min', 10) + '<button class="btn btn-primary btn-sm" onclick="candadoActivar()">🔒 Activar candado</button></div>'
-        + '<div style="font-size:11.5px;color:#b0c4d8;margin-top:8px">Anota tu contraseña en un lugar seguro. Si la olvidas, tendrías que restaurar tu respaldo.</div>';
+        + '<div style="font-size:11.5px;color:#b0c4d8;margin-top:8px">Al activarlo te damos un código de recuperación para anotar en papel, y si tu script tiene la parte nueva, también te puede llegar un código a tu correo de Google.</div>';
     }
   };
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function(){ window.candadoPintarCfg(); }); else setTimeout(window.candadoPintarCfg, 0);
@@ -733,7 +953,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
   <div class="logo">ME</div>
   <div>
     <div class="app-title">Mudanzas Express LA</div>
-    <div class="app-subtitle">Sistema de Gestión Profesional · v13.85</div>
+    <div class="app-subtitle">Sistema de Gestión Profesional · v13.86</div>
   </div>
   <div style="display:flex;align-items:center;gap:12px;margin-left:auto">
     <button onclick="candadoBloquear()" id="btn-bloquear" title="Bloquear la app (pide contraseña)" style="display:none;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.35);border-radius:8px;font-size:12px;cursor:pointer;padding:5px 10px;color:#fff">🔒 Bloquear</button>
