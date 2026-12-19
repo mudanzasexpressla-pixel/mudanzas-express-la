@@ -440,7 +440,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
   <div class="logo">ME</div>
   <div>
     <div class="app-title">Mudanzas Express LA</div>
-    <div class="app-subtitle">Sistema de Gestión Profesional · v13.83</div>
+    <div class="app-subtitle">Sistema de Gestión Profesional · v13.84</div>
   </div>
   <div style="display:flex;align-items:center;gap:12px;margin-left:auto">
     <button onclick="toggleDarkMode()" id="btn-dark" title="Modo oscuro" style="background:none;border:none;font-size:20px;cursor:pointer;padding:4px">🌙</button>
@@ -6297,7 +6297,7 @@ function ayEstadoPagoSemana(pagos, semKey, nombre, regsSemana) {
   try {
     const lun = semKey, dom = (() => { const x = new Date(semKey + 'T12:00:00'); x.setDate(x.getDate() + 6); return x.getFullYear() + '-' + String(x.getMonth()+1).padStart(2,'0') + '-' + String(x.getDate()).padStart(2,'0'); })();
     const nk = ayNormNombre(nombre);
-    abono = (getData().adelantos || []).filter(a => a.tipo === 'abono' && ayNormNombre(a.nombre) === nk && a.fecha >= lun && a.fecha <= dom).reduce((t, a) => t + (+a.monto || 0), 0);
+    abono = (getData().adelantos || []).filter(a => !a.anulado && a.tipo === 'abono' && ayNormNombre(a.nombre) === nk && a.fecha >= lun && a.fecha <= dom).reduce((t, a) => t + (+a.monto || 0), 0);
   } catch(e) {}
   abono = +abono.toFixed(2);
   const pendiente = Math.max(0, +(total - pagado - abono).toFixed(2));
@@ -10734,7 +10734,7 @@ function generarComprobanteAyudante(nombre, semanaLabel, registros, rango) {
   let _adlAd = 0, _adlAb = 0, _adlSaldo = 0, _adlMovs = [];
   if(rango) {
     const _k = ayNormNombre(nombre);
-    const _all = (getData().adelantos || []).filter(a => ayNormNombre(a.nombre) === _k).sort((a, b) => (a.fecha + a.id) > (b.fecha + b.id) ? 1 : -1);
+    const _all = (getData().adelantos || []).filter(a => !a.anulado && ayNormNombre(a.nombre) === _k).sort((a, b) => (a.fecha + a.id) > (b.fecha + b.id) ? 1 : -1);
     _adlMovs = _all.filter(a => a.fecha >= rango.desde && a.fecha <= rango.hasta);
     _adlMovs.forEach(a => { if(a.tipo === 'abono') _adlAb += +a.monto || 0; else _adlAd += +a.monto || 0; });
     _adlSaldo = _all.filter(a => a.fecha <= rango.hasta).reduce((t, a) => t + (a.tipo === 'abono' ? -1 : 1) * (+a.monto || 0), 0);
@@ -10965,7 +10965,7 @@ function exportarExcel(tipo) {
     XLSX.utils.book_append_sheet(wb, wscap, 'Capital-Aportaciones');
 
     // v13.29: Adelantos a ayudantes (préstamos, no son gasto)
-    const adl = (d.adelantos||[]).slice().sort((a,b)=>a.fecha<b.fecha?-1:1);
+    const adl = (d.adelantos||[]).filter(a=>!a.anulado).sort((a,b)=>a.fecha<b.fecha?-1:1); // v13.84: los anulados no cuentan
     if(adl.length) {
       const radl = adl.map(a=>[a.fecha, a.nombre, a.tipo==='abono'?'Descuento de pago semanal':'Adelanto enviado', a.tipo==='abono'?-(+a.monto||0):(+a.monto||0), a.forma||'', a.nota||'']);
       const saldos = {}; adl.forEach(a=>{ saldos[a.nombre]=(saldos[a.nombre]||0)+(a.tipo==='abono'?-1:1)*(+a.monto||0); });
@@ -16988,7 +16988,7 @@ function pedirHorarioRecibo(id, seguir) {
 <script>
 // ===================== v13.29: ADELANTOS A AYUDANTES =====================
 function adlSaldos() {
-  const r = {}; (getData().adelantos || []).slice().sort((a, b) => (a.fecha + a.id) > (b.fecha + b.id) ? 1 : -1).forEach(a => { const k = ayNormNombre(a.nombre); if(!r[k]) r[k] = { k, nombre: a.nombre, saldo: 0, semanal: 0 }; r[k].saldo += (a.tipo === 'abono' ? -1 : 1) * (+a.monto || 0); if(a.tipo !== 'abono' && +a.descSemanal > 0) r[k].semanal = +a.descSemanal; });
+  const r = {}; (getData().adelantos || []).filter(a => !a.anulado).sort((a, b) => (a.fecha + a.id) > (b.fecha + b.id) ? 1 : -1).forEach(a => { const k = ayNormNombre(a.nombre); if(!r[k]) r[k] = { k, nombre: a.nombre, saldo: 0, semanal: 0 }; r[k].saldo += (a.tipo === 'abono' ? -1 : 1) * (+a.monto || 0); if(a.tipo !== 'abono' && +a.descSemanal > 0) r[k].semanal = +a.descSemanal; });
   Object.values(r).forEach(x => x.saldo = +x.saldo.toFixed(2)); return r;
 }
 function adelantosAviso() {
@@ -17036,14 +17036,34 @@ function renderAdelantos() {
     + '</div>' + (pend ? '<div style="margin-bottom:8px"><button class="btn btn-sm" onclick="adlRevisarFirmas(false)">🔄 Revisar firmas (' + pend + ' pendiente' + (pend === 1 ? '' : 's') + ')</button></div>' : '')
     + '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px"><thead><tr style="text-align:left;color:var(--ink-faint)"><th>Fecha</th><th>Ayudante</th><th>Movimiento</th><th style="text-align:right">Cambio en deuda</th><th>Detalle</th><th>Firma</th><th></th></tr></thead><tbody>'
     + lista.map(a => { const firmado = a.firma && a.firma.estado === 'firmado';
+      if(a.anulado) return '<tr style="border-top:1px solid var(--line-soft);opacity:.6"><td style="padding:6px 4px">' + escH(a.fecha) + '</td><td>' + escH(a.nombre) + '</td><td><b style="color:#E24B4A">🚫 ANULADO</b> · ' + escH(adlMovNombre(a)) + '</td>'
+        + '<td style="text-align:right;text-decoration:line-through">' + (adlEsDesc(a) ? '-' : '+') + '$' + (+a.monto).toFixed(2) + '</td>'
+        + '<td style="font-size:11px">No cuenta en el saldo' + (a.anulado.motivo ? '. Motivo: ' + escH(a.anulado.motivo) : '') + '</td><td style="font-size:11.5px">' + adlEstadoFirmaHtml(a) + '</td>'
+        + '<td style="white-space:nowrap"><button class="btn btn-sm" onclick="comprobanteAdelanto(\'' + a.id + '\')">📄 PDF</button> '
+        + '<button class="btn btn-sm" onclick="adlReactivar(\'' + a.id + '\')">↩️ Reactivar</button></td></tr>';
       return '<tr style="border-top:1px solid var(--line-soft)"><td style="padding:6px 4px">' + escH(a.fecha) + '</td><td>' + escH(a.nombre) + '</td><td>' + (adlEsDesc(a) ? '✅ ' : '💸 ') + escH(adlMovNombre(a)) + '</td>'
       + '<td style="text-align:right;font-weight:700;color:' + (adlEsDesc(a) ? '#1D9E75' : '#EF9F27') + '">' + (adlEsDesc(a) ? '-' : '+') + '$' + (+a.monto).toFixed(2) + '</td>'
       + '<td style="font-size:11px">' + escH(adlDetalle(a)) + '</td><td style="font-size:11.5px">' + adlEstadoFirmaHtml(a) + '</td>'
       + '<td style="white-space:nowrap"><button class="btn btn-sm" onclick="comprobanteAdelanto(\'' + a.id + '\')">📄 PDF</button> '
       + '<button class="btn btn-sm" onclick="adlModalFirma(\'' + a.id + '\')">' + (firmado ? '✍️ Ver firma' : '✍️ Enlace') + '</button> '
-      + (firmado ? '<span title="Firmado: ya no se puede borrar" style="font-size:13px">🔒</span>' : '<button class="btn btn-sm" onclick="borrarAdelanto(\'' + a.id + '\')" style="color:#E24B4A">🗑</button>') + '</td></tr>'; }).join('')
+      + (firmado ? '<span title="Firmado: ya no se puede borrar ni cambiar" style="font-size:13px">🔒</span> <button class="btn btn-sm" onclick="adlAnular(\'' + a.id + '\')" style="color:#E24B4A" title="Lo deja guardado con su firma, pero ya no cuenta en el saldo">🚫 Anular</button>' : '<button class="btn btn-sm" onclick="borrarAdelanto(\'' + a.id + '\')" style="color:#E24B4A">🗑</button>') + '</td></tr>'; }).join('')
     + '</tbody></table></div>';
   if(pend && Date.now() - adlRevisadoEn > 60000) setTimeout(() => adlRevisarFirmas(true), 50);
+}
+// v13.84: anular un comprobante firmado (no se borra: queda guardado con la firma, marcado ANULADO)
+function adlAnular(id) {
+  const d = getData(); const a = (d.adelantos || []).find(x => x.id === id); if(!a || a.anulado) return;
+  if(!(a.firma && a.firma.estado === 'firmado')) { borrarAdelanto(id); return; }
+  const motivo = prompt('Anular ' + (adlEsDesc(a) ? 'descuento' : 'adelanto') + ' de $' + (+a.monto).toFixed(2) + ' de ' + a.nombre + ' (' + a.id + ').\n\nSe queda guardado con su firma, marcado ANULADO, y ya no cuenta en el saldo, los avisos, los pagos ni el Excel.\n\nEscribe el motivo:', 'Prueba');
+  if(motivo === null) return;
+  a.anulado = { en: new Date().toISOString(), motivo: String(motivo).trim().slice(0, 120) };
+  saveData(d); renderAdelantos(); try { renderAyHistorial(); } catch(e) {}
+  try { toastV('🚫 Comprobante anulado: ya no cuenta en el saldo'); } catch(e) {}
+}
+function adlReactivar(id) {
+  const d = getData(); const a = (d.adelantos || []).find(x => x.id === id); if(!a || !a.anulado) return;
+  if(!confirm('¿Quitar la anulación de ' + a.id + '? Vuelve a contar en el saldo de ' + a.nombre + '.')) return;
+  delete a.anulado; saveData(d); renderAdelantos(); try { renderAyHistorial(); } catch(e) {}
 }
 function adlFormaTipo() {
   const t = (document.getElementById('adl-tipo') || {}).value, desc = t === 'abono';
@@ -17115,7 +17135,7 @@ function adlFirmaHora(iso) {
 function adlCalcular(id) {
   const d = getData(); const a = (d.adelantos || []).find(x => x.id === id); if(!a) return null;
   const k = ayNormNombre(a.nombre);
-  const movs = (d.adelantos || []).filter(x => ayNormNombre(x.nombre) === k).sort(adlOrden);
+  const movs = (d.adelantos || []).filter(x => (!x.anulado || x.id === id) && ayNormNombre(x.nombre) === k).sort(adlOrden);
   const idx = movs.findIndex(x => x.id === id);
   let s = 0, semanal = 0; const filas = [];
   movs.slice(0, idx).forEach(x => {
@@ -17165,7 +17185,8 @@ function adlPDF(s, firma, empresaImg) {
   f('normal', 8, C.gris); T('Los Angeles, CA  •  (323) 946-2008  •  mudanzasexpressla@gmail.com', 14, 25);
   f('bold', 11.5, C.ink); T(desc ? 'COMPROBANTE DE DESCUENTO' : 'COMPROBANTE DE ADELANTO', 196, 15, { align: 'right' });
   f('normal', 8.5, C.gris); T('Folio: ' + s.folio, 196, 21, { align: 'right' }); T('Fecha: ' + adlFechaTxt(s.fecha), 196, 26, { align: 'right' });
-  f('bold', 8.5, firmado ? C.verde : C.ambar); T(firmado ? 'FIRMADO' : 'PENDIENTE DE FIRMA', 196, 31, { align: 'right' });
+  if(s.anulado) { f('bold', 8.5, [190, 40, 40]); T('ANULADO' + (s.anulado.en ? ' el ' + adlFechaTxt(String(s.anulado.en).slice(0, 10)) : '') + (firmado ? ' (estaba firmado)' : ''), 196, 31, { align: 'right' }); }
+  else { f('bold', 8.5, firmado ? C.verde : C.ambar); T(firmado ? 'FIRMADO' : 'PENDIENTE DE FIRMA', 196, 31, { align: 'right' }); }
   doc.setDrawColor(...C.linea); doc.setLineWidth(0.4); doc.line(14, 35, 196, 35);
   let y = 43;
   const dato = (lbl, val, x, al) => { f('normal', 7, C.gris); T(lbl, x, y, al ? { align: al } : {}); f('bold', 10.5, C.ink); T(val, x, y + 5.5, al ? { align: al } : {}); };
@@ -17244,10 +17265,24 @@ function adlPDF(s, firma, empresaImg) {
 }
 function adlNombrePDF(s, firmado) { return (s.tipo === 'descuento' ? 'Descuento_' : 'Adelanto_') + String(s.nombre || '').replace(/\s+/g, '_') + '_' + s.fecha + (firmado ? '_firmado' : '') + '.pdf'; }
 function adlFirmaObj(a) { return (a && a.firma && a.firma.estado === 'firmado' && a.firma.img) ? { img: a.firma.img, en: a.firma.en } : null; }
+function adlSelloAnulado(doc, s) {
+  if(!s || !s.anulado) return;
+  try {
+    const n = doc.getNumberOfPages();
+    for(let i = 1; i <= n; i++) {
+      doc.setPage(i); doc.setFont('helvetica', 'bold'); doc.setFontSize(64); doc.setTextColor(200, 40, 40);
+      let gs = false; try { doc.setGState(new doc.GState({ opacity: 0.18 })); gs = true; } catch(e) { doc.setTextColor(240, 190, 190); }
+      doc.text('ANULADO', 105, 170, { align: 'center', angle: 30 });
+      if(gs) { try { doc.setGState(new doc.GState({ opacity: 1 })); } catch(e) {} }
+      if(i === 1 && s.anulado.motivo) { doc.setFontSize(9); doc.setTextColor(190, 40, 40); doc.text('Motivo: ' + String(s.anulado.motivo).slice(0, 90), 196, 36.5 + 3.2, { align: 'right' }); }
+    }
+  } catch(e) {}
+}
 function comprobanteAdelanto(id) {
   const d = getData(); const a = (d.adelantos || []).find(x => x.id === id); if(!a) return;
-  const s = adlSnap(a), fm = adlFirmaObj(a);
-  adlPDF(s, fm, getCfg().firmaEmpresaImg || '').save(adlNombrePDF(s, !!fm));
+  const s = Object.assign({}, adlSnap(a)), fm = adlFirmaObj(a);
+  if(a.anulado) s.anulado = a.anulado;
+  const _doc = adlPDF(s, fm, getCfg().firmaEmpresaImg || ''); adlSelloAnulado(_doc, s); _doc.save(adlNombrePDF(s, !!fm).replace(/\.pdf$/i, '') + (a.anulado ? '_ANULADO' : '') + '.pdf');
 }
 // ---------- Enlace y servidor ----------
 function adlToken() {
@@ -17319,11 +17354,19 @@ function adlTelGuardar(nombre, tel) {
   saveData(d);
   if(eq) { try { eqSyncServidor(); } catch(e) {} }
 }
-function adlWhats(a, link, tel) {
+function adlMsg(a, link) {
   const s = adlSnap(a);
-  const msg = 'Hola ' + String(a.nombre || '').split(' ')[0] + ', te mandé tu comprobante de ' + (s.tipo === 'descuento' ? 'descuento de pago semanal' : 'adelanto') + ' por ' + adlM(s.monto) + ' (folio ' + a.id + '). Tu saldo pendiente queda en ' + adlM(s.saldoNuevo) + '. Ábrelo, revísalo y fírmalo con el dedo aquí: ' + link + ' . Después puedes descargar tu PDF desde el mismo enlace.';
-  const n = telWa(tel || '');
+  return 'Hola ' + String(a.nombre || '').split(' ')[0] + ', te mandé tu comprobante de ' + (s.tipo === 'descuento' ? 'descuento de pago semanal' : 'adelanto') + ' por ' + adlM(s.monto) + ' (folio ' + a.id + '). Tu saldo pendiente queda en ' + adlM(s.saldoNuevo) + '. Ábrelo, revísalo y fírmalo con el dedo aquí: ' + link + ' . Después puedes descargar tu PDF desde el mismo enlace.';
+}
+function adlWhats(a, link, tel) {
+  const msg = adlMsg(a, link), n = telWa(tel || '');
   window.open('https://wa.me/' + (n.length >= 11 ? n : '') + '?text=' + encodeURIComponent(msg), '_blank');
+}
+// v13.84: por mensaje de texto, para quien no usa WhatsApp (abre Mensajes del celular con el texto listo)
+function adlIr(u) { if(typeof window._irA === 'function') return window._irA(u); const x = document.createElement('a'); x.href = u; x.style.display = 'none'; document.body.appendChild(x); x.click(); setTimeout(() => x.remove(), 500); }
+function adlSms(a, link, tel) {
+  const n = telWa(tel || '');
+  adlIr('sms:' + (n.length >= 11 ? '+' + n : '') + '?&body=' + encodeURIComponent(adlMsg(a, link)));
 }
 // Ventana después de guardar: estado, enlace para el trabajador y PDF
 async function adlModalFirma(id) {
@@ -17341,6 +17384,7 @@ async function adlModalFirma(id) {
   const pintar = (estado, extra) => {
     const fresco = (getData().adelantos || []).find(x => x.id === id) || a;
     let h = cab;
+    if(fresco.anulado) h += '<div style="background:#FDECEC;border-radius:10px;padding:10px;color:#A33;font-weight:700;margin-bottom:6px">🚫 Anulado: ya no cuenta en el saldo' + (fresco.anulado.motivo ? ' (' + escH(fresco.anulado.motivo) + ')' : '') + '.</div>';
     if(estado === 'firmado') h += '<div style="background:#E7F6EF;border-radius:10px;padding:10px;color:#13704F;font-weight:700">✅ Firmado' + (fresco.firma && fresco.firma.en ? ' el ' + escH(adlFirmaHora(fresco.firma.en)) : '') + '. Ya no se puede cambiar.</div>' + btn('', '#1F5EA8') + 'id="adlm-pdf">📄 Descargar comprobante firmado</button>';
     else if(estado === 'cargando') h += '<div style="padding:10px;color:#646C76">⏳ Guardando y creando el enlace…</div>';
     else if(estado === 'listo') {
@@ -17353,6 +17397,8 @@ async function adlModalFirma(id) {
         + '<input id="adlm-tel" type="tel" inputmode="tel" autocomplete="off" placeholder="Ej. (323) 555-1234" value="' + escH(adlTelDe(fresco.nombre)) + '" style="width:100%;padding:9px;border:1px solid #BDD0EE;border-radius:8px;font-size:14px">'
         + '<div style="font-size:11px;color:#646C76;margin-top:3px">Se guarda para la próxima vez. WhatsApp se abre ya en su chat con el mensaje listo: solo toca enviar.</div>'
         + btn('', '#1D9E75') + 'id="adlm-wa">💬 Mandar enlace por WhatsApp</button>'
+        + btn('', '#1F5EA8') + 'id="adlm-sms">📱 Mandar por mensaje de texto</button>'
+        + '<div style="font-size:11px;color:#646C76;margin-top:3px">El mensaje de texto se abre mejor desde el celular.</div>'
         + btn('', '#EDF3FB', '#143F74') + 'id="adlm-copiar">📋 Copiar enlace</button>'
         + btn('', '#EDF3FB', '#143F74') + 'id="adlm-pdf">📄 Descargar PDF (pendiente de firma)</button>'
         + btn('', '#EDF3FB', '#143F74') + 'id="adlm-rev">🔄 Revisar si ya firmó</button>';
@@ -17373,6 +17419,12 @@ async function adlModalFirma(id) {
       if(tel && telWa(tel).length < 11) { alert('⚠️ Revisa el teléfono: escribe los 10 dígitos, por ejemplo (323) 555-1234.'); if(ti) ti.focus(); return; }
       if(tel !== adlTelDe(fresco.nombre)) adlTelGuardar(fresco.nombre, tel);
       adlWhats(fresco, adlEnlace(fresco.firma.token), tel);
+    });
+    on('adlm-sms', () => {
+      const ti = document.getElementById('adlm-tel'), tel = ti ? ti.value.trim() : '';
+      if(telWa(tel).length < 11) { alert('⚠️ Para mandarlo por mensaje de texto escribe su teléfono de 10 dígitos, por ejemplo (323) 555-1234.'); if(ti) ti.focus(); return; }
+      if(tel !== adlTelDe(fresco.nombre)) adlTelGuardar(fresco.nombre, tel);
+      adlSms(fresco, adlEnlace(fresco.firma.token), tel);
     });
     { const ti = document.getElementById('adlm-tel'); if(ti) ti.onchange = () => { const v = ti.value.trim(); if(!v || telWa(v).length >= 11) adlTelGuardar(fresco.nombre, v); }; }
     on('adlm-copiar', () => { const i = document.getElementById('adlm-link'); try { navigator.clipboard.writeText(i.value).then(() => toastV('📋 Enlace copiado')); } catch(e) { i.select(); try { document.execCommand('copy'); } catch(e2) {} } });
