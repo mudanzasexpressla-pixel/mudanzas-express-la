@@ -953,7 +953,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
   <div class="logo">ME</div>
   <div>
     <div class="app-title">Mudanzas Express LA</div>
-    <div class="app-subtitle">Sistema de Gestión Profesional · v13.92</div>
+    <div class="app-subtitle">Sistema de Gestión Profesional · v13.93</div>
   </div>
   <div style="display:flex;align-items:center;gap:12px;margin-left:auto">
     <button onclick="candadoBloquear()" id="btn-bloquear" title="Bloquear la app (pide contraseña)" style="display:none;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.35);border-radius:8px;font-size:12px;cursor:pointer;padding:5px 10px;color:#fff">🔒 Bloquear</button>
@@ -3781,13 +3781,16 @@ function toastV(msg, color) {
   n.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:' + (color || '#143F74') + ';color:#fff;padding:12px 18px;border-radius:12px;font-size:13px;font-weight:700;z-index:10000;box-shadow:0 4px 16px #0006;max-width:90vw;text-align:center';
   n.textContent = msg; document.body.appendChild(n); setTimeout(() => n.remove(), 4500);
 }
+// v13.93: la lista de vehículos se lee una vez por cada vez que se pinta, no una vez por renglón
+var _vehLC = null;
+function vehListaCache() { if(!_vehLC) { _vehLC = getData().vehiculos || []; setTimeout(function(){ _vehLC = null; }, 0); } return _vehLC; }
 function vehNombrePorId(id) {
   if(!id) return '';
-  const v = (getData().vehiculos || []).find(x => x.id === id);
+  const v = vehListaCache().find(x => x.id === id);
   return v ? v.nombre : id;
 }
 function vehIdPorClave(k) {
-  const vs = getData().vehiculos || [];
+  const vs = vehListaCache();
   const re = k === 'tacoma' ? /TACOMA/i : k === 'ford' ? /FORD|E-?450/i : null;
   if(!re) return '';
   const v = vs.find(x => re.test((x.nombre || '') + ' ' + (x.modelo || '')));
@@ -4333,6 +4336,7 @@ function htmlViajesEscritorio() {
   viajes.filter(v => String(v.fecha).slice(0, 7) === mes).forEach(v => Object.keys(v.resumen || {}).forEach(k => { if(!tot[k]) tot[k] = { mi: 0, v: 0, t: 0 }; tot[k].mi += +v.resumen[k].millas || 0; tot[k].v += +v.resumen[k].viajes || 0; tot[k].t += +v.resumen[k].trabajos || 0; }));
   // trabajos terminados por vehículo (todos y este mes)
   const term = (d.cots || []).filter(c => c.estatus === 'terminado');
+  const termK = term.map(c => ({ k: vehClavePorId(c.vehiculoId), f: fechaLocal(c.fechaTerminadoISO || ayParseFecha(c.fechaTerminado) || c.fecha) })); // v13.93
   const trabVeh = {};
   term.forEach(c => { const k = vehClavePorId(c.vehiculoId) || 'sin'; const f = fechaLocal(c.fechaTerminadoISO || ayParseFecha(c.fechaTerminado) || c.fecha); if(!trabVeh[k]) trabVeh[k] = { total: 0, mes: 0, cobrado: 0 }; trabVeh[k].total++; if(f.slice(0, 7) === mes) { trabVeh[k].mes++; trabVeh[k].cobrado += (c.montoFinal || c.total || 0) - noCobrado(c) + (c.propina || 0); } });
   let h = '<div class="card" style="border-left:4px solid #1D9E75"><div class="card-title">🚗 Millas y trabajos por vehículo (este mes)</div>'
@@ -4349,7 +4353,7 @@ function htmlViajesEscritorio() {
     const cargas = (d.gas || []).filter(g => g.vehiculo === k).sort((a, b) => (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || '')));
     cargas.forEach((g, i) => {
       const ini = g.fecha, fin = cargas[i + 1] ? cargas[i + 1].fecha : '9999-12-31';
-      const trabajos = term.filter(c => vehClavePorId(c.vehiculoId) === k).filter(c => { const f = fechaLocal(c.fechaTerminadoISO || ayParseFecha(c.fechaTerminado) || c.fecha); return f >= ini && f < fin; }).length;
+      const trabajos = termK.filter(x => x.k === k && x.f >= ini && x.f < fin).length;
       let millas = 0;
       viajes.forEach(v => (v.tramos || []).forEach(t => { if(t.vehiculo === k && v.fecha >= ini && v.fecha < fin) millas += +t.millas || 0; }));
       filas.push({ fecha: g.fecha, k, monto: +g.monto || 0, gal: +g.galones || 0, trabajos, millas, actual: !cargas[i + 1] });
@@ -8256,7 +8260,7 @@ async function guardarGG() {
   if(fotoF && fotoF[0]) { try { const r = await guardarFotoArchivo(fotoF[0], { tipo:'gg', fecha, monto }); extra.fotoIds = [r.fid]; if(r.regId) extra.regId = r.regId; } catch(e) { alert('⚠️ No se pudo guardar la foto: ' + e.message); } document.getElementById('gg-foto').value = ''; }
   const d = getData();
   if(!d.gg) d.gg=[];
-  d.gg.push({ ...extra, fecha, monto, cat: document.getElementById('gg-cat').value, desc: document.getElementById('gg-desc').value, recibo: document.getElementById('gg-recibo').value, vehiculo: (document.getElementById('gg-vehiculo')||{}).value || '' }); // v13.92: vehículo
+  d.gg.push({ ...extra, fecha, monto, cat: document.getElementById('gg-cat').value, desc: document.getElementById('gg-desc').value, recibo: document.getElementById('gg-recibo').value, vehiculo: (document.getElementById('gg-vehiculo')||{}).value || '' }); // v13.93: vehículo
   saveData(d);
   alert('✅ Gasto guardado');
   renderGastos();
@@ -19768,7 +19772,7 @@ async function rsAuto() {
 </script>
 
 <script>
-// v13.92: estado de cuenta por vehículo (como el de un banco): lo que entró y lo que salió de cada
+// v13.93: estado de cuenta por vehículo (como el de un banco): lo que entró y lo que salió de cada
 // vehículo en orden de fecha, con saldo, si ya se pagó su compra, y un resumen de todos al final.
 (function(){
   if(window.MODO_FIRMA) return;
@@ -20007,5 +20011,8 @@ async function rsAuto() {
 })();
 </script>
 
+<script>
+(function(){ if(typeof window.saveData !== 'function') return; var _sd = window.saveData; window.saveData = function(){ _vehLC = null; return _sd.apply(this, arguments); }; })();
+</script>
 </body>
 </html>
