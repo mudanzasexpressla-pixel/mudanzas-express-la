@@ -953,7 +953,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
   <div class="logo">ME</div>
   <div>
     <div class="app-title">Mudanzas Express LA</div>
-    <div class="app-subtitle">Sistema de Gestión Profesional · v13.93</div>
+    <div class="app-subtitle">Sistema de Gestión Profesional · v13.94</div>
   </div>
   <div style="display:flex;align-items:center;gap:12px;margin-left:auto">
     <button onclick="candadoBloquear()" id="btn-bloquear" title="Bloquear la app (pide contraseña)" style="display:none;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.35);border-radius:8px;font-size:12px;cursor:pointer;padding:5px 10px;color:#fff">🔒 Bloquear</button>
@@ -8260,7 +8260,7 @@ async function guardarGG() {
   if(fotoF && fotoF[0]) { try { const r = await guardarFotoArchivo(fotoF[0], { tipo:'gg', fecha, monto }); extra.fotoIds = [r.fid]; if(r.regId) extra.regId = r.regId; } catch(e) { alert('⚠️ No se pudo guardar la foto: ' + e.message); } document.getElementById('gg-foto').value = ''; }
   const d = getData();
   if(!d.gg) d.gg=[];
-  d.gg.push({ ...extra, fecha, monto, cat: document.getElementById('gg-cat').value, desc: document.getElementById('gg-desc').value, recibo: document.getElementById('gg-recibo').value, vehiculo: (document.getElementById('gg-vehiculo')||{}).value || '' }); // v13.93: vehículo
+  d.gg.push({ ...extra, fecha, monto, cat: document.getElementById('gg-cat').value, desc: document.getElementById('gg-desc').value, recibo: document.getElementById('gg-recibo').value, vehiculo: (document.getElementById('gg-vehiculo')||{}).value || '' }); // v13.92: vehículo
   saveData(d);
   alert('✅ Gasto guardado');
   renderGastos();
@@ -19772,7 +19772,7 @@ async function rsAuto() {
 </script>
 
 <script>
-// v13.93: estado de cuenta por vehículo (como el de un banco): lo que entró y lo que salió de cada
+// v13.92: estado de cuenta por vehículo (como el de un banco): lo que entró y lo que salió de cada
 // vehículo en orden de fecha, con saldo, si ya se pagó su compra, y un resumen de todos al final.
 (function(){
   if(window.MODO_FIRMA) return;
@@ -20014,5 +20014,151 @@ async function rsAuto() {
 <script>
 (function(){ if(typeof window.saveData !== 'function') return; var _sd = window.saveData; window.saveData = function(){ _vehLC = null; return _sd.apply(this, arguments); }; })();
 </script>
+<script>
+// v13.94: secciones que se pliegan y listas largas que muestran solo lo más reciente.
+// No borra ni cambia datos: solo esconde renglones en pantalla, con un botón para verlos todos.
+(function(){
+  if(window.MODO_FIRMA) return;
+  var LS = 'pl_abiertos';
+  function estados(){ try { return JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch(e) { return {}; } }
+  function abierto(k, def){ var e = estados(); return k in e ? !!e[k] : !!def; }
+  function guardar(k, v){ var e = estados(); e[k] = !!v; try { localStorage.setItem(LS, JSON.stringify(e)); } catch(x) {} }
+  var verTodo = {}; // en memoria: qué listas largas se abrieron completas
+
+  var st = document.createElement('style');
+  st.textContent = '.pl-cab{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:left;color:inherit;font:inherit}'
+    + '.pl-cab .pl-tit{flex:1;min-width:0}.pl-cab .pl-res{font-size:12px;font-weight:600;color:var(--ink-faint,#9fb2c8);white-space:nowrap}.pl-cab .pl-fl{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;border:1px solid var(--line,#2b4560);background:var(--bg,#12212f);color:var(--ink,#d6e2ee);font-size:13px;transition:transform .15s;flex:none}'
+    + '.pl-card.pl-cerrado .pl-cuerpo{display:none}.pl-card.pl-cerrado .pl-cab .card-title{margin-bottom:0;border-bottom:0;padding-bottom:0}.pl-card:not(.pl-cerrado) .pl-fl{transform:rotate(180deg)}.pl-card.pl-cerrado{padding-top:12px;padding-bottom:12px}'
+    + '.pl-card .pl-cab .card-title{flex:1}.pl-sub{font-size:12px;color:var(--ink-faint,#9fb2c8);margin-top:2px;font-weight:400}'
+    + 'table.pl-lim:not(.pl-todo) tr.pl-oc{display:none}.pl-lista:not(.pl-todo)>.pl-oc{display:none!important}'
+    + '.pl-mas{display:block;margin:8px auto 2px;padding:7px 16px;border-radius:9px;border:1px solid var(--line,#2b4560);background:var(--bg,#12212f);color:var(--brand,#2F74C0);font-weight:700;font-size:12.5px;cursor:pointer}.pl-mas:hover{border-color:#1F5EA8}'
+    + 'tr.pl-fila-mas td{border:0!important;padding-top:4px!important;background:none!important}'
+    + '.pl-btn-form{margin:4px 0 2px}.pl-form-cerrado .pl-form{display:none!important}';
+  document.head.appendChild(st);
+
+  // ---------- tarjetas que se pliegan ----------
+  // card: el elemento .card; k: clave para recordar; titulo: texto del encabezado (si no hay .card-title); resumen: texto chico a la derecha
+  function plegar(card, k, def, resumen, sub){
+    if(!card || card.classList.contains('pl-card')) return;
+    card.classList.add('pl-card'); card.setAttribute('data-pl-k', k);
+    var cab = document.createElement('button'); cab.type = 'button'; cab.className = 'pl-cab';
+    var tit = card.querySelector(':scope > .card-title') || card.firstElementChild;
+    var cuerpo = document.createElement('div'); cuerpo.className = 'pl-cuerpo';
+    while(tit && tit.nextSibling) cuerpo.appendChild(tit.nextSibling);
+    var envoltura = document.createElement('div'); envoltura.className = 'pl-tit';
+    if(tit) { card.removeChild(tit); envoltura.appendChild(tit); }
+    if(sub) { var s = document.createElement('div'); s.className = 'pl-sub'; s.textContent = sub; envoltura.appendChild(s); }
+    cab.appendChild(envoltura);
+    var r = document.createElement('span'); r.className = 'pl-res'; r.textContent = resumen || ''; cab.appendChild(r);
+    var fl = document.createElement('span'); fl.className = 'pl-fl'; fl.textContent = '▾'; cab.appendChild(fl);
+    card.appendChild(cab); card.appendChild(cuerpo);
+    poner(card, abierto(k, def));
+    cab.onclick = function(){ var ab = card.classList.contains('pl-cerrado'); poner(card, ab); guardar(k, ab); };
+  }
+  function poner(card, ab){
+    card.classList.toggle('pl-cerrado', !ab);
+    var cab = card.querySelector(':scope > .pl-cab'); if(cab) { cab.setAttribute('aria-expanded', ab ? 'true' : 'false'); cab.title = ab ? 'Ocultar' : 'Mostrar'; }
+  }
+  window.plAbrir = function(el){
+    var c = el && el.closest ? el.closest('.pl-card.pl-cerrado') : null; if(c) poner(c, true);
+    var f = el && el.closest ? el.closest('.pl-form-cerrado') : null; if(f) f.classList.remove('pl-form-cerrado');
+  };
+
+  // ---------- listas largas: solo lo más reciente, con "Ver todas" ----------
+  function limitarTabla(tb, k, n, que){
+    if(tb.getAttribute('data-pl')) return;
+    tb.setAttribute('data-pl', '1');
+    var body = tb.tBodies && tb.tBodies[0]; if(!body) return;
+    var filas = Array.prototype.filter.call(body.rows, function(r){ return !r.classList.contains('pl-fila-mas'); });
+    if(filas.length <= n + 2) return;
+    tb.classList.add('pl-lim');
+    filas.forEach(function(r, i){ if(i >= n) r.classList.add('pl-oc'); });
+    var tr = document.createElement('tr'); tr.className = 'pl-fila-mas';
+    var td = document.createElement('td'); td.colSpan = 99;
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'pl-mas';
+    td.appendChild(b); tr.appendChild(td); body.appendChild(tr);
+    function pinta(){ var todo = !!verTodo[k]; tb.classList.toggle('pl-todo', todo); b.textContent = todo ? 'Ver solo ' + (que ? 'los ' + n + ' más recientes' : 'los primeros ' + n) + ' ▴' : 'Ver todos (' + filas.length + ') ▾'; }
+    b.onclick = function(){ verTodo[k] = !verTodo[k]; pinta(); if(!verTodo[k]) try { tb.scrollIntoView({ block: 'nearest' }); } catch(e) {} };
+    pinta();
+  }
+  function limitarLista(cont, k, n, saltar){
+    var hijos = Array.prototype.filter.call(cont.children, function(x){ return !x.classList.contains('pl-mas-caja'); });
+    if(hijos.length && hijos[0].getAttribute('data-pl')) return;
+    if(hijos[0]) hijos[0].setAttribute('data-pl', '1');
+    var items = hijos.slice(saltar || 0);
+    if(items.length <= n + 2) return;
+    cont.classList.add('pl-lista');
+    items.forEach(function(x, i){ if(i >= n) x.classList.add('pl-oc'); });
+    var caja = document.createElement('div'); caja.className = 'pl-mas-caja';
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'pl-mas'; caja.appendChild(b); cont.appendChild(caja);
+    function pinta(){ var todo = !!verTodo[k]; cont.classList.toggle('pl-todo', todo); b.textContent = todo ? 'Ver solo los ' + n + ' más recientes ▴' : 'Ver todos (' + items.length + ') ▾'; }
+    b.onclick = function(){ verTodo[k] = !verTodo[k]; pinta(); };
+    pinta();
+  }
+
+  // qué se limita y a cuántos renglones
+  var TABLAS = [
+    ['lista-gas', 10], ['lista-gg', 10], ['lista-sl', 8], ['adl-lista', 6], ['vj-escritorio', 6], ['ay-jornadas', 7]
+  ];
+  var LISTAS = [ ['lista-capital', 8, 1], ['lista-gigs', 10, 0] ];
+
+  function jornadas(){
+    var box = document.getElementById('ay-jornadas'); if(!box) return;
+    var card = box.querySelector(':scope > .card'); if(!card || card.classList.contains('pl-card')) return;
+    var filas = card.querySelectorAll('tbody tr'), primera = filas[0] && filas[0].cells[0] ? filas[0].cells[0].textContent.trim() : '';
+    plegar(card, 'jornadas', false, filas.length ? filas.length + ' días' + (primera ? ' · último ' + primera : '') : '', 'Horas de cada día del reloj general');
+  }
+
+  var pendiente = false;
+  function aplicar(){
+    pendiente = false;
+    try { if(!document || !document.body) return; } catch(e) { return; }
+    try { jornadas(); } catch(e) {}
+    TABLAS.forEach(function(t){
+      try { var c = document.getElementById(t[0]); if(!c) return;
+      Array.prototype.forEach.call(c.querySelectorAll('table'), function(tb, i){ try { limitarTabla(tb, t[0] + ':' + i, t[1], true); } catch(e) {} }); } catch(e) {}
+    });
+    LISTAS.forEach(function(t){ try { var c = document.getElementById(t[0]); if(c) limitarLista(c, t[0], t[1], t[2]); } catch(e) {} });
+  }
+  function programar(){ if(pendiente) return; pendiente = true; Promise.resolve().then(aplicar); }
+  window.plAplicar = aplicar;
+
+  // tarjetas fijas de la pestaña Ayudantes
+  function fijas(){
+    var form = document.getElementById('ay-nombre');
+    var cardPago = form ? form.closest('.card') : null;
+    if(cardPago) plegar(cardPago, 'ay-registrar', false, '', 'Para pagos a mano. El pago normal se hace con el botón Pagar de "Pago semanal".');
+    // adelantos: la lista y los saldos quedan a la vista; el formulario se abre con un botón
+    var adl = document.getElementById('adl-nombre');
+    var cardAdl = adl ? adl.closest('.card') : null;
+    if(cardAdl && !cardAdl.querySelector('.pl-btn-form')) {
+      var grid = adl.closest('.form-grid'), btnG = cardAdl.querySelector('button[onclick^="guardarAdelanto"]');
+      if(grid && btnG) {
+        grid.classList.add('pl-form'); btnG.classList.add('pl-form');
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-sm pl-btn-form';
+        var pinta = function(){ var ab = !cardAdl.classList.contains('pl-form-cerrado'); b.textContent = ab ? '✕ Cerrar el formulario' : '➕ Registrar adelanto o descuento'; };
+        b.onclick = function(){ cardAdl.classList.toggle('pl-form-cerrado'); guardar('adl-form', !cardAdl.classList.contains('pl-form-cerrado')); pinta(); };
+        grid.parentNode.insertBefore(b, grid);
+        if(!abierto('adl-form', false)) cardAdl.classList.add('pl-form-cerrado');
+        pinta();
+        window._plAdlPinta = pinta;
+      }
+    }
+  }
+
+  // si algo de la app lleva la pantalla a un campo que está plegado, se abre solo
+  var _siv = Element.prototype.scrollIntoView;
+  Element.prototype.scrollIntoView = function(){ try { window.plAbrir(this); if(window._plAdlPinta) window._plAdlPinta(); } catch(e) {} return _siv.apply(this, arguments); };
+  document.addEventListener('focusin', function(e){ try { window.plAbrir(e.target); if(window._plAdlPinta) window._plAdlPinta(); } catch(x) {} }, true);
+
+  function iniciar(){
+    try { fijas(); } catch(e) { console.warn(e); }
+    aplicar();
+    try { new MutationObserver(programar).observe(document.body, { childList: true, subtree: true }); } catch(e) {}
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
+})();
+</script>
+
 </body>
 </html>
