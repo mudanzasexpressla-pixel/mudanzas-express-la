@@ -967,7 +967,7 @@ table.data-table tr:hover td{background:#1A2A42!important}
   <div class="logo me-ico" role="img" aria-label="Mudanzas Express LA"></div>
   <div>
     <div class="app-title">Mudanzas Express LA</div>
-    <div class="app-subtitle">Sistema de Gestión Profesional · v13.95</div>
+    <div class="app-subtitle">Sistema de Gestión Profesional · v13.97</div>
   </div>
   <div style="display:flex;align-items:center;gap:12px;margin-left:auto">
     <button onclick="candadoBloquear()" id="btn-bloquear" title="Bloquear la app (pide contraseña)" style="display:none;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.35);border-radius:8px;font-size:12px;cursor:pointer;padding:5px 10px;color:#fff">🔒 Bloquear</button>
@@ -7310,7 +7310,7 @@ function renderAyPendientes() {
       + '<td>' + ayEsc(cli) + '</td>'
       + '<td>' + ayEsc(c.fechaTerminadoISO || '') + '</td>'
       + '<td>' + ayEsc(c.nombreAyudante || '—') + '</td>'
-      + '<td style="color:var(--brand-dark,#4A9EE8)">' + (hrs > 0 ? hrs.toFixed(2) + ' h' + (_hj.deJornada ? '<div style="font-size:10px;color:#b0c4d8">de la jornada</div>' : '') : '⚠️ sin horas') + '</td>'
+      + '<td style="color:var(--brand-dark,#4A9EE8)">' + (hrs > 0 ? hrs.toFixed(2) + ' h' + ayHorasNota(_hj, c, d) : '⚠️ sin horas') + '</td>'
       + '<td style="color:#1D9E75;font-weight:700">' + (sug > 0 ? '$' + sug.toFixed(2) : '—') + '</td>'
       + '<td><button class="btn btn-primary btn-sm" onclick="ayPrellenarPendiente(\'' + ayEsc(c.id) + '\')">💳 Registrar pago</button>'
       + (ayPagosSueltosPara(d, c).length ? '<div style="margin-top:6px"><button class="btn btn-sm" style="background:#EF9F27;color:#fff;border-color:#EF9F27" onclick="ayLigarPagoExistente(\'' + ayEsc(c.id) + '\')">🔗 Ya lo registré</button></div>' : '')
@@ -14142,7 +14142,7 @@ initDarkMode();
     <!-- Cronómetro -->
     <div class="card">
       <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">⏱️ Tiempo del servicio <button type="button" class="info-btn" onclick="infoToggle('info-crono', this)">ℹ️</button></div>
-      <div id="info-crono" class="notice notice-blue info-txt" style="display:none;font-size:12px">Inicie el cronómetro al llegar con el cliente y deténgalo al terminar. Con el primer trabajo del día también inicia la jornada del ayudante, que termina con el cobro del último trabajo.</div>
+      <div id="info-crono" class="notice notice-blue info-txt" style="display:none;font-size:12px">Inicie el cronómetro al llegar con el cliente y deténgalo al terminar. Cada trabajo tiene su propio reloj y empieza en cero con cada cliente. Al cobrar, la app solicita seleccionar la siguiente actividad: traslado al siguiente servicio (se paga), pausa entre servicios (sin pago) o cierre de jornada.</div>
       <div style="display:flex;align-items:center;gap:12px;margin:10px 0;flex-wrap:wrap">
         <button type="button" class="btn btn-primary" style="width:auto;padding:10px 16px;margin-bottom:0;font-size:14px" onclick="campoCronoIniciar()">▶️ Inicio</button>
         <button type="button" class="btn btn-secondary" style="width:auto;padding:10px 16px;margin-bottom:0;font-size:14px" onclick="campoCronoDetener()">⏹️ Fin</button>
@@ -14571,9 +14571,12 @@ function campoCronoActualizarDisplay() {
 }
 
 function campoCronoIniciar() {
+  // v13.96: si el reloj que quedó es de OTRO trabajo, se empieza de cero con este cliente
+  const _act = (typeof trabajoActivo !== 'undefined' && trabajoActivo && trabajoActivo.cotId) || '';
+  try { const _cc = localStorage.getItem('crono_cotId') || ''; if((campoCronoRunning || campoCronoElapsedMs > 0) && _cc && _act && _cc !== _act) campoCronoReset(true); } catch(e) {}
   try { jorIniciar(); } catch(e) {}
   if (campoCronoRunning) return;
-  try { if(!localStorage.getItem('crono_primerInicio')) localStorage.setItem('crono_primerInicio', String(Date.now())); localStorage.removeItem('crono_fin'); } catch(e) {}
+  try { if(!localStorage.getItem('crono_primerInicio')) localStorage.setItem('crono_primerInicio', String(Date.now())); localStorage.removeItem('crono_fin'); if(_act) localStorage.setItem('crono_cotId', _act); } catch(e) {}
   campoCronoStartTime = Date.now() - campoCronoElapsedMs;
   campoCronoRunning = true;
   campoCronoInterval=setInterval(function(){campoCronoActualizarDisplay();try{localStorage.setItem("crono_startTime",campoCronoStartTime);localStorage.setItem("crono_running","true");}catch(e){}},1000);
@@ -14584,7 +14587,7 @@ function campoCronoDetener() {
   if (!campoCronoRunning) return;
   campoCronoElapsedMs = Date.now() - campoCronoStartTime;
   campoCronoRunning = false;
-  try { localStorage.setItem('crono_fin', String(Date.now())); } catch(e) {}
+  try { localStorage.setItem('crono_fin', String(Date.now())); localStorage.setItem('crono_running', 'false'); localStorage.setItem('crono_elapsed', String(campoCronoElapsedMs)); } catch(e) {}
   clearInterval(campoCronoInterval);
   campoCronoActualizarDisplay();
   const horas = campoCronoElapsedMs / 3600000;
@@ -14604,8 +14607,8 @@ function campoHorario() {
   } catch(e) { return {}; }
 }
 function campoCronoReset(desdeTerminar) {
-  if(!desdeTerminar) { try { const j = jorLeer(); if(j && !(j.trabajos || []).length) { localStorage.removeItem(JOR_KEY); jorPintar(); } } catch(e) {} }
-  try { localStorage.removeItem('crono_primerInicio'); localStorage.removeItem('crono_fin'); } catch(e) {}
+  if(!desdeTerminar) { try { jorResetActual(); } catch(e) {} }
+  try { ['crono_primerInicio', 'crono_fin', 'crono_running', 'crono_startTime', 'crono_elapsed', 'crono_cotId'].forEach(k => localStorage.removeItem(k)); } catch(e) {}
   clearInterval(campoCronoInterval);
   campoCronoRunning = false;
   campoCronoElapsedMs = 0;
@@ -15989,7 +15992,8 @@ async function enviarTerminado() {
   const horasManual = parseFloat(document.getElementById('campo-crono-horas').value) || 0;
   const horasCrono  = cronoMsTotal / 3600000;
   // Prioridad: campo manual si fue editado (> 0), sino el cronómetro
-  const horasTrabajadas = horasManual > 0 ? horasManual : (horasCrono > 0 ? Math.round(horasCrono * 100) / 100 : 0);
+  let horasTrabajadas = horasManual > 0 ? horasManual : (horasCrono > 0 ? Math.round(horasCrono * 100) / 100 : 0);
+  try { horasTrabajadas = jorTopeHoras(cotId, horasTrabajadas); } catch(e) {} // v13.96
   const huboDificultad = document.getElementById('campo-crono-dificil') && document.getElementById('campo-crono-dificil').checked;
   const formaPagoCompleta = pago2Activo ? (pago + ' + ' + pago2) : pago;
   const _tjTipo1 = esTarjeta(pago) ? tjVal('t', 1) : '', _tjTipo2 = (pago2 && esTarjeta(pago2)) ? tjVal('t', 2) : '';
@@ -17178,7 +17182,19 @@ function imprimirComprobanteHistorico2(wkId, interno){
   w.document.write("<html><head><title>Comprobante de pago</title></head><body style='font-family:Arial'><h3><img src='" + (window.LOGO_ME || '') + "' style='width:60px;height:60px;vertical-align:middle;margin-right:10px'>MUDANZAS EXPRESS LA</h3><p>" + escH(data.nombre) + " | Semana " + escH(data.semana) + "</p><table border=1 cellpadding=6 style='border-collapse:collapse;width:100%'><tr><th>Fecha</th><th>Horas</th><th>Pagado</th></tr>" + filas + "<tr><td colspan=2><b>TOTAL</b></td><td><b>$" + (data.total || 0).toFixed(2) + "</b></td></tr></table><br><button onclick=window.print()>Imprimir</button></body></html>");
   w.document.close();
 }
-function campoCronoRestaurar(){try{var r=localStorage.getItem("crono_running"),el=parseFloat(localStorage.getItem("crono_elapsed")||0),st=parseFloat(localStorage.getItem("crono_startTime")||0);if(r==="true"&&st){campoCronoElapsedMs=0;campoCronoStartTime=st;campoCronoRunning=true;campoCronoInterval=setInterval(function(){campoCronoActualizarDisplay();try{localStorage.setItem("crono_startTime",campoCronoStartTime);}catch(e){}},1000);campoCronoActualizarDisplay();}else if(r==="false"&&el>0){campoCronoElapsedMs=el;campoCronoActualizarDisplay();var he=document.getElementById("campo-crono-horas");if(he)he.value=(el/3600000).toFixed(2);}}catch(e){}}
+// v13.96: el reloj guardado se descarta si es de un trabajo ya cobrado, de otro día o de antes del último cobro
+function campoCronoViejo(cc, st, corriendo) {
+  if(!corriendo && !(parseFloat(localStorage.getItem('crono_elapsed') || 0) > 0)) return false;
+  if(corriendo && st && Date.now() - st > 16 * 3600000) return true;
+  if(cc) return !!(localStorage.getItem('terminado_' + cc) || trabajoYaTerminado(cc));
+  if(st && fechaLocal(new Date(st)) !== hoyLocal()) return true;
+  try {
+    const j = JSON.parse(localStorage.getItem(JOR_KEY) || 'null');
+    if(j && j.fecha === hoyLocal()) { const ult = j.v === 2 ? Math.max.apply(null, [0].concat((j.trabajos || []).map(t => +t.fin || 0))) : (+j.fin || 0); if(ult && st && st < ult) return true; }
+  } catch(e) {}
+  return false;
+}
+function campoCronoRestaurar(){try{var r=localStorage.getItem("crono_running"),el=parseFloat(localStorage.getItem("crono_elapsed")||0),st=parseFloat(localStorage.getItem("crono_startTime")||0);if(campoCronoViejo(localStorage.getItem("crono_cotId")||"",st,r==="true")){campoCronoReset(true);return;}if(r==="true"&&st){campoCronoElapsedMs=0;campoCronoStartTime=st;campoCronoRunning=true;campoCronoInterval=setInterval(function(){campoCronoActualizarDisplay();try{localStorage.setItem("crono_startTime",campoCronoStartTime);}catch(e){}},1000);campoCronoActualizarDisplay();}else if(r==="false"&&el>0){campoCronoElapsedMs=el;campoCronoActualizarDisplay();var he=document.getElementById("campo-crono-horas");if(he)he.value=(el/3600000).toFixed(2);}}catch(e){}}
 window.addEventListener("DOMContentLoaded",function(){setTimeout(campoCronoRestaurar,500);});
 
 // ===================== GALERÍA =====================
@@ -20182,6 +20198,390 @@ async function rsAuto() {
   }
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
 })();
+</script>
+
+<script>
+// ===================== v13.96: DÍA DEL AYUDANTE — reloj por cliente + traslados, sin tiempo libre =====================
+// Antes (v13.50) la jornada iba de la llegada con el primer cliente al cobro del último, y el cronómetro del
+// celular se revivía con la hora del primer trabajo al recargar la página: el 2º trabajo contaba desde el 1º.
+// Ahora el día del ayudante = horas de cada trabajo (su propio reloj, se congela al cobrar) + traslados entre
+// clientes. El tiempo libre (p. ej. dejar al ayudante en su casa y pasar por él después) no cuenta.
+function jorNueva() { return { v: 2, fecha: hoyLocal(), trabajos: [], actual: null, traslados: [], libres: [], estado: '', fin: 0 }; }
+function jorMigrar(j) {
+  // jornada de hoy hecha con la versión anterior: se conservan los trabajos ya cobrados
+  return { v: 2, fecha: j.fecha, trabajos: (j.trabajos || []).map(t => ({ cotId: t.cotId, nombre: '', horas: +t.horas || 0, ini: 0, fin: +j.fin || 0 })),
+    actual: null, traslados: [], libres: [], estado: (j.trabajos || []).length ? 'libre' : '', fin: 0, migrada: true };
+}
+function jorLeer() {
+  let j = null; try { j = JSON.parse(localStorage.getItem(JOR_KEY) || 'null'); } catch(e) {}
+  if(!j || j.fecha !== hoyLocal()) return null;
+  if(j.v !== 2) j = jorMigrar(j);
+  ['trabajos', 'traslados', 'libres'].forEach(k => { if(!Array.isArray(j[k])) j[k] = []; });
+  return j;
+}
+const jorR2 = h => Math.round((+h || 0) * 100) / 100;
+function jorAbierto(arr) { const a = arr || []; return a.length && !a[a.length - 1].fin ? a[a.length - 1] : null; }
+function jorMsTramos(arr, hasta) { return (arr || []).reduce((s, t) => s + Math.max(0, (t.fin || hasta || Date.now()) - (+t.ini || 0)), 0); }
+function jorHorasActual(j) {
+  if(!j || !j.actual) return 0;
+  try {
+    const cc = localStorage.getItem('crono_cotId') || '';
+    if(cc && j.actual.cotId && cc !== j.actual.cotId) return 0;
+    const ms = campoCronoRunning ? Date.now() - campoCronoStartTime : campoCronoElapsedMs;
+    return Math.max(0, ms || 0) / 3600000;
+  } catch(e) { return 0; }
+}
+function jorHorasTrabajo(j, sinActual) { return j ? (j.trabajos || []).reduce((s, t) => s + (+t.horas || 0), 0) + (sinActual ? 0 : jorHorasActual(j)) : 0; }
+function jorHorasTraslado(j, soloCerrados) { return j ? jorMsTramos((j.traslados || []).filter(t => !soloCerrados || t.fin)) / 3600000 : 0; }
+function jorHorasLibre(j) { return j ? jorMsTramos(j.libres) / 3600000 : 0; }
+function jorHoras(j) { if(!j) return 0; if(j.v !== 2) j = jorMigrar(j); return jorR2(jorHorasTrabajo(j) + jorHorasTraslado(j)); }
+function jorCerrarAbiertos(j, t) {
+  t = t || Date.now();
+  ['traslados', 'libres'].forEach(k => { const a = jorAbierto(j[k]); if(a) a.fin = Math.max(+a.ini || t, t); });
+  j.traslados = (j.traslados || []).filter(x => !x.fin || x.manual || x.fin - x.ini >= 60000); // menos de 1 minuto: se ignora
+  j.libres = (j.libres || []).filter(x => !x.fin || x.fin - x.ini >= 60000);
+}
+function jorNombreCot(cotId) {
+  try { const t = [typeof trabajoActivo !== 'undefined' ? trabajoActivo : null].concat(typeof trabajosCola !== 'undefined' ? trabajosCola : []).find(x => x && x.cotId === cotId); return (t && t.nombre) || ''; } catch(e) { return ''; }
+}
+function jorEtiqueta(x) { return x ? ((x.nombre || jorNombreCot(x.cotId || x.hacia) || 'Cliente') + ((x.cotId || x.hacia) ? ' (' + (x.cotId || x.hacia) + ')' : '')) : ''; }
+// El siguiente trabajo de hoy en la lista del celular que todavía no se cobra
+function jorSiguienteTrabajo(j) {
+  j = j || jorLeer() || jorNueva();
+  const hechos = new Set((j.trabajos || []).map(t => t.cotId)), hoy = hoyLocal();
+  const lista = ((typeof trabajosCola !== 'undefined' && trabajosCola) || []).filter(t => t && t.cotId && !hechos.has(t.cotId) && String(t.fecha || '').slice(0, 10) === hoy && !trabajoYaTerminado(t.cotId));
+  try { lista.sort(campoOrdenTrabajos); } catch(e) {}
+  return lista[0] ? { cotId: lista[0].cotId, nombre: lista[0].nombre || '' } : null;
+}
+
+// ---- Celular: lo que pasa durante el día ----
+function jorIniciar() { // ▶️ Inicio con un cliente (llegada al origen)
+  let j = jorLeer() || jorNueva();
+  const cot = (typeof trabajoActivo !== 'undefined' && trabajoActivo && trabajoActivo.cotId) || '';
+  if(j.actual && j.actual.cotId === cot && j.estado === 'trabajo') return j;
+  jorCerrarAbiertos(j);
+  j.fin = 0;
+  j.actual = { cotId: cot, nombre: (trabajoActivo && trabajoActivo.nombre) || '', ini: Date.now() };
+  j.estado = 'trabajo';
+  jorGuardar(j); jorPintar(); jorSubir(); return j;
+}
+function jorTrabajoCobrado(cotId, horas) { // al terminar y cobrar: las horas de ese cliente quedan fijas
+  const j = jorLeer() || jorNueva(), now = Date.now();
+  jorCerrarAbiertos(j, now);
+  const a = j.actual && j.actual.cotId === cotId ? j.actual : null;
+  let ini = a ? a.ini : 0;
+  if(!ini) { const pi = +localStorage.getItem('crono_primerInicio') || 0; ini = pi || (+horas > 0 ? now - horas * 3600000 : now); }
+  const reg = { cotId, nombre: (a && a.nombre) || jorNombreCot(cotId), ini, fin: now, horas: jorR2(horas) };
+  const k = j.trabajos.findIndex(x => x.cotId === cotId);
+  if(k >= 0) j.trabajos[k] = Object.assign(j.trabajos[k], reg); else j.trabajos.push(reg);
+  j.actual = null; j.estado = 'libre'; j.fin = 0; j.enviado = 0;
+  j.libres.push({ ini: now, fin: 0, auto: true });
+  jorGuardar(j); jorPintar(); jorSubir();
+  setTimeout(() => { try { jorPreguntarSiguiente(cotId); } catch(e) {} }, 1300);
+}
+function jorTrasladoIniciar(hacia, silencioso) { // 🚚 salir al siguiente cliente
+  const j = jorLeer() || jorNueva();
+  if(jorAbierto(j.traslados)) { jorPintar(); return; }
+  jorCerrarAbiertos(j);
+  const sig = (hacia && hacia.cotId) ? hacia : (jorSiguienteTrabajo(j) || {});
+  j.traslados.push({ ini: Date.now(), fin: 0, hacia: sig.cotId || '', nombre: sig.nombre || '' });
+  j.estado = 'traslado'; j.fin = 0; j.enviado = 0;
+  jorGuardar(j); jorPintar();
+  if(!silencioso) toastV('🚚 Traslado contando' + (sig.cotId ? ' hacia ' + jorEtiqueta(sig) : '') + '. Se para al llegar.', '#1F5EA8');
+}
+function jorTrasladoLlegue(cotId) { // ✅ Llegué al origen del siguiente cliente
+  const j = jorLeer(); if(!j) return;
+  const t = jorAbierto(j.traslados); if(!t) return;
+  t.fin = Date.now(); if(cotId && !t.hacia) t.hacia = cotId;
+  jorCerrarAbiertos(j);
+  j.estado = 'llegada';
+  jorGuardar(j); jorPintar(); jorSubir();
+}
+function jorLibre() { // ⏸ tiempo libre: no cuenta nada
+  const j = jorLeer(); if(!j) return;
+  if(j.estado === 'libre' && jorAbierto(j.libres)) { jorPintar(); return; }
+  jorCerrarAbiertos(j);
+  j.libres.push({ ini: Date.now(), fin: 0 });
+  j.estado = 'libre';
+  jorGuardar(j); jorPintar(); jorSubir();
+  toastV('⏸ Pausa entre servicios: no se registra tiempo hasta iniciar el traslado.', '#EF9F27');
+}
+function jorTerminarDiaAy() { // 🏁 terminé el día
+  const j = jorLeer(); if(!j) return;
+  if(j.actual && !confirm('Hay un servicio en curso (' + jorEtiqueta(j.actual) + ').\n\n¿Desea cerrar la jornada de todos modos? Ese servicio se registra al cobrarlo.')) return;
+  jorCerrarAbiertos(j);
+  j.estado = 'fin'; j.fin = Date.now(); j.enviado = 0;
+  jorGuardar(j); jorPintar(); jorSubir();
+  toastV('🏁 Jornada cerrada: ' + jorDuracion(jorHoras(j)) + ' a pagar.', '#1D9E75');
+}
+function jorReabrir() {
+  const j = jorLeer(); if(!j) return;
+  j.estado = 'libre'; j.fin = 0; j.libres.push({ ini: Date.now(), fin: 0 });
+  jorGuardar(j); jorPintar();
+}
+function jorResetActual() { // ↺ Reset del cronómetro (sin cobrar)
+  const j = jorLeer(); if(!j) return;
+  if(!j.trabajos.length && !j.traslados.length) { localStorage.removeItem(JOR_KEY); jorPintar(); return; }
+  if(j.actual) { j.actual = null; j.estado = 'llegada'; jorGuardar(j); }
+  jorPintar();
+}
+// Tope de seguridad: un trabajo no puede contar tiempo de antes de que terminara el anterior (o de antes de llegar)
+function jorTopeHoras(cotId, horas) {
+  if(!(+horas > 0)) return horas;
+  const j = jorLeer(); if(!j) return horas;
+  const now = Date.now(); let piso = 0, de = '';
+  j.trabajos.forEach(t => { if(t.cotId !== cotId && +t.fin > piso && +t.fin <= now) { piso = +t.fin; de = 'terminó el trabajo ' + jorEtiqueta(t); } });
+  j.traslados.forEach(t => { if(t.fin && t.fin > piso && t.fin <= now) { piso = t.fin; de = 'llegaste con este cliente'; } });
+  if(!piso) return horas;
+  const max = jorR2((now - piso) / 3600000);
+  if(horas <= max + 0.05) return horas;
+  const usar = confirm('⚠️ Este trabajo marca ' + jorDuracion(horas) + ', pero desde que ' + de + ' (' + jorHora(piso) + ') solo han pasado ' + jorDuracion(max) + '.\n\nAsí se pagaría el mismo tiempo dos veces.\n\nAceptar = usar ' + jorDuracion(max) + '\nCancelar = dejar ' + jorDuracion(horas));
+  return usar ? max : horas;
+}
+// Después de cobrar: ¿qué sigue?
+function jorPreguntarSiguiente(cotId) {
+  const prev = document.getElementById('jor-sig-ov'); if(prev) prev.remove();
+  const j = jorLeer(); if(!j || j.estado !== 'libre') return;
+  const sig = jorSiguienteTrabajo(j);
+  const ov = document.createElement('div'); ov.id = 'jor-sig-ov';
+  ov.style.cssText = 'position:fixed;inset:0;background:#000c;z-index:100004;display:flex;align-items:center;justify-content:center;padding:16px';
+  const b = (fn, color, tit, sub) => '<button onclick="document.getElementById(\'jor-sig-ov\').remove();' + fn + '" style="display:block;width:100%;text-align:left;padding:13px 14px;margin-bottom:8px;border-radius:12px;border:1px solid ' + color + ';background:' + color + '22;color:#e8edf2"><div style="font-weight:800;font-size:15px">' + tit + '</div><div style="font-size:12px;color:#b0c4d8;margin-top:2px">' + sub + '</div></button>';
+  const t = j.trabajos.find(x => x.cotId === cotId);
+  ov.innerHTML = '<div style="background:#1a2535;border-radius:14px;padding:18px;width:100%;max-width:420px;color:#e8edf2">'
+    + '<div style="font-size:16px;font-weight:800;margin-bottom:4px">✅ Servicio concluido</div>'
+    + '<div style="font-size:13px;color:#b0c4d8;margin-bottom:12px">' + (t ? escH(jorEtiqueta(t)) + ': <b style="color:#7ab8d8">' + jorDuracion(t.horas) + '</b> registradas. ' : '') + 'Seleccione la siguiente actividad:</div>'
+    + b('jorTrasladoIniciar()', '#1F5EA8', '🚚 Traslado al siguiente servicio' + (sig ? ' — ' + escH(jorEtiqueta(sig)) : ''), 'Se registra el tiempo de traslado. Se detiene al marcar ✅ Llegué o ▶️ Inicio en el siguiente servicio.')
+    + b('jorLibre()', '#EF9F27', '⏸ Pausa entre servicios (sin pago)', 'No se registra tiempo. Al reanudar, seleccione 🚚 Iniciar traslado.')
+    + b('jorTerminarDiaAy()', '#1D9E75', '🏁 Cerrar jornada', 'No hay más servicios programados para hoy.')
+    + '</div>';
+  document.body.appendChild(ov);
+}
+// Viajes: salir hacia el origen de otro cliente empieza el traslado; ✅ Llegué lo para
+function jorAlSalirViaje(a) {
+  const h = a && a.hacia; if(!h) return;
+  const j = jorLeer(); if(!j || !j.trabajos.length || j.actual) return;
+  if(h.tipo === 'origen' && h.cotId && (j.estado === 'libre' || j.estado === 'llegada') && !j.trabajos.some(t => t.cotId === h.cotId)) {
+    jorTrasladoIniciar({ cotId: h.cotId, nombre: jorNombreCot(h.cotId) });
+  } else if((h.tipo === 'gelacio' || h.tipo === 'casa') && j.estado === 'traslado') {
+    jorLibre();
+  }
+}
+function jorAlLlegarViaje(a) {
+  const h = a && a.hacia; if(!h || h.tipo !== 'origen') return;
+  const j = jorLeer(); if(j && jorAbierto(j.traslados)) jorTrasladoLlegue(h.cotId || '');
+}
+(function() {
+  const _ini = window.vjIniciar, _lle = window.vjLlegue;
+  if(typeof _ini === 'function') window.vjIniciar = async function() {
+    const antes = ((vjEstado() || {}).activo || {}).id;
+    const r = await _ini.apply(this, arguments);
+    try { const a = vjEstado().activo; if(a && a.id !== antes) jorAlSalirViaje(a); } catch(e) {}
+    return r;
+  };
+  if(typeof _lle === 'function') window.vjLlegue = async function() {
+    try { const a = vjEstado().activo; if(a) jorAlLlegarViaje(a); } catch(e) {}
+    return _lle.apply(this, arguments);
+  };
+})();
+async function jorSubir() {
+  const j = jorLeer(); if(!j || !j.trabajos.length) return false;
+  if(typeof CAMPO_APPS_URL === 'undefined' || !CAMPO_APPS_URL || CAMPO_APPS_URL.includes('PEGA_AQUI')) return false;
+  const ts = Date.now();
+  const tras = j.traslados.filter(t => t.fin);
+  const inis = j.trabajos.map(t => +t.ini).concat(tras.map(t => +t.ini)).filter(x => x > 0);
+  const fins = j.trabajos.map(t => +t.fin).concat(tras.map(t => +t.fin)).filter(x => x > 0);
+  const hT = jorR2(jorHorasTrabajo(j, true)), hTr = jorR2(jorHorasTraslado(j, true));
+  const meta = { v: 2, fecha: j.fecha, inicio: inis.length ? Math.min.apply(null, inis) : 0, fin: j.fin || (fins.length ? Math.max.apply(null, fins) : 0),
+    horas: jorR2(hT + hTr), horasTrabajos: hT, horasTraslados: hTr, libreMin: Math.round(jorMsTramos(j.libres.filter(x => x.fin)) / 60000),
+    descansoMin: Math.round(jorMsTramos(j.libres.filter(x => x.fin)) / 60000), pausas: [],
+    trabajos: j.trabajos.map(t => ({ cotId: t.cotId, horas: jorR2(t.horas), ini: +t.ini || 0, fin: +t.fin || 0 })),
+    traslados: tras.map(t => ({ ini: t.ini, fin: t.fin, hacia: t.hacia || '', min: Math.round((t.fin - t.ini) / 60000), manual: !!t.manual })),
+    diaTerminado: j.estado === 'fin', ajustado: !!j.ajustado, migrada: !!j.migrada, ts };
+  try {
+    const r = await fetch(CAMPO_APPS_URL, { method: 'POST', body: JSON.stringify({ action: 'subirRegistro', id: 'JORNADA-' + j.fecha + '-' + ts, nombre: 'JORNADA', tel: '', cotId: j.trabajos.map(x => x.cotId).join(','), direccion: '', notas: 'JORNADA::' + JSON.stringify(meta), fecha: new Date(ts).toISOString(), totalFotosTrabajo: 0, totalFotosDanado: 0 }) });
+    const x = await r.json(); if(!x.ok) throw new Error('error');
+    const j2 = jorLeer(); if(j2) { j2.enviado = ts; jorGuardar(j2); jorPintar(); }
+    return true;
+  } catch(e) { return false; }
+}
+function jorAjustar() {
+  if(typeof esModoDueno === 'function' && !esModoDueno()) { alert('Solo el administrador puede ajustar el día.'); return; }
+  const j = jorLeer(); if(!j || !j.trabajos.length) { alert('Todavía no hay trabajos cobrados hoy.'); return; }
+  const ov = document.createElement('div'); ov.id = 'jor-ov';
+  ov.style.cssText = 'position:fixed;inset:0;background:#000c;z-index:100005;overflow:auto;padding:12px';
+  const tras = j.traslados.filter(t => t.fin);
+  ov.innerHTML = '<div class="card" style="max-width:420px;margin:30px auto"><div class="card-title">Ajustar traslados de hoy</div>'
+    + '<div style="font-size:12px;color:#b0c4d8;margin-bottom:10px">Las horas de cada trabajo se corrigen en la computadora (en el trabajo terminado). Aquí corriges los minutos de traslado. Escribe 0 para borrar uno.</div>'
+    + (tras.length ? tras.map((t, i) => '<label>🚚 ' + jorHora(t.ini) + (t.hacia ? ' → ' + escH(jorEtiqueta(t)) : '') + ' (minutos)</label><input type="number" min="0" id="jor-tr-' + i + '" value="' + Math.round((t.fin - t.ini) / 60000) + '" style="margin-bottom:8px">').join('') : '<div style="font-size:13px;margin-bottom:8px">No hay traslados marcados hoy.</div>')
+    + '<label>Agregar un traslado que no se marcó (minutos)</label><input type="number" min="0" id="jor-tr-nuevo" placeholder="ej: 35" style="margin-bottom:6px">'
+    + '<label>Hacia qué trabajo</label><select id="jor-tr-hacia" style="margin-bottom:12px">' + j.trabajos.map(t => '<option value="' + escH(t.cotId) + '">' + escH(jorEtiqueta(t)) + '</option>').join('') + '</select>'
+    + '<div class="btn-row"><button class="btn btn-primary" id="jor-ok">Guardar</button><button class="btn" onclick="document.getElementById(\'jor-ov\').remove()">Cancelar</button></div></div>';
+  document.body.appendChild(ov);
+  document.getElementById('jor-ok').onclick = () => {
+    const quitar = [];
+    tras.forEach((t, i) => { const m = parseFloat(document.getElementById('jor-tr-' + i).value); if(!(m > 0)) quitar.push(t); else if(Math.round((t.fin - t.ini) / 60000) !== Math.round(m)) { t.fin = t.ini + Math.round(m) * 60000; t.manual = true; } });
+    j.traslados = j.traslados.filter(t => quitar.indexOf(t) < 0);
+    const mn = parseFloat(document.getElementById('jor-tr-nuevo').value);
+    if(mn > 0) {
+      const hacia = document.getElementById('jor-tr-hacia').value, tr = j.trabajos.find(t => t.cotId === hacia);
+      const fin = (tr && +tr.ini) || Date.now();
+      j.traslados.push({ ini: fin - Math.round(mn) * 60000, fin, hacia, manual: true });
+      j.traslados.sort((a, b) => a.ini - b.ini);
+    }
+    j.ajustado = true; j.enviado = 0;
+    jorGuardar(j); ov.remove(); jorPintar(); jorSubir();
+  };
+}
+function jorEstadoHtml(j) {
+  if(!j || (!j.trabajos.length && !j.actual && !j.traslados.length)) return '<span style="color:#7a8ea6">Sin empezar. Empieza con ▶️ Inicio al llegar con el primer cliente.</span>';
+  if(j.estado === 'trabajo' && j.actual) return '<b style="color:#6ee7b7">🟢 Trabajando con ' + escH(jorEtiqueta(j.actual)) + '</b> desde ' + jorHora(j.actual.ini);
+  if(j.estado === 'traslado') { const t = jorAbierto(j.traslados); return '<b style="color:#7ab8d8">🚚 En traslado' + (t && t.hacia ? ' hacia ' + escH(jorEtiqueta(t)) : '') + '</b> desde ' + (t ? jorHora(t.ini) : '—'); }
+  if(j.estado === 'llegada') return '<b style="color:#7ab8d8">📍 Llegaste.</b> Dale ▶️ Inicio para empezar el reloj de este cliente.';
+  if(j.estado === 'fin') return '<b style="color:#6ee7b7">🏁 Jornada cerrada</b> a las ' + jorHora(j.fin);
+  const l = jorAbierto(j.libres); return '<b style="color:#fcd34d">⏸ Pausa entre servicios</b>' + (l ? ' desde ' + jorHora(l.ini) : '') + ' · sin pago';
+}
+function jorBotonesHtml(j, chico) {
+  if(!j || !j.trabajos.length) return '';
+  const cls = 'btn btn-sm', st = chico ? 'style="border-color:{c};color:{t}"' : 'style="border-color:{c};color:{t}"';
+  const bt = (fn, c, t, txt) => '<button type="button" class="' + cls + '" ' + st.replace('{c}', c).replace('{t}', t) + ' onclick="' + fn + '">' + txt + '</button>';
+  if(j.estado === 'libre') return bt('jorTrasladoIniciar()', '#1F5EA8', '#7ab8d8', '🚚 Iniciar traslado') + bt('jorTerminarDiaAy()', '#1D9E75', '#6ee7b7', '🏁 Cerrar jornada');
+  if(j.estado === 'traslado') return bt('jorLibre()', '#EF9F27', '#fcd34d', '⏸ Pausar traslado (sin pago)') + bt('jorTerminarDiaAy()', '#1D9E75', '#6ee7b7', '🏁 Cerrar jornada');
+  if(j.estado === 'llegada') return bt('jorLibre()', '#EF9F27', '#fcd34d', '⏸ Pausa (sin pago)') + bt('jorTerminarDiaAy()', '#1D9E75', '#6ee7b7', '🏁 Cerrar jornada');
+  if(j.estado === 'fin') return bt('jorReabrir()', '#7a8ea6', '#b0c4d8', '↩ Reabrir jornada');
+  return '';
+}
+function jorNumerosHtml(j) {
+  const c = (tit, v, col) => '<div style="flex:1;min-width:88px"><div style="font-size:11px;color:#b0c4d8">' + tit + '</div><div style="font-size:17px;font-weight:900;color:' + col + '">' + v + '</div></div>';
+  const n = (j ? j.trabajos.length : 0) + (j && j.actual ? 1 : 0);
+  return '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">'
+    + c('Trabajado' + (n ? ' (' + n + ')' : ''), jorDuracion(jorHorasTrabajo(j)), '#e8edf2')
+    + c('Traslados', jorDuracion(jorHorasTraslado(j)), '#e8edf2')
+    + c('Total a pagar', jorDuracion(jorHoras(j)), '#7ab8d8') + '</div>';
+}
+function jorPintarMini() {
+  const el = document.getElementById('jornada-mini'); if(!el) return;
+  const j = jorLeer();
+  el.innerHTML = '<div style="font-size:11px;color:#b0c4d8">DÍA DEL AYUDANTE (trabajo + traslados)</div>'
+    + (j && (j.trabajos.length || j.actual || j.traslados.length) ? jorNumerosHtml(j) : '')
+    + '<div style="font-size:12px;margin-top:6px">' + jorEstadoHtml(j) + '</div>'
+    + (jorBotonesHtml(j, true) ? '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">' + jorBotonesHtml(j, true) + '</div>' : '')
+    + '<div style="font-size:11px;color:#7a8ea6;margin-top:4px">' + (j && j.estado === 'trabajo' ? 'Para comer a media mudanza: ⏹️ Fin y luego ▶️ Inicio. ' : '') + 'Las pausas entre servicios no se pagan.</div>';
+}
+function jorLineasHtml(j) {
+  const items = [];
+  j.trabajos.forEach(t => items.push({ k: +t.ini || +t.fin || 0, h: '🧰 ' + (t.ini ? jorHora(t.ini) + ' – ' : '') + jorHora(t.fin) + ' · ' + escH(jorEtiqueta(t)) + '<b style="float:right">' + jorDuracion(t.horas) + '</b>' }));
+  if(j.actual) items.push({ k: j.actual.ini, h: '🟢 desde ' + jorHora(j.actual.ini) + ' · ' + escH(jorEtiqueta(j.actual)) + '<b style="float:right">' + jorDuracion(jorHorasActual(j)) + ' (corriendo)</b>' });
+  j.traslados.forEach(t => items.push({ k: t.ini, h: '🚚 ' + jorHora(t.ini) + ' – ' + (t.fin ? jorHora(t.fin) : 'ahora') + ' · traslado' + (t.hacia ? ' → ' + escH(jorEtiqueta(t)) : '') + (t.manual ? ' *' : '') + '<b style="float:right">' + jorDuracion(((t.fin || Date.now()) - t.ini) / 3600000) + '</b>' }));
+  j.libres.forEach(t => items.push({ k: t.ini, h: '<span style="color:#7a8ea6">⏸ ' + jorHora(t.ini) + ' – ' + (t.fin ? jorHora(t.fin) : 'ahora') + ' · pausa entre servicios<span style="float:right">sin pago</span></span>' }));
+  items.sort((a, b) => a.k - b.k);
+  return items.map(x => '<div style="font-size:12px;padding:5px 0;border-bottom:1px solid #2a3a4a">' + x.h + '</div>').join('');
+}
+function jorPintar() {
+  try { jorPintarMini(); } catch(e) {}
+  const el = document.getElementById('jornada-campo'); if(!el) return;
+  const j = jorLeer();
+  if(!j || (!j.trabajos.length && !j.actual && !j.traslados.length)) { el.innerHTML = ''; return; }
+  const esAdm = typeof esModoDueno !== 'function' || esModoDueno();
+  el.innerHTML = '<div class="card" style="border-left:4px solid #1F5EA8">'
+    + '<div class="card-title" style="display:flex;justify-content:space-between;align-items:center">Día del ayudante — hoy <span style="font-size:12px;color:' + (j.enviado ? '#1D9E75' : '#b0c4d8') + '">' + (j.enviado ? '✓ En la computadora' : (j.trabajos.length ? 'Pendiente de enviar' : 'En curso')) + '</span></div>'
+    + jorNumerosHtml(j)
+    + '<div style="font-size:13px;margin-top:8px">' + jorEstadoHtml(j) + '</div>'
+    + '<div style="margin-top:8px">' + jorLineasHtml(j) + '</div>'
+    + (j.migrada ? '<div style="font-size:11px;color:#fcd34d;margin-top:6px">Los trabajos cobrados antes de actualizar la app no tienen traslados marcados.</div>' : '')
+    + '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">' + jorBotonesHtml(j)
+    + (esAdm ? '<button class="btn btn-sm" onclick="jorAjustar()">Ajustar traslados</button><button class="btn btn-sm" onclick="jorBorrar()">Borrar día</button>' : '')
+    + (j.trabajos.length && !j.enviado ? '<button class="btn btn-sm" onclick="jorSubir().then(ok=>{toastV(ok?\'✓ Enviado\':\'Sin conexión\')})">Enviar a la computadora</button>' : '')
+    + '</div></div>';
+}
+
+// ---- Computadora ----
+function importarJornada(meta, id) {
+  const d = getData(); if(!d.jornadas) d.jornadas = [];
+  if(!d.campoImportados) d.campoImportados = [];
+  const prev = d.jornadas.find(j => j.fecha === meta.fecha);
+  if(!prev || (+meta.ts || 0) >= (+prev.ts || 0)) {
+    const nueva = { fecha: meta.fecha, inicio: +meta.inicio || 0, fin: +meta.fin || 0, horas: +meta.horas || 0, descansoMin: +meta.descansoMin || 0, pausas: meta.pausas || [], trabajos: meta.trabajos || [], ajustado: !!meta.ajustado, sinInicio: !!meta.sinInicio, ts: +meta.ts || Date.now() };
+    if(meta.v === 2) Object.assign(nueva, { v: 2, horasTrabajos: +meta.horasTrabajos || 0, horasTraslados: +meta.horasTraslados || 0, libreMin: +meta.libreMin || 0, traslados: meta.traslados || [], diaTerminado: !!meta.diaTerminado, migrada: !!meta.migrada });
+    if(prev) { ['v', 'horasTrabajos', 'horasTraslados', 'libreMin', 'traslados', 'diaTerminado', 'migrada'].forEach(k => delete prev[k]); Object.assign(prev, nueva); }
+    else d.jornadas.push(nueva);
+  }
+  if(!d.campoImportados.includes(id)) d.campoImportados.push(id);
+  saveData(d);
+  try { renderAyPendientes(); renderJornadas(); } catch(e) {}
+}
+// Cada traslado se paga con el trabajo al que se llegó (si no se sabe, con el siguiente trabajo del día)
+function jorTrasladosPorTrabajo(j) {
+  const res = {}, ts = (j && j.trabajos) || []; if(!ts.length) return res;
+  const ids = new Set(ts.map(t => t.cotId));
+  (j.traslados || []).forEach(t => {
+    const h = +t.min > 0 ? t.min / 60 : Math.max(0, (+t.fin || 0) - (+t.ini || 0)) / 3600000; if(!(h > 0)) return;
+    let id = ids.has(t.hacia) ? t.hacia : '';
+    if(!id) { const sig = ts.filter(x => +x.ini && +x.ini >= +t.ini).sort((a, b) => a.ini - b.ini)[0]; id = sig ? sig.cotId : ts[ts.length - 1].cotId; }
+    res[id] = (res[id] || 0) + h;
+  });
+  return res;
+}
+function horasAyudanteTrabajo(c, d) {
+  d = d || getData();
+  const j = jornadaDeTrabajo(c.id, d);
+  if(j && j.v === 2) {
+    const t = (j.trabajos || []).find(x => x.cotId === c.id) || {};
+    const trab = +c.horasTrabajadas > 0 ? +c.horasTrabajadas : (+t.horas || 0);
+    const tras = jorR2(jorTrasladosPorTrabajo(j)[c.id] || 0);
+    return { horas: jorR2(trab + tras), deJornada: true, trabajo: jorR2(trab), traslado: tras, jornada: j };
+  }
+  if(!j || !(+j.horas > 0)) return { horas: +c.horasTrabajadas || 0, deJornada: false };
+  const lista = (j.trabajos || []).map(t => { const cc = (d.cots || []).find(x => x.id === t.cotId); return { id: t.cotId, h: +(cc && cc.horasTrabajadas) || +t.horas || 0 }; });
+  const suma = lista.reduce((s, x) => s + x.h, 0);
+  const mio = lista.find(x => x.id === c.id) || { h: 0 };
+  const parte = suma > 0 ? j.horas * (mio.h / suma) : j.horas / (lista.length || 1);
+  return { horas: Math.round(parte * 100) / 100, deJornada: true, jornada: j };
+}
+// Dos trabajos del mismo día y del mismo ayudante con horarios encimados
+function ayMinHHMM(x) { const m = /^(\d{1,2}):(\d{2})/.exec(String(x || '')); return m ? (+m[1]) * 60 + (+m[2]) : null; }
+function ayEncimados(c, d) {
+  d = d || getData();
+  const a = ayMinHHMM(c.horaInicio), b = ayMinHHMM(c.horaFin), f = c.fechaTerminadoISO;
+  if(a == null || b == null || b <= a || !f) return [];
+  const ay = (c.nombreAyudante || '').trim();
+  return (d.cots || []).filter(o => o.id !== c.id && o.estatus === 'terminado' && o.fechaTerminadoISO === f && (o.nombreAyudante || '').trim() === ay)
+    .filter(o => { const x = ayMinHHMM(o.horaInicio), y = ayMinHHMM(o.horaFin); return x != null && y != null && y > x && Math.min(b, y) - Math.max(a, x) > 5; });
+}
+function ayHorasNota(hj, c, d) {
+  let h = '';
+  if(hj && hj.traslado > 0) h += '<div style="font-size:10px;color:#b0c4d8">' + hj.trabajo.toFixed(2) + ' h trabajo + ' + hj.traslado.toFixed(2) + ' h traslado</div>';
+  else if(hj && hj.deJornada) h += '<div style="font-size:10px;color:#b0c4d8">' + (hj.jornada && hj.jornada.v === 2 ? 'reloj del trabajo' : 'de la jornada') + '</div>';
+  try {
+    const enc = ayEncimados(c, d);
+    if(enc.length) h += '<div style="font-size:10px;color:#E24B4A;font-weight:700">⚠️ Se encima con ' + enc.map(o => escH((o.folioTerminado || o.id) + ' (' + o.horaInicio + '–' + o.horaFin + ')')).join(', ') + '. Revisa que no se pague dos veces.</div>';
+  } catch(e) {}
+  return h;
+}
+function renderJornadas() {
+  const el = document.getElementById('ay-jornadas'); if(!el) return;
+  const d = getData(); const tarifa = getCfg().tarifaAyudanteHr || 22.50;
+  const ls = (d.jornadas || []).slice().sort((a, b) => a.fecha < b.fecha ? 1 : -1).slice(0, 21);
+  if(!ls.length) { el.innerHTML = ''; return; }
+  const filas = ls.map(j => {
+    let trab, tras, libreMin;
+    if(j.v === 2) { trab = +j.horasTrabajos || (j.trabajos || []).reduce((s, t) => s + (+t.horas || 0), 0); tras = +j.horasTraslados || 0; libreMin = +j.libreMin || 0; }
+    else {
+      trab = (j.trabajos || []).reduce((s, t) => { const c = (d.cots || []).find(x => x.id === t.cotId); return s + (+(c && c.horasTrabajadas) || +t.horas || 0); }, 0);
+      tras = trab > 0 ? Math.max(0, (+j.horas || 0) - trab) : 0; libreMin = +j.descansoMin || 0;
+    }
+    const total = j.v === 2 ? jorR2(trab + tras) : (+j.horas || 0);
+    const ayud = Array.from(new Set((j.trabajos || []).map(t => { const c = (d.cots || []).find(x => x.id === t.cotId); return c && c.nombreAyudante ? c.nombreAyudante : ''; }).filter(Boolean))).join(', ');
+    return '<tr><td>' + escH(j.fecha) + '</td><td>' + jorHora(j.inicio) + ' – ' + jorHora(j.fin) + (j.ajustado ? ' <span title="Ajustada a mano">*</span>' : '') + '</td>'
+      + '<td>' + jorDuracion(trab) + '</td><td>' + (tras > 0 ? jorDuracion(tras) : '—') + '</td><td><b>' + jorDuracion(total) + '</b>' + (j.v === 2 ? '' : ' <span title="Reloj general (versión anterior)" style="color:#b0c4d8">·</span>') + '</td>'
+      + '<td>' + (j.trabajos || []).map(t => escH(t.cotId)).join(', ') + '</td><td>' + escH(ayud || '—') + '</td>'
+      + '<td>' + (libreMin > 0 ? jorDuracion(libreMin / 60) : '—') + '</td><td style="color:#1D9E75;font-weight:700">$' + (total * tarifa).toFixed(2) + '</td></tr>';
+  }).join('');
+  el.innerHTML = '<div class="card" style="border-left:4px solid #1F5EA8"><div class="card-title">Día del ayudante (trabajo + traslados)</div>'
+    + '<div style="font-size:12px;color:#b0c4d8;margin-bottom:10px">Desde la versión 13.96 cada trabajo tiene su propio reloj, los traslados entre clientes se cuentan aparte y las pausas entre servicios no se pagan. En "Pendientes de pago" cada trabajo ya trae sus horas más el traslado para llegar a él, así que cada hora se paga una sola vez. No incluye bonos ni propinas.</div>'
+    + '<div style="overflow-x:auto"><table class="data-table" style="font-size:12px"><thead><tr><th>Fecha</th><th>Horario</th><th>Trabajado</th><th>Traslados</th><th>Total a pagar</th><th>Trabajos</th><th>Ayudante</th><th>Pausas (sin pago)</th><th>Pago base ($' + tarifa.toFixed(2) + '/h)</th></tr></thead><tbody>'
+    + filas + '</tbody></table></div></div>';
+}
+setTimeout(() => { try { jorPintar(); } catch(e) {} }, 900);
 </script>
 
 </body>
